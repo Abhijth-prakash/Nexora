@@ -1,7 +1,9 @@
 const cookie = require("cookie");
 const { verifyUserToken } = require("../utils/jwt");
+const User = require("../models/User");
+const logger = require("../utils/logger");
 
-const socketAuth = (socket, next) => {
+const socketAuth = async (socket, next) => {
     try {
         const cookies = cookie.parse(
             socket.handshake.headers.cookie || ""
@@ -9,22 +11,41 @@ const socketAuth = (socket, next) => {
 
         const token = cookies.userToken;
 
+        // Guest user
         if (!token) {
             socket.userId = null;
+            socket.userName = null;
             socket.isAuthenticated = false;
 
             return next();
         }
 
+        // Verify JWT
         const decoded = verifyUserToken(token);
 
-        socket.userId = decoded.id;
+        // Fetch user details
+        const user = await User.findById(decoded.id)
+            .select("name banned")
+            .lean();
+
+        if (!user || user.banned) {
+            return next(new Error("Unauthorized user"));
+        }
+
+        // Attach user details to socket
+        socket.userId = user._id.toString();
+        socket.userName = user.name;
         socket.isAuthenticated = true;
 
         next();
 
     } catch (error) {
-        next(new Error("Invalid or expired token"));
+        logger.error("Socket authentication failed", {
+            socketId: socket.id,
+            error: error.message
+        });
+
+        next(new Error("Socket authentication failed"));
     }
 };
 
