@@ -1,7 +1,7 @@
 const express = require("express");
 const http = require("node:http");
 const cookieParser = require("cookie-parser");
-
+const initializeSocket = require("./config/socket");
 const setupRoutes = require("./routes/index");
 const mongodb = require("./config/db");
 const config = require("./config/config");
@@ -20,6 +20,7 @@ class Server {
     this.app = express();
     this.server = http.createServer(this.app);
     this.port = config.PORT;
+    this.io = initializeSocket(this.server);
   }
 
 initialize() {
