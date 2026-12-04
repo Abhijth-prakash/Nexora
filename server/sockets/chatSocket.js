@@ -28,6 +28,7 @@ const chatSocket = (socket) => {
             conversationId = null
         } = payload;
 
+
         // Validate message
         if (typeof message !== "string" || !message.trim()) {
             socket.emit("chat-error", "Please enter a message.");
@@ -35,6 +36,7 @@ const chatSocket = (socket) => {
         }
 
         const trimmedMessage = message.trim();
+
 
         // Validate message length
         if (trimmedMessage.length > 2000) {
@@ -47,6 +49,7 @@ const chatSocket = (socket) => {
             return;
         }
 
+
         // Prevent simultaneous requests
         if (isProcessing) {
 
@@ -57,6 +60,7 @@ const chatSocket = (socket) => {
 
             return;
         }
+
 
         // Rate limiting
         if (!chatRateLimiter(socket)) {
@@ -83,11 +87,26 @@ const chatSocket = (socket) => {
             let activeConversationId = null;
             let history = [];
 
-            const authenticated = !!(
-                socket.isAuthenticated && socket.userId
-            );
 
-            // Authenticated user
+            // Validate authenticated socket identity
+            const authenticated =
+                socket.isAuthenticated === true &&
+                typeof socket.userId === "string" &&
+                /^[a-f0-9]{24}$/i.test(socket.userId);
+
+
+            // Trusted account execution context
+            const executionContext = {
+
+                isAuthenticated: authenticated,
+
+                userId: authenticated
+                    ? socket.userId
+                    : null
+            };
+
+
+            // Authenticated customer
             if (authenticated) {
 
                 // Existing conversation
@@ -96,7 +115,7 @@ const chatSocket = (socket) => {
                     const conversation =
                         await ConversationService.getConversation(
                             conversationId,
-                            socket.userId
+                            executionContext.userId
                         );
 
                     activeConversationId =
@@ -107,7 +126,7 @@ const chatSocket = (socket) => {
                     // Create new conversation
                     const conversation =
                         await ConversationService.createConversation(
-                            socket.userId,
+                            executionContext.userId,
                             trimmedMessage
                         );
 
@@ -120,17 +139,19 @@ const chatSocket = (socket) => {
                     );
                 }
 
+
                 // Fetch previous conversation history
                 history =
                     await ConversationService.getRecentHistory(
                         activeConversationId,
-                        socket.userId
+                        executionContext.userId
                     );
+
 
                 // Save user message
                 await ConversationService.saveMessage(
                     activeConversationId,
-                    socket.userId,
+                    executionContext.userId,
                     "user",
                     trimmedMessage
                 );
@@ -141,27 +162,37 @@ const chatSocket = (socket) => {
                 history = conversationHistory;
             }
 
+
             logger.info("Processing AI message", {
                 socketId: socket.id,
-                userId: socket.userId,
+                userId: executionContext.userId,
                 isAuthenticated: authenticated,
                 conversationId: activeConversationId,
                 historyCount: history.length
             });
 
-            // Generate AI response with product cards
-            const { content, products } = await generateResponse(
-                trimmedMessage,
-                socket.userName,
-                history
-            );
 
-            // Save authenticated user's AI response
+            // Generate AI response with authenticated context
+            const { content, products = [] } =
+                await generateResponse(
+                    trimmedMessage,
+
+                    authenticated
+                        ? socket.userName
+                        : null,
+
+                    history,
+
+                    executionContext
+                );
+
+
+            // Save authenticated customer's AI response
             if (authenticated) {
 
                 await ConversationService.saveMessage(
                     activeConversationId,
-                    socket.userId,
+                    executionContext.userId,
                     "assistant",
                     content,
                     products.map(product => product.productId)
@@ -185,10 +216,14 @@ const chatSocket = (socket) => {
                     conversationHistory.slice(-MAX_HISTORY);
             }
 
+
             // Send AI response and product cards
             socket.emit("receive-message", {
+
                 content,
+
                 conversationId: activeConversationId,
+
                 products
             });
 
