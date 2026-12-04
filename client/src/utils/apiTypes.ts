@@ -1,5 +1,5 @@
 import  type { BaseUser,BaseAddress, Basecategory, BaseProduct,BaseCartItem, BaseCoupon, Baseorder, BaseWallet, WalletTransaction, WalletPagination, BaseReturn, BaseReview } from "./baseTypes"
-
+import type { BaseConversation, BaseMessage } from "./baseTypes";
 export type ApiResponse<T> = {
   success: boolean
   message: string
@@ -225,4 +225,39 @@ export type GetReviewParams = {
 export type GetReviewResponse = {
   reviews: BaseReview[];
   pagination: ReviewPagination;
+};
+
+// Conversation API
+
+export type CreateConversationPayload = {
+  firstMessage?: string;
+};
+
+export type CreateConversationResponse = BaseConversation;
+
+export type GetConversationsResponse = BaseConversation[];
+
+export type GetConversationResponse = BaseConversation;
+
+export type GetMessagesResponse = BaseMessage[];
+
+export type RenameConversationPayload = {
+  title: string;
+};
+
+export type RenameConversationResponse = BaseConversation;
+
+export type DeleteConversationResponse = null;
+
+
+// Socket payloads
+
+export type SendMessagePayload = {
+  message: string;
+  conversationId: string | null;
+};
+
+export type ReceiveMessagePayload = {
+  content: string;
+  conversationId: string | null;
 };

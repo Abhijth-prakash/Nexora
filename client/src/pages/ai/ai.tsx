@@ -14,9 +14,18 @@ import {
   PanelLeftClose,
   MoreHorizontal,
   ArrowDown,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 
 import socket from "../../utils/socket";
+import MarkdownMessage from "../../components/ai/MarkdownMessage";
+
+import { ConversationApi } from "../../utils/api";
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { UserProfile } from "../../redux/features/userSlice";
+import type { BaseConversation } from "../../utils/baseTypes";
+import type { SendMessagePayload, ReceiveMessagePayload } from "../../utils/apiTypes";
 
 type Message = {
   role: 'user' | 'ai';
@@ -30,11 +39,39 @@ type Suggestion = {
 };
 
 const Ai: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const { user, logged, loading: profileLoading } = useAppSelector((state) => state.userData);
+  const [authReady, setAuthReady] = useState(false);
+  const authLoading = !authReady || profileLoading;
+  const userId = logged && user?._id ? String(user._id) : null;
+
+  // Restore the cookie-backed session before connecting the socket.
+  useEffect(() => {
+    let cancelled = false;
+    void dispatch(UserProfile()).finally(() => {
+      if (!cancelled) setAuthReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [dispatch]);
+  const [conversations, setConversations] = useState<BaseConversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const activeRef = useRef<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const busyRef = useRef(false);
+  const sessionRef = useRef(0);
+  const [chatError, setChatError] = useState('');
+  const [search, setSearch] = useState('');
   const [message, setMessage] = useState<string>('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [isConnected, setIsConnected] = useState<boolean>(
     socket.connected
   );
+
+  const [isTyping, setIsTyping] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+  const pendingRef = useRef(false);
+  const [isClearing, setIsClearing] = useState(false);
+  const clearingRef = useRef(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -61,66 +98,261 @@ const Ai: React.FC = () => {
     },
   ];
 
-  // Send message to the server
+  const blocked = isPending || isClearing || isLoading || authLoading;
+
+  const selectActive = (id: string | null) => {
+    activeRef.current = id;
+    setActiveConversationId(id);
+  };
+
+  // Open an existing conversation
+  const openConversation = async (id: string) => {
+    if (!userId || authLoading || busyRef.current || pendingRef.current || clearingRef.current) return;
+    const session = sessionRef.current;
+    busyRef.current = true;
+    setIsLoading(true);
+    setChatError('');
+    try {
+      const response = await ConversationApi.getMessages(id);
+      if (session !== sessionRef.current) return;
+      selectActive(id);
+      setMessages(response.data.map((item): Message => ({
+        role: item.role === 'assistant' ? 'ai' : 'user',
+        content: item.content,
+      })));
+      setMessage('');
+    } catch {
+      if (session === sessionRef.current) setChatError('Unable to load conversation.');
+    } finally {
+      if (session === sessionRef.current) {
+        busyRef.current = false;
+        setIsLoading(false);
+      }
+    }
+  };
+
+  const handleRename = async (id: string, oldTitle: string) => {
+    if (!userId || authLoading || busyRef.current || pendingRef.current || clearingRef.current) return;
+    const title = window.prompt('Rename conversation', oldTitle)?.trim();
+    if (!title || title === oldTitle) return;
+    const session = sessionRef.current;
+    busyRef.current = true;
+    setIsLoading(true);
+    setChatError('');
+    try {
+      const response = await ConversationApi.renameConversation(id, { title: title.slice(0, 100) });
+      if (session !== sessionRef.current) return;
+      setConversations(prev => [response.data, ...prev.filter(item => item._id !== id)]);
+    } catch {
+      if (session === sessionRef.current) setChatError('Unable to rename conversation.');
+    } finally {
+      if (session === sessionRef.current) {
+        busyRef.current = false;
+        setIsLoading(false);
+      }
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!userId || authLoading || busyRef.current || pendingRef.current || clearingRef.current) return;
+    if (!window.confirm('Delete this conversation permanently?')) return;
+    const session = sessionRef.current;
+    busyRef.current = true;
+    setIsLoading(true);
+    setChatError('');
+    try {
+      await ConversationApi.deleteConversation(id);
+      if (session !== sessionRef.current) return;
+      setConversations(prev => prev.filter(item => item._id !== id));
+      if (activeRef.current === id) {
+        selectActive(null);
+        setMessages([]);
+        setMessage('');
+      }
+    } catch {
+      if (session === sessionRef.current) setChatError('Unable to delete conversation.');
+    } finally {
+      if (session === sessionRef.current) {
+        busyRef.current = false;
+        setIsLoading(false);
+      }
+    }
+  };
+
   const handleSend = (): void => {
     const trimmedMessage = message.trim();
-
-    if (!trimmedMessage || !socket.connected) return;
-
-    setMessages((prev) => [
-      ...prev,
-      {
-        role: 'user',
-        content: trimmedMessage,
-      },
-    ]);
-
-    socket.emit('send-message', trimmedMessage);
-
+    if (!trimmedMessage || !socket.connected || authLoading || pendingRef.current || clearingRef.current || busyRef.current) return;
+    if (trimmedMessage.length > 2000) {
+      setChatError('Your message exceeds the maximum character limit.');
+      return;
+    }
+    setChatError('');
+    pendingRef.current = true;
+    setIsPending(true);
+    setMessages(prev => [...prev, { role: 'user', content: trimmedMessage }]);
+    const payload: SendMessagePayload = {
+      message: trimmedMessage,
+      conversationId: activeRef.current,
+    };
+    socket.emit('send-message', payload);
     setMessage('');
   };
 
-  // Socket connection and event listeners
+  // Reset account-specific state and reconnect when authentication changes.
   useEffect(() => {
-    const handleConnect = () => {
-      setIsConnected(true);
+    if (!authReady) return;
+    const session = ++sessionRef.current;
+    const isCurrent = () => sessionRef.current === session;
+    selectActive(null);
+    setConversations([]);
+    setMessages([]);
+    setMessage('');
+    setChatError('');
+    setSearch('');
+    setIsConnected(false);
+    pendingRef.current = false;
+    clearingRef.current = false;
+    busyRef.current = false;
+    setIsPending(false);
+    setIsTyping(false);
+    setIsClearing(false);
+    setIsLoading(false);
+
+    const resetProcessing = () => {
+      pendingRef.current = false;
+      setIsPending(false);
+      setIsTyping(false);
     };
 
+    const handleConnect = () => setIsConnected(true);
     const handleDisconnect = () => {
       setIsConnected(false);
+      if (pendingRef.current) setChatError('Connection lost. Reopen saved chats to check message status.');
+      resetProcessing();
+      clearingRef.current = false;
+      setIsClearing(false);
+      if (!userId) {
+        setMessages([]);
+        selectActive(null);
+      }
+    };
+    const handleAiTyping = (typing: boolean) => {
+      setIsTyping(typing);
+      if (!typing) resetProcessing();
+    };
+    const handleConversationCreated = (conversation: BaseConversation) => {
+      if (!isCurrent() || !pendingRef.current || !conversation?._id) return;
+      if (!userId || String(conversation.userId) !== userId) {
+        setChatError('Session mismatch. Please refresh or sign in again.');
+        return;
+      }
+
+      const id = String(conversation._id);
+      if (activeRef.current !== null && activeRef.current !== id) return;
+      selectActive(id);
+      const normalized = { ...conversation, _id: id };
+      setConversations(prev => [normalized, ...prev.filter(item => item._id !== id)]);
     };
 
-    const handleConnectError = () => {
-      setIsConnected(false);
-    };
+    const handleReceiveMessage = (reply: ReceiveMessagePayload) => {
+      if (!isCurrent() || !pendingRef.current) return;
+      if (!reply || typeof reply.content !== 'string' ||
+          (reply.conversationId !== null && typeof reply.conversationId !== 'string')) {
+        setChatError('Invalid AI response.');
+        return;
+      }
 
-    const handleReceiveMessage = (reply: string) => {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'ai',
-          content: reply,
-        },
-      ]);
+      const responseId = reply.conversationId === null ? null : String(reply.conversationId);
+      const currentId = activeRef.current;
+
+      // The server can create a conversation for the first message.
+      // Adopt its ID even if conversation-created was missed.
+      if (userId && currentId === null && responseId !== null) {
+        selectActive(responseId);
+        void ConversationApi.getConversation(responseId)
+          .then(response => {
+            if (!isCurrent()) return;
+            const conversation = response.data;
+            setConversations(prev => prev.some(item => item._id === responseId)
+              ? prev
+              : [conversation, ...prev]);
+          })
+          .catch(() => {
+            if (isCurrent()) setChatError('Unable to refresh the saved conversation list.');
+          });
+      } else if (responseId !== currentId || (userId !== null && responseId === null)) {
+        setChatError('Unexpected conversation response. Please reopen your chat.');
+        return;
+      }
+
+      setChatError('');
+      setMessages(prev => [...prev, { role: 'ai', content: reply.content }]);
+      if (responseId) {
+        setConversations(prev => {
+          const item = prev.find(c => c._id === responseId);
+          return item ? [{ ...item, updatedAt: new Date().toISOString() }, ...prev.filter(c => c._id !== item._id)] : prev;
+        });
+      }
+      // Keep send locked until the server's final ai-typing:false event.
+    };
+    const handleChatError = (error: string) => {
+      setChatError(typeof error === 'string' ? error : 'Unable to process your message.');
+      // Validation errors occur before ai-typing starts and have no final event.
+      // Socket events arrive in order; the server is already finished for these errors.
+      resetProcessing();
+    };
+    const handleConversationCleared = () => {
+      clearingRef.current = false;
+      setIsClearing(false);
+      selectActive(null);
+      setMessages([]);
+      setMessage('');
+      setChatError('');
+      resetProcessing();
     };
 
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
-    socket.on('connect_error', handleConnectError);
+    socket.on('connect_error', handleDisconnect);
     socket.on('receive-message', handleReceiveMessage);
-
+    socket.on('conversation-created', handleConversationCreated);
+    socket.on('chat-error', handleChatError);
+    socket.on('ai-typing', handleAiTyping);
+    socket.on('conversation-cleared', handleConversationCleared);
     socket.connect();
     setIsConnected(socket.connected);
 
+    if (userId) {
+      busyRef.current = true;
+      setIsLoading(true);
+      ConversationApi.getConversations()
+        .then(response => {
+          if (isCurrent()) setConversations(response.data);
+        })
+        .catch(() => {
+          if (isCurrent()) setChatError('Unable to load saved conversations.');
+        })
+        .finally(() => {
+          if (isCurrent()) {
+            busyRef.current = false;
+            setIsLoading(false);
+          }
+        });
+    }
+
     return () => {
+      sessionRef.current++;
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
-      socket.off('connect_error', handleConnectError);
+      socket.off('connect_error', handleDisconnect);
       socket.off('receive-message', handleReceiveMessage);
-
+      socket.off('conversation-created', handleConversationCreated);
+      socket.off('chat-error', handleChatError);
+      socket.off('ai-typing', handleAiTyping);
+      socket.off('conversation-cleared', handleConversationCleared);
       socket.disconnect();
     };
-  }, []);
+  }, [authReady, userId]);
 
   // Scroll to the latest message
   const scrollToBottom = () => {
@@ -131,7 +363,7 @@ const Ai: React.FC = () => {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, isTyping]);
 
   return (
     <div className="flex h-screen bg-[#09090b] text-white overflow-hidden">
@@ -157,11 +389,14 @@ const Ai: React.FC = () => {
 
         {/* New Chat */}
         <button
+          disabled={blocked || !isConnected}
           onClick={() => {
-            setMessages([]);
-            setMessage('');
+            if (authLoading || busyRef.current || pendingRef.current || clearingRef.current || !socket.connected) return;
+            clearingRef.current = true;
+            setIsClearing(true);
+            socket.emit('clear-conversation');
           }}
-          className="flex items-center justify-center gap-2 w-full bg-white text-black rounded-xl py-3 text-sm font-semibold hover:bg-gray-200 transition"
+          className="flex items-center justify-center gap-2 w-full bg-white text-black rounded-xl py-3 text-sm font-semibold hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition"
         >
           <Plus size={18} />
           New chat
@@ -185,24 +420,31 @@ const Ai: React.FC = () => {
         </div>
 
         {/* Recent Conversations */}
-        <div className="mt-8">
+        <div className="mt-8 min-h-0 flex-1 overflow-y-auto">
           <p className="text-xs text-gray-500 font-medium mb-3 px-2 uppercase tracking-wider">
             Recent
           </p>
 
-          {[
-            'React dashboard design',
-            'Python learning roadmap',
-            'Understanding AI',
-            'Website inspiration',
-          ].map((item: string, index: number) => (
-            <button
-              key={index}
-              className="w-full text-left px-3 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 rounded-lg truncate"
-            >
-              {item}
-            </button>
-          ))}
+          {userId ? (
+            <>
+              <input value={search} onChange={e => setSearch(e.target.value)}
+                placeholder="Search conversations" aria-label="Search conversations"
+                className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-xs mb-3 outline-none" />
+              {conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).map(item => (
+                <div key={item._id} className={`flex items-center rounded-lg ${activeConversationId === item._id ? 'bg-violet-500/15' : 'hover:bg-white/5'}`}>
+                  <button disabled={blocked} onClick={() => void openConversation(item._id)}
+                    className="flex-1 min-w-0 text-left truncate px-3 py-2.5 text-sm text-gray-300 disabled:opacity-50"
+                    title={item.title}>{item.title}</button>
+                  <button disabled={blocked} onClick={() => void handleRename(item._id, item.title)}
+                    aria-label={`Rename ${item.title}`} className="p-2 text-gray-500 hover:text-white disabled:opacity-30"><Pencil size={13} /></button>
+                  <button disabled={blocked} onClick={() => void handleDelete(item._id)}
+                    aria-label={`Delete ${item.title}`} className="p-2 text-gray-500 hover:text-red-400 disabled:opacity-30"><Trash2 size={13} /></button>
+                </div>
+              ))}
+              {!conversations.length && <p className="px-2 text-xs text-gray-500">{isLoading ? 'Loading chats...' : 'No saved conversations yet.'}</p>}
+            </>
+          ) : <p className="px-2 text-xs text-gray-500">Sign in to save your conversations.</p>}
+
         </div>
 
         {/* User Profile */}
@@ -210,16 +452,16 @@ const Ai: React.FC = () => {
           <button className="flex items-center gap-3 px-3 py-3 w-full hover:bg-white/5 rounded-lg">
 
             <div className="w-9 h-9 bg-gradient-to-br from-orange-400 to-pink-500 rounded-full flex items-center justify-center text-sm font-bold">
-              A
+              {userId ? user?.name?.charAt(0).toUpperCase() : "G"}
             </div>
 
             <div className="text-left flex-1">
               <p className="text-sm font-medium">
-                Abhijith
+                {userId ? user?.name : "Guest"}
               </p>
 
               <p className="text-xs text-gray-500">
-                Free plan
+                {userId ? "Free plan" : "Temporary chat"}
               </p>
             </div>
 
@@ -239,7 +481,7 @@ const Ai: React.FC = () => {
 
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-gray-200">
-              New conversation
+              {conversations.find(item => item._id === activeConversationId)?.title || "New conversation"}
             </span>
 
             <span className="text-gray-600">/</span>
@@ -267,7 +509,7 @@ const Ai: React.FC = () => {
                 }`}
               />
 
-              {isConnected ? 'Online' : 'Offline'}
+              {authLoading ? 'Checking session...' : isConnected ? 'Online' : 'Offline'}
             </span>
 
             <button className="text-gray-500 hover:text-white">
@@ -279,6 +521,7 @@ const Ai: React.FC = () => {
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-5 py-8">
 
+          {chatError && <p role="alert" className="max-w-3xl mx-auto mb-4 text-sm text-red-400">{chatError}</p>}
           {messages.length === 0 ? (
             <div className="max-w-3xl mx-auto h-full flex flex-col justify-center">
 
@@ -360,13 +603,37 @@ const Ai: React.FC = () => {
                       {msg.role === 'ai' ? 'Nexus AI' : 'You'}
                     </p>
 
-                    <p className="text-sm text-gray-300 leading-7 whitespace-pre-wrap break-words">
-                      {msg.content}
-                    </p>
+                    {msg.role === 'ai' ? (
+                      <MarkdownMessage content={msg.content} />
+                    ) : (
+                      <p className="text-sm text-gray-300 leading-7 whitespace-pre-wrap break-words">
+                        {msg.content}
+                      </p>
+                    )}
 
                   </div>
                 </div>
               ))}
+
+              {/* AI Typing Indicator */}
+              {isTyping && (
+                <div className="flex gap-4" role="status" aria-live="polite">
+                  <div className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-violet-500/20 text-violet-400">
+                    <Bot size={19} />
+                  </div>
+                  <div className="flex-1 pt-1">
+                    <p className="text-sm font-semibold mb-2">Nexus AI</p>
+                    <div className="flex items-center gap-3 text-sm text-gray-400">
+                      <span className="flex items-center gap-1" aria-hidden="true">
+                        <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.3s]" />
+                        <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.15s]" />
+                        <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" />
+                      </span>
+                      Nexus is thinking...
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Scroll Button */}
               <div className="flex justify-center">
@@ -410,13 +677,16 @@ const Ai: React.FC = () => {
                 }}
 
                 placeholder={
-                  isConnected
+                  authLoading
+                    ? 'Checking your session...'
+                    : isConnected
                     ? 'Message Nexus AI...'
                     : 'Waiting for server connection...'
                 }
 
                 rows={2}
-                disabled={!isConnected}
+                disabled={!isConnected || isClearing || isLoading || authLoading}
+                maxLength={2000}
 
                 className="w-full bg-transparent text-sm text-white placeholder:text-gray-600 resize-none outline-none px-2 py-1 disabled:cursor-not-allowed"
               />
@@ -444,7 +714,7 @@ const Ai: React.FC = () => {
                   {/* Send Button */}
                   <button
                     onClick={handleSend}
-                    disabled={!message.trim() || !isConnected}
+                    disabled={!message.trim() || !isConnected || blocked}
                     className="w-9 h-9 flex items-center justify-center bg-violet-600 hover:bg-violet-500 disabled:opacity-30 disabled:cursor-not-allowed rounded-xl transition"
                   >
                     <Send size={17} />

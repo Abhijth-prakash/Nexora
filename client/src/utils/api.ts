@@ -4,6 +4,16 @@ import type {  RegisterRequest,LoginData, forgetpassDAta, AddressFormData, Addre
 import type { addAddressResponse, AddressResponse, AddToCartPayload, addtoCartResponse, ApiResponse, BuyNowPayload, CartResponse, categoryresponse, CategoryTreeItem, changepasswordresponse, codOtpVeirfyResponse, CouponResponse, CouponValidationResponse, CreateReviewResponse, deleteAddressResponse, editProfileResponse, ForgetpassResponse, GenerateOrderResponse, GenerateReturnResponse, getAllreturnResponse, getOrderResponse, GetReviewParams, GetReviewResponse, GetWalletParams, getWalletResponse, LoginResponse, LogoutResponse, MergeCartResponse, orderSummaryResponse,  payBywalletRespponse, PaymentFailureResponse, PaymentStatusResponse, productResponse, profileResponse, RazorpaymentResponse, RegisterRes,resendOtpResponse,Resetpass,resetpassResponse,updateAddressResponse,VerifyOtpRequest,VerifyOtpResponse, verifyPaymentResponse } from '../utils/apiTypes'
 import type { BaseProduct } from "./baseTypes";
 import type { CreateReviewPayload, UpdateReviewPayload } from "../components/ReviewForm";
+import type {
+  CreateConversationPayload,
+  CreateConversationResponse,
+  GetConversationsResponse,
+  GetConversationResponse,
+  GetMessagesResponse,
+  RenameConversationPayload,
+  RenameConversationResponse,
+  DeleteConversationResponse
+} from "./apiTypes";
 
 const ClientApi = axios.create({
   baseURL: BASE_URL,
@@ -460,6 +470,93 @@ export const WalletAPi = {
     return response.data;
   },
 };
+
+
+
+
+// Conversation API
+export const ConversationApi = {
+
+  // Create conversation
+  createConversation: async (
+    payload: CreateConversationPayload = {}
+  ): Promise<ApiResponse<CreateConversationResponse>> => {
+
+    const response = await ClientApi.post<
+      ApiResponse<CreateConversationResponse>
+    >("/users/conversations", payload);
+
+    return response.data;
+  },
+
+
+  // Get all conversations
+  getConversations: async (): Promise<
+    ApiResponse<GetConversationsResponse>
+  > => {
+
+    const response = await ClientApi.get<
+      ApiResponse<GetConversationsResponse>
+    >("/users/conversations");
+
+    return response.data;
+  },
+
+
+  // Get single conversation
+  getConversation: async (
+    id: string
+  ): Promise<ApiResponse<GetConversationResponse>> => {
+
+    const response = await ClientApi.get<
+      ApiResponse<GetConversationResponse>
+    >(`/users/conversations/${id}`);
+
+    return response.data;
+  },
+
+
+  // Get conversation messages
+  getMessages: async (
+    id: string
+  ): Promise<ApiResponse<GetMessagesResponse>> => {
+
+    const response = await ClientApi.get<
+      ApiResponse<GetMessagesResponse>
+    >(`/users/conversations/${id}/messages`);
+
+    return response.data;
+  },
+
+
+  // Rename conversation
+  renameConversation: async (
+    id: string,
+    payload: RenameConversationPayload
+  ): Promise<ApiResponse<RenameConversationResponse>> => {
+
+    const response = await ClientApi.patch<
+      ApiResponse<RenameConversationResponse>
+    >(`/users/conversations/${id}`, payload);
+
+    return response.data;
+  },
+
+
+  // Delete conversation
+  deleteConversation: async (
+    id: string
+  ): Promise<ApiResponse<DeleteConversationResponse>> => {
+
+    const response = await ClientApi.delete<
+      ApiResponse<DeleteConversationResponse>
+    >(`/users/conversations/${id}`);
+
+    return response.data;
+  }
+
+};
+
 
 
 export default ClientApi;

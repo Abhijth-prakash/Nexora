@@ -1,3 +1,4 @@
+
 const Groq = require("groq-sdk");
 const logger = require("../utils/logger");
 
@@ -12,7 +13,11 @@ let totalUsage = {
     totalTokens: 0
 };
 
-const generateResponse = async (message, userName) => {
+const generateResponse = async (
+    message,
+    userName,
+    conversationHistory = []
+) => {
 
     const systemPrompt = `
         You are Nexus AI, the official AI shopping assistant
@@ -31,7 +36,8 @@ const generateResponse = async (message, userName) => {
                 `
                 : `
                     The customer is a guest.
-                    You do not know their name.
+                    You do not know their name unless
+                    they share it during the conversation.
                     Never assume or invent their name.
                 `
         }
@@ -44,6 +50,12 @@ const generateResponse = async (message, userName) => {
         - Assist with general e-commerce questions.
         - Provide friendly, clear and concise responses.
 
+        Use the previous conversation messages to understand
+        context and answer follow-up questions naturally.
+
+        Do not ask for information the customer has already
+        provided unless clarification is necessary.
+
         You do not currently have access to Nexora's database,
         product inventory, orders or customer account details,
         except the authenticated customer's name.
@@ -55,22 +67,45 @@ const generateResponse = async (message, userName) => {
 
         If information is unavailable, explain your limitations.
 
+        Format responses using Markdown when appropriate.
+        Use headings, lists, bold text and tables for readability.
+        Use fenced code blocks with language identifiers
+        when providing code examples.
+
         Stay professional, helpful and conversational.
     `;
+
+    // Validate and limit conversation history
+    const recentHistory = conversationHistory
+        .filter((item) =>
+            item &&
+            ["user", "assistant"].includes(item.role) &&
+            typeof item.content === "string" &&
+            item.content.trim()
+        )
+        .slice(-10)
+        .map((item) => ({
+            role: item.role,
+            content: item.content
+        }));
+
+    // Prepare messages with conversation context
+    const messages = [
+        {
+            role: "system",
+            content: systemPrompt
+        },
+        ...recentHistory,
+        {
+            role: "user",
+            content: message
+        }
+    ];
 
     const response = await groq.chat.completions.create({
         model: process.env.GROQ_MODEL || "openai/gpt-oss-120b",
 
-        messages: [
-            {
-                role: "system",
-                content: systemPrompt
-            },
-            {
-                role: "user",
-                content: message
-            }
-        ],
+        messages,
 
         temperature: 0.5,
         max_completion_tokens: 1024
@@ -90,6 +125,7 @@ const generateResponse = async (message, userName) => {
     logger.info("Nexus AI token usage", {
         currentUsage: usage,
         totalUsage: { ...totalUsage },
+        historyCount: recentHistory.length,
         finishReason: response.choices[0]?.finish_reason
     });
 

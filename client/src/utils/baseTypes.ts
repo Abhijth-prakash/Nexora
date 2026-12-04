@@ -312,3 +312,23 @@ export type BaseReview = {
   createdAt: string;
   updatedAt: string;
 };
+
+
+// AI Conversation
+export type BaseConversation = {
+  _id: string;
+  userId: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+// AI Message
+export type BaseMessage = {
+  _id: string;
+  conversationId: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+};
