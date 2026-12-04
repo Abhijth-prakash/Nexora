@@ -1,6 +1,7 @@
 
 const mongoose = require("mongoose");
 const UserproductService = require("../services/UserproductService");
+const Product = require("../models/Product");
 const logger = require("../utils/logger");
 const config = require("../config/config");
 
@@ -72,7 +73,8 @@ class ToolExecutor {
             sort = "new"
         } = args;
 
-        // Validate arguments
+
+        // Validate brands
         if (
             !Array.isArray(brands) ||
             brands.length > 10 ||
@@ -84,6 +86,8 @@ class ToolExecutor {
             throw new ValidationError("Invalid brands");
         }
 
+
+        // Validate price range
         if (
             !Number.isFinite(minPrice) ||
             !Number.isFinite(maxPrice) ||
@@ -94,11 +98,14 @@ class ToolExecutor {
             throw new ValidationError("Invalid price range");
         }
 
+
+        // Validate sorting
         if (!["low", "high", "new"].includes(sort)) {
             throw new ValidationError("Invalid sort option");
         }
 
-        // Validate public categories
+
+        // Retrieve public categories
         const categories = await this.getCategories();
 
         const validCategory = categories.find(
@@ -109,6 +116,8 @@ class ToolExecutor {
             throw new ValidationError("Invalid category");
         }
 
+
+        // Validate subcategory
         if (subCategory) {
 
             const parent = categories.find(item =>
@@ -125,6 +134,7 @@ class ToolExecutor {
             }
         }
 
+
         // Reuse existing product service
         const products = await UserproductService.getProducts(
             MAX_PRODUCTS,
@@ -138,7 +148,8 @@ class ToolExecutor {
             sort
         );
 
-        // Ensure categories and products are publicly visible
+
+        // Return publicly visible products
         return products
             .filter(product =>
                 this.isPublicProduct(product, categories)
@@ -154,7 +165,7 @@ class ToolExecutor {
 
         if (
             typeof productId !== "string" ||
-            !mongoose.isValidObjectId(productId)
+            !/^[a-f0-9]{24}$/i.test(productId)
         ) {
             throw new ValidationError("Invalid product ID");
         }
@@ -240,13 +251,127 @@ class ToolExecutor {
     }
 
 
-    // Optimize product data for AI
-    static formatProduct(product, detailed = false) {
+    // Retrieve a valid product image
+    static getProductImage(product) {
+
+        const images = [
+            ...(product.images || []),
+
+            ...(product.variants || []).flatMap(
+                variant => variant.images || []
+            )
+        ];
+
+        return images.find(image => {
+
+            if (typeof image !== "string") {
+                return false;
+            }
+
+            try {
+
+                const url = new URL(image);
+
+                return url.protocol === "https:";
+
+            } catch {
+
+                return false;
+            }
+
+        }) || null;
+    }
+
+
+    // Format structured product card for frontend
+    static formatProductCard(product) {
+
+        const variants = product.variants || [];
+
+
+        // Base product and variant purchase options
+        const options = [
+            {
+                price: product.price,
+                stock: product.stock
+            },
+
+            ...variants.map(variant => ({
+                price: variant.price,
+                stock: variant.stock
+            }))
+        ].filter(option =>
+            Number.isFinite(option.price) &&
+            option.price >= 0
+        );
+
+
+        // Find currently available purchase options
+        const availableOptions = options.filter(
+            option => option.stock > 0
+        );
+
+
+        // Prefer prices of available options
+        const priceOptions =
+            availableOptions.length > 0
+                ? availableOptions
+                : options;
+
+
+        const prices = priceOptions.map(
+            option => option.price
+        );
+
+        const minPrice =
+            prices.length > 0
+                ? Math.min(...prices)
+                : product.price;
+
+        const maxPrice =
+            prices.length > 0
+                ? Math.max(...prices)
+                : product.price;
+
 
         return {
+
             productId: String(product._id),
 
             name: product.name,
+
+            brand: product.brand,
+
+            image: this.getProductImage(product),
+
+            price: minPrice,
+
+            minPrice,
+
+            maxPrice,
+
+            hasVariants: variants.length > 0,
+
+            rating: product.rating || 0,
+
+            reviewCount: product.numReviews || 0,
+
+            available: availableOptions.length > 0,
+
+            productUrl: `/product/${product._id}`
+        };
+    }
+
+
+    // Format product information for AI
+    static formatProduct(product, detailed = false) {
+
+        return {
+
+            productId: String(product._id),
+
+            name: product.name,
+
             brand: product.brand,
 
             description: product.description?.slice(
@@ -255,9 +380,11 @@ class ToolExecutor {
             ),
 
             category: product.category?.name,
+
             subCategory: product.subCategory?.name,
 
             price: product.price,
+
             stock: product.stock,
 
             available:
@@ -267,25 +394,114 @@ class ToolExecutor {
                 ),
 
             color: product.color,
+
             sizes: product.size,
 
             rating: product.rating,
+
             reviewCount: product.numReviews,
 
             variants: (product.variants || [])
                 .slice(0, detailed ? 10 : 5)
                 .map(variant => ({
+
                     variantId: String(variant._id),
+
                     color: variant.color,
+
                     sizes: variant.size,
+
                     price: variant.price,
+
                     stock: variant.stock
                 })),
 
             totalVariants: product.variants?.length || 0,
 
-            productUrl: `/product/${product._id}`
+            productUrl: `/product/${product._id}`,
+
+
+            // Frontend data — removed before sending to Groq
+            card: this.formatProductCard(product)
         };
+    }
+
+
+    // Retrieve fresh product cards for saved conversations
+    static async getProductCardsByIds(productIds = []) {
+        try {
+
+            if (!Array.isArray(productIds)) {
+                throw new ValidationError("Invalid product references");
+            }
+
+
+            // Remove duplicate and invalid product IDs
+            const ids = [
+                ...new Set(
+                    productIds
+                        .map(String)
+                        .filter(id =>
+                            /^[a-f0-9]{24}$/i.test(id)
+                        )
+                        .map(id => id.toLowerCase())
+                )
+            ];
+
+
+            if (ids.length === 0) {
+                return new Map();
+            }
+
+
+            // Retrieve current product and category data
+            const [products, categories] = await Promise.all([
+
+                Product.find({
+                    _id: { $in: ids },
+                    visible: true
+                })
+                    .select(
+                        "name brand price stock images variants " +
+                        "rating numReviews category subCategory visible"
+                    )
+                    .lean(),
+
+                this.getCategories()
+
+            ]);
+
+
+            const cards = new Map();
+
+
+            for (const product of products) {
+
+                if (!this.isPublicProduct(product, categories)) {
+                    continue;
+                }
+
+                const card = this.formatProductCard(product);
+
+                cards.set(card.productId, card);
+            }
+
+
+            logger.info("AI product cards retrieved", {
+                requested: ids.length,
+                returned: cards.size
+            });
+
+            return cards;
+
+        } catch (error) {
+
+            logger.error("Failed to retrieve AI product cards", {
+                error: error.message
+            });
+
+            throw error;
+        }
     }
 
 }

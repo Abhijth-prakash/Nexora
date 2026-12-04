@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Send,
   Plus,
@@ -20,16 +21,19 @@ import {
 
 import socket from "../../utils/socket";
 import MarkdownMessage from "../../components/ai/MarkdownMessage";
+import AIProductCard from "../../components/ai/AIProductCard";
 
 import { ConversationApi } from "../../utils/api";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { UserProfile } from "../../redux/features/userSlice";
-import type { BaseConversation } from "../../utils/baseTypes";
+import type { BaseConversation, AIProductCardData } from "../../utils/baseTypes";
 import type { SendMessagePayload, ReceiveMessagePayload } from "../../utils/apiTypes";
 
 type Message = {
   role: 'user' | 'ai';
   content: string;
+  products?: AIProductCardData[];
+  historical?: boolean;
 };
 
 type Suggestion = {
@@ -40,6 +44,9 @@ type Suggestion = {
 
 const Ai: React.FC = () => {
   const dispatch = useAppDispatch();
+  const [, setSearchParams] = useSearchParams();
+  const setSearchParamsRef = useRef(setSearchParams);
+  setSearchParamsRef.current = setSearchParams;
   const { user, logged, loading: profileLoading } = useAppSelector((state) => state.userData);
   const [authReady, setAuthReady] = useState(false);
   const authLoading = !authReady || profileLoading;
@@ -77,32 +84,39 @@ const Ai: React.FC = () => {
 
   const suggestions: Suggestion[] = [
     {
-      icon: '💡',
-      title: 'Brainstorm ideas',
-      description: 'Explore creative ideas for your next project',
+      icon: '🛍️',
+      title: 'What categories are available?',
+      description: 'Discover the Nexora catalogue',
     },
     {
-      icon: '💻',
-      title: 'Write code',
-      description: 'Generate, debug and explain code',
+      icon: '🎧',
+      title: 'Show me headphones',
+      description: 'Browse electronics and audio products',
     },
     {
-      icon: '📚',
-      title: 'Learn something',
-      description: 'Understand complex topics easily',
+      icon: '👕',
+      title: 'Show me shirts under ₹2,000',
+      description: 'Find products within your budget',
     },
     {
-      icon: '✍️',
-      title: 'Write anything',
-      description: 'Create emails, articles and more',
+      icon: '⭐',
+      title: 'Suggest products from your store',
+      description: 'Explore available products and compare options',
     },
   ];
 
   const blocked = isPending || isClearing || isLoading || authLoading;
 
-  const selectActive = (id: string | null) => {
+  const selectActive = (id: string | null, updateUrl = true) => {
     activeRef.current = id;
     setActiveConversationId(id);
+    if (!updateUrl) return;
+    const params = new URLSearchParams(window.location.search);
+    if (id) params.set('conversation', id);
+    else params.delete('conversation');
+    if (params.toString() !== new URLSearchParams(window.location.search).toString()) {
+      setSearchParamsRef.current(params, { replace: true });
+    }
   };
 
   // Open an existing conversation
@@ -119,6 +133,8 @@ const Ai: React.FC = () => {
       setMessages(response.data.map((item): Message => ({
         role: item.role === 'assistant' ? 'ai' : 'user',
         content: item.content,
+        products: item.role === 'assistant' && Array.isArray(item.products) ? item.products : [],
+        historical: true,
       })));
       setMessage('');
     } catch {
@@ -203,7 +219,9 @@ const Ai: React.FC = () => {
     if (!authReady) return;
     const session = ++sessionRef.current;
     const isCurrent = () => sessionRef.current === session;
-    selectActive(null);
+    const savedId = new URLSearchParams(window.location.search).get("conversation");
+    selectActive(null, false);
+    if (!userId) selectActive(null);
     setConversations([]);
     setMessages([]);
     setMessage('');
@@ -286,7 +304,11 @@ const Ai: React.FC = () => {
       }
 
       setChatError('');
-      setMessages(prev => [...prev, { role: 'ai', content: reply.content }]);
+      setMessages(prev => [...prev, {
+        role: 'ai',
+        content: reply.content,
+        products: Array.isArray(reply.products) ? reply.products : [],
+      }]);
       if (responseId) {
         setConversations(prev => {
           const item = prev.find(c => c._id === responseId);
@@ -325,19 +347,39 @@ const Ai: React.FC = () => {
     if (userId) {
       busyRef.current = true;
       setIsLoading(true);
-      ConversationApi.getConversations()
-        .then(response => {
-          if (isCurrent()) setConversations(response.data);
-        })
-        .catch(() => {
-          if (isCurrent()) setChatError('Unable to load saved conversations.');
-        })
-        .finally(() => {
+      const restoreConversation = async () => {
+        try {
+          const response = await ConversationApi.getConversations();
+          if (!isCurrent()) return;
+          setConversations(response.data);
+
+          // Only restore a conversation owned by the current account.
+          if (!savedId) return;
+          if (!response.data.some(item => String(item._id) === savedId)) {
+            selectActive(null);
+            setChatError('Saved conversation is no longer available.');
+            return;
+          }
+
+          const history = await ConversationApi.getMessages(savedId);
+          if (!isCurrent()) return;
+          selectActive(savedId);
+          setMessages(history.data.map((item): Message => ({
+            role: item.role === 'assistant' ? 'ai' : 'user',
+            content: item.content,
+            products: item.role === 'assistant' && Array.isArray(item.products) ? item.products : [],
+            historical: true,
+          })));
+        } catch {
+          if (isCurrent()) setChatError('Unable to restore saved conversations. Please try again.');
+        } finally {
           if (isCurrent()) {
             busyRef.current = false;
             setIsLoading(false);
           }
-        });
+        }
+      };
+      void restoreConversation();
     }
 
     return () => {
@@ -541,9 +583,8 @@ const Ai: React.FC = () => {
               </h1>
 
               <p className="text-gray-500 text-base mb-10 max-w-lg leading-relaxed">
-                Your intelligent AI companion. Ask questions,
-                explore ideas, write code, or simply start a
-                conversation.
+                Your intelligent shopping companion. Discover products,
+                compare options and find something that fits your budget.
               </p>
 
               {/* Suggestions */}
@@ -604,7 +645,24 @@ const Ai: React.FC = () => {
                     </p>
 
                     {msg.role === 'ai' ? (
-                      <MarkdownMessage content={msg.content} />
+                      <>
+                        <MarkdownMessage content={msg.content} />
+                        {!!msg.products?.length && (
+                          <section className="mt-4 min-w-0" aria-label="Products from Nexora">
+                            <p className="mb-2 text-xs font-medium text-gray-400">Products mentioned</p>
+                            <div className="flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
+                              {msg.products.map(product => (
+                                <AIProductCard key={product.productId} product={product} />
+                              ))}
+                            </div>
+                            <p className="text-[11px] leading-4 text-gray-500">
+                              {msg.historical
+                                ? 'Cards reflect the catalogue when this chat was reopened. Earlier message text may contain old prices.'
+                                : 'Prices and availability may change. See the product page for current details.'}
+                            </p>
+                          </section>
+                        )}
+                      </>
                     ) : (
                       <p className="text-sm text-gray-300 leading-7 whitespace-pre-wrap break-words">
                         {msg.content}

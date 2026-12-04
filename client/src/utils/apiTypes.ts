@@ -1,65 +1,31 @@
-import  type { BaseUser,BaseAddress, Basecategory, BaseProduct,BaseCartItem, BaseCoupon, Baseorder, BaseWallet, WalletTransaction, WalletPagination, BaseReturn, BaseReview } from "./baseTypes"
-import type { BaseConversation, BaseMessage } from "./baseTypes";
+import type { BaseUser, BaseAddress, Basecategory, BaseProduct, BaseCartItem, BaseCoupon, Baseorder, BaseWallet, WalletTransaction, WalletPagination, BaseReturn, BaseReview, BaseConversation, BaseMessage, AIProductCardData } from "./baseTypes";
+
 export type ApiResponse<T> = {
   success: boolean
   message: string
   data: T
 }
 
-export type RegisterRes = {
-  user: BaseUser
-}
-
+export type RegisterRes = { user: BaseUser }
 export type VerifyOtpResponse = {
   user: BaseUser
   expiresIn: string
-  verification: {
-    emailVerified: boolean
-    verifiedAt: string
-  }
+  verification: { emailVerified: boolean; verifiedAt: string }
 }
-
-export type VerifyOtpRequest = {
-  otp: string
-  email: string
-}
-
-export type LoginResponse = {
-  user: BaseUser
-}
-
-export type profileResponse = {
-  user: BaseUser,
-}
-
+export type VerifyOtpRequest = { otp: string; email: string }
+export type LoginResponse = { user: BaseUser }
+export type profileResponse = { user: BaseUser }
 export type LogoutResponse = null
-
 export type ForgetpassResponse = null
-
-export type Resetpass= {
-  token:string | null,
-  password:string
-}
-
+export type Resetpass = { token: string | null; password: string }
 export type resetpassResponse = null
-
-
-export type AddressResponse = {
-  address: BaseAddress[]
-}
-
+export type AddressResponse = { address: BaseAddress[] }
 export type addAddressResponse = null
-
 export type deleteAddressResponse = null
-
 export type updateAddressResponse = null
-
 export type resendOtpResponse = null
-
 export type changepasswordresponse = null
-
 export type editProfileResponse = null
-
 export type categoryresponse = Basecategory[]
 export type productResponse = BaseProduct[]
 export type getProductbyID = BaseProduct
@@ -70,34 +36,23 @@ export type CategoryTreeItem = {
   slug: string
   subCategories: { _id: string; name: string; slug: string }[]
 }
-
 export type addtoCartResponse = null
 
-
-export type AddToCartPayload ={
+export type AddToCartPayload = {
   productId: string;
   variantId?: string | null;
   size?: string | null;
   quantity?: number;
 }
-
-
 export type CartResponse = {
   items: BaseCartItem[];
   totalItems: number;
   subtotal: number;
 };
-
-
 export type MergeCartResponse = {
-  skippedItems: {
-    productId: string;
-    reason: string;
-  }[];
+  skippedItems: { productId: string; reason: string; }[];
 };
-
 export type CouponResponse = BaseCoupon[]
-
 export type CouponValidationResponse = {
   coupon: {
     _id: string;
@@ -109,9 +64,6 @@ export type CouponValidationResponse = {
   discount: number;
   finalAmount: number;
 };
-
-
-
 export type BuyNowPayload = {
   productId: string;
   variantId?: string | null;
@@ -123,7 +75,6 @@ export type BuyNowPayload = {
   price?: number;
   stock?: number;
 };
-
 export type orderSummaryResponse = {
   coupon: {
     _id: string;
@@ -137,33 +88,28 @@ export type orderSummaryResponse = {
   subtotal: number;
   items?: BaseCartItem[];
 };
-
-
 export type GenerateOrderResponse = {
   reservationId: string;
   expiresAt: string;
   address: BaseAddress;
   summary: orderSummaryResponse;
-  orderId:string
+  orderId: string;
 };
-
 export type RazorpaymentResponse = {
   razorpayOrderId: string;
   amount: number;
   currency: string;
   keyId: string;
-  orderId:string;
+  orderId: string;
   expiresAt?: string;
   isPaid?: boolean;
   message?: string;
 };
-
 export type PaymentFailureResponse = {
   isPaid: boolean;
   paymentStatus?: string;
   orderId: string;
 };
-
 export type PaymentStatusResponse = {
   status: string;
   isPaid: boolean;
@@ -177,11 +123,9 @@ export type PaymentStatusResponse = {
   razorpayOrderId?: string | null;
   cancelReason?: string;
 };
-
 export type verifyPaymentResponse = Baseorder
 export type codOtpVeirfyResponse = Baseorder
 export type payBywalletRespponse = Baseorder
-
 export type getOrderResponse = {
   orders: Baseorder[];
   currentPage: number;
@@ -189,24 +133,16 @@ export type getOrderResponse = {
   totalOrders: number;
   limit: number;
 };
-
-export type GetWalletParams = {
-  page?: number;
-  limit?: number;
-};
-
+export type GetWalletParams = { page?: number; limit?: number; };
 export type getWalletResponse = BaseWallet & {
   totalAdded: number;
   totalSpent: number;
   transactions: WalletTransaction[];
   pagination: WalletPagination;
 };
-
 export type GenerateReturnResponse = BaseReturn
 export type getAllreturnResponse = BaseReturn[]
-
 export type CreateReviewResponse = BaseReview
-
 export type ReviewPagination = {
   page: number;
   limit: number;
@@ -214,50 +150,34 @@ export type ReviewPagination = {
   totalPages: number;
   hasMore: boolean;
 };
-
 export type GetReviewParams = {
   productId: string;
   variantId?: string | null;
   page?: number;
   limit?: number;
 };
-
 export type GetReviewResponse = {
   reviews: BaseReview[];
   pagination: ReviewPagination;
 };
 
 // Conversation API
-
-export type CreateConversationPayload = {
-  firstMessage?: string;
-};
-
+export type CreateConversationPayload = { firstMessage?: string; };
 export type CreateConversationResponse = BaseConversation;
-
 export type GetConversationsResponse = BaseConversation[];
-
 export type GetConversationResponse = BaseConversation;
-
 export type GetMessagesResponse = BaseMessage[];
-
-export type RenameConversationPayload = {
-  title: string;
-};
-
+export type RenameConversationPayload = { title: string; };
 export type RenameConversationResponse = BaseConversation;
-
 export type DeleteConversationResponse = null;
 
-
 // Socket payloads
-
 export type SendMessagePayload = {
   message: string;
   conversationId: string | null;
 };
-
 export type ReceiveMessagePayload = {
   content: string;
   conversationId: string | null;
+  products?: AIProductCardData[];
 };

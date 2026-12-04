@@ -1,8 +1,9 @@
 
 const mongoose = require("mongoose");
 const Conversation = require("../models/Conversation");
-const Message = require('../models/Message')
+const Message = require("../models/Message");
 const logger = require("../utils/logger");
+const ToolExecutor = require("../ai/toolExecutor");
 
 const {
     NotFoundError,
@@ -104,12 +105,10 @@ class ConversationService {
     static async getConversation(conversationId, userId) {
         try {
 
-            const conversation = await this.validateOwnership(
+            return await this.validateOwnership(
                 conversationId,
                 userId
             );
-
-            return conversation;
 
         } catch (error) {
 
@@ -119,8 +118,14 @@ class ConversationService {
     }
 
 
-    // Save message
-    static async saveMessage(conversationId, userId, role, content) {
+    // Save message with optional product references
+    static async saveMessage(
+        conversationId,
+        userId,
+        role,
+        content,
+        productIds = []
+    ) {
         try {
 
             await this.validateOwnership(conversationId, userId);
@@ -133,10 +138,27 @@ class ConversationService {
                 throw new ValidationError("Message content is required");
             }
 
+            // Validate product references
+            if (
+                !Array.isArray(productIds) ||
+                productIds.length > 5 ||
+                productIds.some(id =>
+                    typeof id !== "string" ||
+                    !/^[a-f0-9]{24}$/i.test(id)
+                )
+            ) {
+                throw new ValidationError("Invalid product references");
+            }
+
             const message = await Message.create({
                 conversationId,
                 role,
-                content: content.trim()
+                content: content.trim(),
+
+                productIds:
+                    role === "assistant"
+                        ? [...new Set(productIds)]
+                        : []
             });
 
             await Conversation.updateOne(
@@ -163,7 +185,7 @@ class ConversationService {
     }
 
 
-    // Get complete conversation messages
+    // Get complete conversation messages with fresh product cards
     static async getMessages(conversationId, userId) {
         try {
 
@@ -175,7 +197,54 @@ class ConversationService {
                 .sort({ createdAt: 1, _id: 1 })
                 .lean();
 
-            return messages;
+
+            // Collect unique product IDs from assistant messages
+            const ids = [
+                ...new Set(
+                    messages.flatMap(item =>
+                        item.role === "assistant"
+                            ? (item.productIds || []).map(String)
+                            : []
+                    )
+                )
+            ];
+
+
+            // Retrieve current product information
+            let cards = new Map();
+
+            try {
+
+                cards = await ToolExecutor.getProductCardsByIds(ids);
+
+            } catch (error) {
+
+                // Preserve conversation even if product retrieval fails
+                logger.warn("Unable to refresh saved AI product cards", {
+                    error: error.message
+                });
+            }
+
+
+            // Attach product cards to respective messages
+            return messages.map(item => {
+
+                const {
+                    productIds,
+                    ...message
+                } = item;
+
+                return {
+                    ...message,
+
+                    products:
+                        item.role === "assistant"
+                            ? (productIds || [])
+                                .map(id => cards.get(String(id)))
+                                .filter(Boolean)
+                            : []
+                };
+            });
 
         } catch (error) {
 
@@ -214,7 +283,9 @@ class ConversationService {
         try {
 
             if (typeof title !== "string" || !title.trim()) {
-                throw new ValidationError("Conversation title is required");
+                throw new ValidationError(
+                    "Conversation title is required"
+                );
             }
 
             const conversation = await this.validateOwnership(

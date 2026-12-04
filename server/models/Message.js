@@ -18,6 +18,16 @@ const messageSchema = new mongoose.Schema(
             type: String,
             required: true,
             trim: true
+        },
+
+        productIds: {
+            type: [
+                {
+                    type: mongoose.Schema.Types.ObjectId,
+                    ref: "Product"
+                }
+            ],
+            default: []
         }
     },
     {
