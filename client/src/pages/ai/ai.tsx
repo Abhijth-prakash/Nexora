@@ -1,23 +1,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import {
-  Send,
-  Plus,
-  MessageSquare,
-  Search,
-  Settings,
-  Sparkles,
-  Bot,
-  User,
-  Paperclip,
-  Mic,
-  PanelLeftClose,
-  MoreHorizontal,
-  ArrowDown,
-  Pencil,
-  Trash2,
-} from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Send, Plus, MessageSquare, Search, Bot, Pencil, Trash2, X, ShoppingBag, Package, ShoppingCart, Wallet } from 'lucide-react';
 
 import socket from "../../utils/socket";
 import MarkdownMessage from "../../components/ai/MarkdownMessage";
@@ -36,14 +20,14 @@ type Message = {
   historical?: boolean;
 };
 
-type Suggestion = {
-  icon: string;
-  title: string;
-  description: string;
+type AiProps = {
+  onClose?: () => void;
 };
 
-const Ai: React.FC = () => {
+const Ai: React.FC<AiProps> = ({ onClose }) => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const [, setSearchParams] = useSearchParams();
   const setSearchParamsRef = useRef(setSearchParams);
   setSearchParamsRef.current = setSearchParams;
@@ -82,27 +66,12 @@ const Ai: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const suggestions: Suggestion[] = [
-    {
-      icon: '🛍️',
-      title: 'What categories are available?',
-      description: 'Discover the Nexora catalogue',
-    },
-    {
-      icon: '🎧',
-      title: 'Show me headphones',
-      description: 'Browse electronics and audio products',
-    },
-    {
-      icon: '👕',
-      title: 'Show me shirts under ₹2,000',
-      description: 'Find products within your budget',
-    },
-    {
-      icon: '⭐',
-      title: 'Suggest products from your store',
-      description: 'Explore available products and compare options',
-    },
+  const [showHistory, setShowHistory] = useState(false);
+  const suggestions = [
+    { icon: ShoppingBag, label: 'Find products', prompt: 'What products are available in Nexora?' },
+    { icon: Package, label: 'Track my order', prompt: 'What is the status of my latest order?' },
+    { icon: ShoppingCart, label: 'My cart', prompt: 'What is in my cart?' },
+    { icon: Wallet, label: 'Wallet balance', prompt: 'What is my wallet balance?' },
   ];
 
   const blocked = isPending || isClearing || isLoading || authLoading;
@@ -115,7 +84,7 @@ const Ai: React.FC = () => {
     if (id) params.set('conversation', id);
     else params.delete('conversation');
     if (params.toString() !== new URLSearchParams(window.location.search).toString()) {
-      setSearchParamsRef.current(params, { replace: true });
+      setSearchParamsRef.current(params, { replace: true, preventScrollReset: true });
     }
   };
 
@@ -130,6 +99,7 @@ const Ai: React.FC = () => {
       const response = await ConversationApi.getMessages(id);
       if (session !== sessionRef.current) return;
       selectActive(id);
+      setShowHistory(false);
       setMessages(response.data.map((item): Message => ({
         role: item.role === 'assistant' ? 'ai' : 'user',
         content: item.content,
@@ -195,8 +165,8 @@ const Ai: React.FC = () => {
     }
   };
 
-  const handleSend = (): void => {
-    const trimmedMessage = message.trim();
+  const handleSend = (value = message): void => {
+    const trimmedMessage = value.trim();
     if (!trimmedMessage || !socket.connected || authLoading || pendingRef.current || clearingRef.current || busyRef.current) return;
     if (trimmedMessage.length > 2000) {
       setChatError('Your message exceeds the maximum character limit.');
@@ -227,6 +197,7 @@ const Ai: React.FC = () => {
     setMessage('');
     setChatError('');
     setSearch('');
+    setShowHistory(false);
     setIsConnected(false);
     pendingRef.current = false;
     clearingRef.current = false;
@@ -398,398 +369,176 @@ const Ai: React.FC = () => {
 
   // Scroll to the latest message
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: 'smooth',
-    });
+    const messagePane = messagesEndRef.current?.parentElement;
+    if (messagePane) {
+      messagePane.scrollTop = messagePane.scrollHeight;
+    }
   };
 
   useEffect(() => {
     scrollToBottom();
   }, [messages, isTyping]);
 
+  // Native modal: traps focus, makes the store inert and locks page scrolling.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previous = document.body.style.overflow;
+    if (!dialog.open) dialog.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      if (dialog.open) dialog.close();
+      document.body.style.overflow = previous;
+    };
+  }, []);
+
+  const closeChat = () => {
+    if (onClose) {
+      onClose();
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    params.delete("chat");
+    navigate({ pathname: "/", search: params.toString() }, { replace: true });
+  };
+
+  const startNewChat = () => {
+    if (blocked || !socket.connected) return;
+    clearingRef.current = true;
+    setIsClearing(true);
+    setShowHistory(false);
+    socket.emit('clear-conversation');
+  };
+
   return (
-    <div className="flex h-screen bg-[#09090b] text-white overflow-hidden">
-
-      {/* Sidebar */}
-      <aside className="w-[260px] bg-[#111113] border-r border-white/5 flex flex-col p-4 shrink-0">
-
-        <div className="flex items-center justify-between mb-8">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-gradient-to-br from-violet-500 to-indigo-600 rounded-xl flex items-center justify-center">
-              <Sparkles size={19} />
-            </div>
-
-            <span className="text-lg font-semibold tracking-tight">
-              Nexus AI
-            </span>
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="nexus-chat-title"
+      onCancel={e => { e.preventDefault(); closeChat(); }}
+      className="fixed inset-0 m-auto h-[min(720px,calc(100dvh_-_2rem))] max-h-none w-[calc(100%_-_1.5rem)] max-w-[600px] overflow-hidden rounded-2xl border border-[#e8dedb] bg-[#f7f6f5] p-0 text-gray-900 shadow-2xl backdrop:bg-black/25"
+    >
+      <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+      <header className="shrink-0 border-b border-[#e8dedb] bg-white shadow-sm">
+        <div className="flex w-full items-center gap-3 px-3 py-3 sm:px-4">
+          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white">
+            <Bot size={25} strokeWidth={1.8} />
+            <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${isConnected && !authLoading ? 'bg-green-500' : 'bg-gray-400'}`} />
           </div>
-
-          <button className="text-gray-500 hover:text-white">
-            <PanelLeftClose size={19} />
-          </button>
-        </div>
-
-        {/* New Chat */}
-        <button
-          disabled={blocked || !isConnected}
-          onClick={() => {
-            if (authLoading || busyRef.current || pendingRef.current || clearingRef.current || !socket.connected) return;
-            clearingRef.current = true;
-            setIsClearing(true);
-            socket.emit('clear-conversation');
-          }}
-          className="flex items-center justify-center gap-2 w-full bg-white text-black rounded-xl py-3 text-sm font-semibold hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition"
-        >
-          <Plus size={18} />
-          New chat
-        </button>
-
-        {/* Workspace */}
-        <div className="flex flex-col gap-1 mt-7">
-          <p className="text-xs text-gray-500 font-medium mb-3 px-2 uppercase tracking-wider">
-            Workspace
-          </p>
-
-          <button className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:bg-white/5">
-            <Search size={17} />
-            Search chats
-          </button>
-
-          <button className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:bg-white/5">
-            <MessageSquare size={17} />
-            All conversations
-          </button>
-        </div>
-
-        {/* Recent Conversations */}
-        <div className="mt-8 min-h-0 flex-1 overflow-y-auto">
-          <p className="text-xs text-gray-500 font-medium mb-3 px-2 uppercase tracking-wider">
-            Recent
-          </p>
-
-          {userId ? (
-            <>
-              <input value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="Search conversations" aria-label="Search conversations"
-                className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-xs mb-3 outline-none" />
-              {conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).map(item => (
-                <div key={item._id} className={`flex items-center rounded-lg ${activeConversationId === item._id ? 'bg-violet-500/15' : 'hover:bg-white/5'}`}>
-                  <button disabled={blocked} onClick={() => void openConversation(item._id)}
-                    className="flex-1 min-w-0 text-left truncate px-3 py-2.5 text-sm text-gray-300 disabled:opacity-50"
-                    title={item.title}>{item.title}</button>
-                  <button disabled={blocked} onClick={() => void handleRename(item._id, item.title)}
-                    aria-label={`Rename ${item.title}`} className="p-2 text-gray-500 hover:text-white disabled:opacity-30"><Pencil size={13} /></button>
-                  <button disabled={blocked} onClick={() => void handleDelete(item._id)}
-                    aria-label={`Delete ${item.title}`} className="p-2 text-gray-500 hover:text-red-400 disabled:opacity-30"><Trash2 size={13} /></button>
-                </div>
-              ))}
-              {!conversations.length && <p className="px-2 text-xs text-gray-500">{isLoading ? 'Loading chats...' : 'No saved conversations yet.'}</p>}
-            </>
-          ) : <p className="px-2 text-xs text-gray-500">Sign in to save your conversations.</p>}
-
-        </div>
-
-        {/* User Profile */}
-        <div className="mt-auto border-t border-white/5 pt-4">
-          <button className="flex items-center gap-3 px-3 py-3 w-full hover:bg-white/5 rounded-lg">
-
-            <div className="w-9 h-9 bg-gradient-to-br from-orange-400 to-pink-500 rounded-full flex items-center justify-center text-sm font-bold">
-              {userId ? user?.name?.charAt(0).toUpperCase() : "G"}
-            </div>
-
-            <div className="text-left flex-1">
-              <p className="text-sm font-medium">
-                {userId ? user?.name : "Guest"}
-              </p>
-
-              <p className="text-xs text-gray-500">
-                {userId ? "Free plan" : "Temporary chat"}
-              </p>
-            </div>
-
-            <Settings
-              size={17}
-              className="text-gray-500"
-            />
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Chat */}
-      <main className="flex-1 flex flex-col min-w-0">
-
-        {/* Header */}
-        <header className="h-[65px] border-b border-white/5 flex items-center justify-between px-6 shrink-0">
-
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-gray-200">
-              {conversations.find(item => item._id === activeConversationId)?.title || "New conversation"}
-            </span>
-
-            <span className="text-gray-600">/</span>
-
-            <span className="text-sm text-gray-500">
-              AI Assistant
-            </span>
+          <div className="min-w-0 flex-1">
+            <h1 id="nexus-chat-title" className="text-base font-bold leading-5 text-gray-900">Nexus AI</h1>
+            <p className="mt-0.5 text-xs text-gray-500">{authLoading ? 'Connecting…' : isConnected ? 'Nexora shopping assistant' : 'Offline'}</p>
           </div>
+          <button type="button" onClick={() => setShowHistory(v => !v)} aria-label="Chat history" aria-expanded={showHistory} className={`flex items-center gap-2 rounded-full px-3 py-2 text-sm transition ${showHistory ? 'bg-[#fff0ed] text-[#c23c2b]' : 'text-gray-600 hover:bg-[#f7f6f5]'}`}>
+            <MessageSquare size={18} /><span className="hidden sm:inline">History</span>
+          </button>
+          <button type="button" onClick={startNewChat} disabled={blocked || !isConnected} aria-label="New chat" className="flex items-center gap-1.5 rounded-full border border-[#f3c9c1] bg-[#fff0ed] px-3 py-2 text-xs font-semibold text-[#b83b2c] hover:bg-[#ffe0d9] disabled:opacity-40">
+            <Plus size={17} /><span className="hidden sm:inline">New chat</span>
+          </button>
+          <button type="button" onClick={closeChat} aria-label="Close Nexus AI" className="shrink-0 rounded-full p-2 text-gray-500 transition hover:bg-[#fff0ed] hover:text-[#c23c2b] focus-visible:outline-2 focus-visible:outline-[#ff624d]">
+            <X size={21} />
+          </button>
+        </div>
+      </header>
 
-          <div className="flex items-center gap-4">
-
-            {/* Dynamic Connection Status */}
-            <span
-              className={`flex items-center gap-2 text-xs ${
-                isConnected
-                  ? 'text-emerald-400'
-                  : 'text-red-400'
-              }`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  isConnected
-                    ? 'bg-emerald-400'
-                    : 'bg-red-400'
-                }`}
-              />
-
-              {authLoading ? 'Checking session...' : isConnected ? 'Online' : 'Offline'}
-            </span>
-
-            <button className="text-gray-500 hover:text-white">
-              <MoreHorizontal size={20} />
-            </button>
-          </div>
-        </header>
-
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-5 py-8">
-
-          {chatError && <p role="alert" className="max-w-3xl mx-auto mb-4 text-sm text-red-400">{chatError}</p>}
-          {messages.length === 0 ? (
-            <div className="max-w-3xl mx-auto h-full flex flex-col justify-center">
-
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-violet-500/20 to-indigo-500/20 border border-violet-500/20 flex items-center justify-center mb-7">
-                <Sparkles
-                  size={28}
-                  className="text-violet-400"
-                />
+      <main className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#f7f6f5]">
+        {showHistory && (
+          <section aria-label="Saved conversations" className="absolute inset-x-0 top-0 z-20 flex max-h-[75%] flex-col border-b border-gray-200 bg-white p-4 shadow-lg sm:inset-x-auto sm:right-3 sm:top-3 sm:w-80 sm:rounded-xl sm:border">
+            <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">Your chats</h2><button type="button" onClick={() => setShowHistory(false)} aria-label="Close chat history" className="rounded-lg p-2 hover:bg-gray-100"><X size={18} /></button></div>
+            {userId ? <>
+              <div className="mb-3 flex items-center gap-2 rounded-lg border border-gray-200 px-3"><Search size={15} className="text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} aria-label="Search chats" placeholder="Search chats" className="min-w-0 flex-1 py-2 text-sm outline-none" /></div>
+              <div className="min-h-0 overflow-y-auto">
+                {conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).map(item => (
+                  <div key={item._id} className={`flex items-center rounded-lg ${activeConversationId === item._id ? 'bg-[#fff0ed]' : 'hover:bg-gray-50'}`}>
+                    <button type="button" disabled={blocked} onClick={() => void openConversation(item._id)} title={item.title} className="min-w-0 flex-1 truncate px-3 py-3 text-left text-sm disabled:opacity-50">{item.title}</button>
+                    <button type="button" disabled={blocked} onClick={() => void handleRename(item._id, item.title)} aria-label={`Rename ${item.title}`} className="p-2 text-gray-500 hover:text-[#d64432] disabled:opacity-40"><Pencil size={14} /></button>
+                    <button type="button" disabled={blocked} onClick={() => void handleDelete(item._id)} aria-label={`Delete ${item.title}`} className="p-2 text-gray-500 hover:text-red-600 disabled:opacity-40"><Trash2 size={14} /></button>
+                  </div>
+                ))}
+                {!conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).length && <p className="p-3 text-xs text-gray-500">{isLoading ? 'Loading chats…' : 'No matching chats.'}</p>}
               </div>
+            </> : <p className="text-sm text-gray-500">Sign in to save and reopen your conversations.</p>}
+          </section>
+        )}
+        {/* Only the message area scrolls. The composer is always visible. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-5" role="log" aria-label="Conversation">
+          {chatError && <p role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{chatError}</p>}
 
-              <h1 className="text-4xl md:text-5xl font-semibold tracking-tight mb-4">
-                What can I help
-
-                <span className="block text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-indigo-400">
-                  you with today?
-                </span>
-              </h1>
-
-              <p className="text-gray-500 text-base mb-10 max-w-lg leading-relaxed">
-                Your intelligent shopping companion. Discover products,
-                compare options and find something that fits your budget.
-              </p>
-
-              {/* Suggestions */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
-                {suggestions.map(
-                  (item: Suggestion, index: number) => (
-                    <button
-                      key={index}
-                      onClick={() => setMessage(item.title)}
-                      className="text-left border border-white/10 bg-white/[0.02] hover:bg-white/[0.06] hover:border-violet-500/30 rounded-xl p-4 transition-all group"
-                    >
-                      <div className="text-xl mb-3">
-                        {item.icon}
-                      </div>
-
-                      <h3 className="text-sm font-medium mb-1 group-hover:text-violet-300">
-                        {item.title}
-                      </h3>
-
-                      <p className="text-xs text-gray-500">
-                        {item.description}
-                      </p>
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
+          {messages.length === 0 && (isLoading || authLoading) ? (
+            <p role="status" className="py-8 text-center text-sm text-gray-500">Loading your chat…</p>
           ) : (
-            <div className="max-w-3xl mx-auto space-y-8">
-
-              {messages.map((msg: Message, index: number) => (
-                <div
-                  key={index}
-                  className="flex gap-4"
-                >
-
-                  {/* Avatar */}
-                  <div
-                    className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center ${
-                      msg.role === 'ai'
-                        ? 'bg-violet-500/20 text-violet-400'
-                        : 'bg-white/10 text-gray-300'
-                    }`}
-                  >
-                    {msg.role === 'ai' ? (
-                      <Bot size={19} />
-                    ) : (
-                      <User size={19} />
-                    )}
-                  </div>
-
-                  {/* Message Content */}
-                  <div className="flex-1 pt-1 min-w-0">
-
-                    <p className="text-sm font-semibold mb-2">
-                      {msg.role === 'ai' ? 'Nexus AI' : 'You'}
-                    </p>
-
-                    {msg.role === 'ai' ? (
-                      <>
-                        <MarkdownMessage content={msg.content} />
-                        {!!msg.products?.length && (
-                          <section className="mt-4 min-w-0" aria-label="Products from Nexora">
-                            <p className="mb-2 text-xs font-medium text-gray-400">Products mentioned</p>
-                            <div className="flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
-                              {msg.products.map(product => (
-                                <AIProductCard key={product.productId} product={product} />
-                              ))}
-                            </div>
-                            <p className="text-[11px] leading-4 text-gray-500">
-                              {msg.historical
-                                ? 'Cards reflect the catalogue when this chat was reopened. Earlier message text may contain old prices.'
-                                : 'Prices and availability may change. See the product page for current details.'}
-                            </p>
-                          </section>
-                        )}
-                      </>
-                    ) : (
-                      <p className="text-sm text-gray-300 leading-7 whitespace-pre-wrap break-words">
-                        {msg.content}
-                      </p>
-                    )}
-
-                  </div>
-                </div>
-              ))}
-
-              {/* AI Typing Indicator */}
-              {isTyping && (
-                <div className="flex gap-4" role="status" aria-live="polite">
-                  <div className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center bg-violet-500/20 text-violet-400">
-                    <Bot size={19} />
-                  </div>
-                  <div className="flex-1 pt-1">
-                    <p className="text-sm font-semibold mb-2">Nexus AI</p>
-                    <div className="flex items-center gap-3 text-sm text-gray-400">
-                      <span className="flex items-center gap-1" aria-hidden="true">
-                        <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.3s]" />
-                        <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.15s]" />
-                        <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce" />
-                      </span>
-                      Nexus is thinking...
+            <div className="space-y-5">
+              {/* A real welcome bubble, not a large landing screen. */}
+              {messages.length === 0 && (
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
+                  <div className="min-w-0 max-w-[calc(100%_-_46px)] sm:max-w-[85%]">
+                    <p className="mb-1 ml-1 text-xs font-medium text-gray-500">Nexus AI</p>
+                    <div className="rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm">
+                      <p className="mb-1 text-sm font-semibold text-gray-900">Hi{userId && user?.name ? `, ${user.name.split(' ')[0]}` : ' there'}! 👋</p>
+                      <p className="text-sm leading-6 text-gray-700">Welcome to Nexora! I'm your shopping assistant. How can I help you today?</p>
+                      {!userId && <p className="mt-2 text-xs leading-5 text-gray-500">Sign in for help with your orders, cart and wallet.</p>}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick replies">
+                      {suggestions.map(({ icon: Icon, label, prompt }) => (
+                        <button key={label} type="button" disabled={blocked || !isConnected} onClick={() => handleSend(prompt)} className="inline-flex items-center gap-1.5 rounded-full border border-[#f1c3ba] bg-white px-3 py-2 text-xs font-medium text-[#b83b2c] transition hover:bg-[#fff0ed] disabled:opacity-50">
+                          <Icon size={15} />{label}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Scroll Button */}
-              <div className="flex justify-center">
-                <button
-                  onClick={scrollToBottom}
-                  className="text-gray-500 hover:text-white"
-                >
-                  <ArrowDown size={18} />
-                </button>
-              </div>
+              {messages.map((msg, index) => msg.role === 'user' ? (
+                <div key={index} className="flex justify-end">
+                  <div className="min-w-0 max-w-[85%] sm:max-w-[80%]">
+                    <p className="mb-1 mr-1 text-right text-xs font-medium text-gray-500">You</p>
+                    <div className="rounded-2xl rounded-tr-sm border border-[#ffd1c8] bg-[#ffe4de] px-4 py-3 text-sm leading-6 text-gray-900 whitespace-pre-wrap break-words shadow-sm">{msg.content}</div>
+                  </div>
+                </div>
+              ) : (
+                <div key={index} className="flex min-w-0 items-start gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
+                  <div className={`min-w-0 max-w-[calc(100%_-_46px)] ${msg.products?.length ? 'w-full sm:max-w-[85%]' : 'sm:max-w-[85%]'}`}>
+                    <p className="mb-1 ml-1 text-xs font-medium text-gray-500">Nexus AI</p>
+                    <div className="w-fit max-w-full rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm"><MarkdownMessage content={msg.content} /></div>
+                    {!!msg.products?.length && (
+                      <section className="mt-3 min-w-0" aria-label="Products from Nexora">
+                        <p className="mb-2 text-xs font-semibold text-gray-600">Products mentioned</p>
+                        <div className="flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2">
+                          {msg.products.map(product => <AIProductCard key={product.productId} product={product} />)}
+                        </div>
+                        <p className="mt-1 text-[11px] leading-4 text-gray-500">{msg.historical ? 'Cards show refreshed catalogue data. Earlier text may contain old prices.' : 'See the product page for current prices and availability.'}</p>
+                      </section>
+                    )}
+                  </div>
+                </div>
+              ))}
 
-              <div ref={messagesEndRef} />
-
+              {(isTyping || isPending) && (
+                <div className="flex items-center gap-2.5" role="status" aria-label="Nexus is replying">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
+                  <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-4 shadow-sm">
+                    {[0, 1, 2].map(i => <span key={i} style={{ animationDelay: `${i * 120}ms` }} className="h-2 w-2 animate-bounce rounded-full bg-[#ff624d] motion-reduce:animate-none" />)}
+                  </div>
+                </div>
+              )}
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Area */}
-        <div className="px-5 pb-6 pt-3 shrink-0">
-          <div className="max-w-3xl mx-auto">
-
-            <div className="bg-[#18181b] border border-white/10 focus-within:border-violet-500/50 rounded-2xl p-3 transition-all shadow-xl">
-
-              <textarea
-                value={message}
-                onChange={(
-                  e: React.ChangeEvent<HTMLTextAreaElement>
-                ) => setMessage(e.target.value)}
-
-                onKeyDown={(
-                  e: React.KeyboardEvent<HTMLTextAreaElement>
-                ) => {
-                  if (
-                    e.key === 'Enter' &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-
-                placeholder={
-                  authLoading
-                    ? 'Checking your session...'
-                    : isConnected
-                    ? 'Message Nexus AI...'
-                    : 'Waiting for server connection...'
-                }
-
-                rows={2}
-                disabled={!isConnected || isClearing || isLoading || authLoading}
-                maxLength={2000}
-
-                className="w-full bg-transparent text-sm text-white placeholder:text-gray-600 resize-none outline-none px-2 py-1 disabled:cursor-not-allowed"
-              />
-
-              <div className="flex items-center justify-between mt-2">
-
-                <div className="flex items-center gap-2">
-
-                  <button className="p-2 text-gray-500 hover:text-white hover:bg-white/5 rounded-lg">
-                    <Paperclip size={18} />
-                  </button>
-
-                  <span className="text-xs text-gray-600">
-                    AI Assistant
-                  </span>
-
-                </div>
-
-                <div className="flex items-center gap-2">
-
-                  <button className="p-2 text-gray-500 hover:text-white rounded-lg">
-                    <Mic size={18} />
-                  </button>
-
-                  {/* Send Button */}
-                  <button
-                    onClick={handleSend}
-                    disabled={!message.trim() || !isConnected || blocked}
-                    className="w-9 h-9 flex items-center justify-center bg-violet-600 hover:bg-violet-500 disabled:opacity-30 disabled:cursor-not-allowed rounded-xl transition"
-                  >
-                    <Send size={17} />
-                  </button>
-
-                </div>
-              </div>
-            </div>
-
-            <p className="text-center text-[11px] text-gray-600 mt-3">
-              Nexus AI can make mistakes. Verify important information.
-            </p>
-
-          </div>
-        </div>
+        {/* Messenger-style input, outside the scrolling pane. */}
+        <footer className="shrink-0 border-t border-[#e8dedb] bg-white px-3 pt-3 pb-[max(8px,env(safe-area-inset-bottom))] sm:px-5">
+          <form onSubmit={e => { e.preventDefault(); handleSend(); }} className="flex items-end gap-2 sm:gap-3">
+            <textarea aria-label="Message Nexus AI" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); } }} rows={1} maxLength={2000} disabled={blocked || !isConnected} placeholder={authLoading ? 'Connecting…' : !isConnected ? 'Waiting for connection…' : 'Type a message…'} className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-[#f7f6f5] px-5 py-3 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#ff624d] disabled:opacity-50 sm:text-sm" />
+            <button type="submit" aria-label="Send message" disabled={blocked || !isConnected || !message.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white shadow-sm transition hover:bg-[#ed5744] disabled:opacity-40"><Send size={20} /></button>
+          </form>
+          <p className="mt-2 text-center text-[10px] text-gray-500">Nexus AI · Verify important details.</p>
+        </footer>
       </main>
-    </div>
+      </div>
+    </dialog>
   );
 };
 

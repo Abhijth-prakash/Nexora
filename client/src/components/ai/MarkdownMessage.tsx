@@ -1,132 +1,33 @@
-
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
-import 'highlight.js/styles/github-dark.css';
+import 'highlight.js/styles/github.css';
 
-type MarkdownMessageProps = {
-    content: string;
-};
+type MarkdownMessageProps = { content: string };
 
-const MarkdownMessage = ({ content }: MarkdownMessageProps) => {
-    return (
-        <div className="text-sm text-gray-300 leading-7 break-words">
-            <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                rehypePlugins={[rehypeHighlight]}
-                skipHtml
-                components={{
-                    h1: ({ children }) => (
-                        <h1 className="text-2xl font-bold text-white mt-6 mb-4">
-                            {children}
-                        </h1>
-                    ),
-
-                    h2: ({ children }) => (
-                        <h2 className="text-xl font-semibold text-white mt-5 mb-3">
-                            {children}
-                        </h2>
-                    ),
-
-                    h3: ({ children }) => (
-                        <h3 className="text-lg font-semibold text-white mt-4 mb-2">
-                            {children}
-                        </h3>
-                    ),
-
-                    p: ({ children }) => (
-                        <p className="mb-3 leading-7">
-                            {children}
-                        </p>
-                    ),
-
-                    strong: ({ children }) => (
-                        <strong className="font-semibold text-white">
-                            {children}
-                        </strong>
-                    ),
-
-                    ul: ({ children }) => (
-                        <ul className="list-disc pl-6 mb-4 space-y-1">
-                            {children}
-                        </ul>
-                    ),
-
-                    ol: ({ children, start }) => (
-                        <ol
-                            start={start}
-                            className="list-decimal pl-6 mb-4 space-y-1"
-                        >
-                            {children}
-                        </ol>
-                    ),
-
-                    li: ({ children }) => (
-                        <li className="pl-1">
-                            {children}
-                        </li>
-                    ),
-
-                    pre: ({ children }) => (
-                        <pre className="bg-[#0d1117] border border-white/10 rounded-xl my-4 p-4 overflow-x-auto text-sm">
-                            {children}
-                        </pre>
-                    ),
-
-                    code: ({ className, children }) => (
-                        <code
-                            className={className || 'rounded px-1.5 py-0.5 bg-white/10 text-violet-300 text-sm'}
-                        >
-                            {children}
-                        </code>
-                    ),
-
-                    blockquote: ({ children }) => (
-                        <blockquote className="border-l-4 border-violet-500 pl-4 my-4 text-gray-400 italic">
-                            {children}
-                        </blockquote>
-                    ),
-
-                    a: ({ href, children }) => (
-                        <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-violet-400 hover:text-violet-300 underline"
-                        >
-                            {children}
-                        </a>
-                    ),
-
-                    table: ({ children }) => (
-                        <div className="overflow-x-auto my-4">
-                            <table className="w-full border-collapse text-sm">
-                                {children}
-                            </table>
-                        </div>
-                    ),
-
-                    th: ({ children }) => (
-                        <th className="border border-white/10 bg-white/5 px-4 py-3 text-left font-semibold text-white">
-                            {children}
-                        </th>
-                    ),
-
-                    td: ({ children }) => (
-                        <td className="border border-white/10 px-4 py-3">
-                            {children}
-                        </td>
-                    ),
-
-                    hr: () => (
-                        <hr className="border-white/10 my-6" />
-                    )
-                }}
-            >
-                {content}
-            </ReactMarkdown>
-        </div>
-    );
-};
-
+const MarkdownMessage = ({ content }: MarkdownMessageProps) => (
+  <div className="min-w-0 break-words text-sm leading-6 text-gray-700">
+    <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]} skipHtml
+      components={{
+        h1: ({ children }) => <h1 className="mb-2 mt-3 text-base font-bold text-gray-900">{children}</h1>,
+        h2: ({ children }) => <h2 className="mb-2 mt-3 text-base font-semibold text-gray-900">{children}</h2>,
+        h3: ({ children }) => <h3 className="mb-1 mt-2 text-sm font-semibold text-gray-900">{children}</h3>,
+        p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+        strong: ({ children }) => <strong className="font-semibold text-gray-900">{children}</strong>,
+        ul: ({ children }) => <ul className="mb-3 list-disc space-y-1 pl-5">{children}</ul>,
+        ol: ({ children, start }) => <ol start={start} className="mb-3 list-decimal space-y-1 pl-5">{children}</ol>,
+        pre: ({ children }) => <pre className="my-3 overflow-x-auto rounded-lg border border-gray-200 bg-white p-3 text-xs">{children}</pre>,
+        code: ({ className, children }) => <code className={className || 'rounded bg-white px-1 py-0.5 text-[#b83b2c]'}>{children}</code>,
+        blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-[#ff624d] pl-3 text-gray-600">{children}</blockquote>,
+        a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-[#c23c2b] underline underline-offset-2">{children}</a>,
+        img: () => null,
+        table: ({ children }) => <div className="my-3 max-w-full overflow-x-auto"><table className="w-full border-collapse text-xs">{children}</table></div>,
+        th: ({ children }) => <th className="border border-gray-200 bg-[#fff0ed] px-3 py-2 text-left font-semibold text-gray-900">{children}</th>,
+        td: ({ children }) => <td className="border border-gray-200 bg-white px-3 py-2">{children}</td>,
+        hr: () => <hr className="my-3 border-gray-200" />,
+      }}>
+      {content}
+    </ReactMarkdown>
+  </div>
+);
 export default MarkdownMessage;
