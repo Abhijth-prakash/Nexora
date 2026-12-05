@@ -11,6 +11,21 @@ type OrderStatus = Baseorder["orderStatus"];
 
 const DAY = 24 * 60 * 60 * 1000;
 
+const parseDate = (value: string) => {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+};
+
+const addDays = (date: Date, days: number) => {
+  const result = new Date(date);
+  result.setDate(result.getDate() + days);
+  return result;
+};
+
+const calendarDays = (start: Date, end: Date) =>
+  Math.round((Date.UTC(end.getFullYear(), end.getMonth(), end.getDate()) -
+    Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / DAY);
+
 const RANGES = [
   { key: "7", label: "7 days", days: 7 },
   { key: "30", label: "30 days", days: 30 },
@@ -73,7 +88,10 @@ const Sales = () => {
   const [orders, setOrders] = useState<Baseorder[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [rangeKey, setRangeKey] = useState<(typeof RANGES)[number]["key"]>("30");
+  const [rangeKey, setRangeKey] = useState<(typeof RANGES)[number]["key"] | "custom">("30");
+  const today = dayKey(new Date());
+  const [startDate, setStartDate] = useState(() => dayKey(addDays(new Date(), -29)));
+  const [endDate, setEndDate] = useState(() => dayKey(new Date()));
 
   // getOrders is paginated, so walk every page and collect the orders
   const loadAllOrders = useCallback(async () => {
@@ -107,26 +125,30 @@ const Sales = () => {
     loadAllOrders();
   }, [loadAllOrders]);
 
-  const range = RANGES.find((r) => r.key === rangeKey)!;
+  const period = useMemo(() => {
+    if (rangeKey === "all") return null;
+    const end = rangeKey === "custom" ? parseDate(endDate) : parseDate(today);
+    const days = RANGES.find((r) => r.key === rangeKey)?.days ?? 30;
+    const start = rangeKey === "custom" ? parseDate(startDate) : addDays(end, 1 - days);
+    const endExclusive = addDays(end, 1);
+    const spanDays = calendarDays(start, endExclusive);
+    return { start, end, endExclusive, spanDays };
+  }, [rangeKey, startDate, endDate, today]);
 
   /* ---- current + previous period ---- */
   const { current, previous } = useMemo(() => {
-    if (range.days === 0) return { current: orders, previous: null };
-
-    const end = Date.now();
-    const start = end - range.days * DAY;
-    const prevStart = start - range.days * DAY;
-
-    const inWindow = (o: Baseorder, a: number, b: number) => {
+    if (!period) return { current: orders, previous: null };
+    const { start, endExclusive, spanDays } = period;
+    const prevStart = addDays(start, -spanDays);
+    const inWindow = (o: Baseorder, a: Date, b: Date) => {
       const t = orderDateOf(o).getTime();
-      return t >= a && t < b;
+      return t >= a.getTime() && t < b.getTime();
     };
-
     return {
-      current: orders.filter((o) => inWindow(o, start, end + 1)),
+      current: orders.filter((o) => inWindow(o, start, endExclusive)),
       previous: orders.filter((o) => inWindow(o, prevStart, start)),
     };
-  }, [orders, range]);
+  }, [orders, period]);
 
   /* ---- KPI calculation (reused for both periods) ---- */
   const kpis = (list: Baseorder[]) => {
@@ -173,27 +195,17 @@ const Sales = () => {
   /* ---- revenue trend ---- */
   const trend = useMemo(() => {
     const rev = current.filter(isRevenue);
-    if (rev.length === 0) return { buckets: [] as Bucket[], unit: "day" };
-
-    const spanDays =
-      range.days ||
-      Math.max(
-        1,
-        Math.ceil(
-          (Date.now() -
-            Math.min(...rev.map((o) => orderDateOf(o).getTime()))) / DAY
-        )
-      );
+    const dates = current.map((o) => orderDateOf(o).getTime()).filter(Number.isFinite);
+    const endDate = period?.end ?? parseDate(today);
+    const first = dates.reduce((min, t) => Math.min(min, t), Infinity);
+    const start = period?.start ?? (Number.isFinite(first)
+      ? parseDate(dayKey(new Date(first))) : addDays(endDate, -29));
+    const spanDays = Math.max(1, calendarDays(start, endDate) + 1);
     const unit = spanDays <= 31 ? "day" : spanDays <= 120 ? "week" : "month";
-
     const map = new Map<string, Bucket>();
-
-    // pre-fill empty buckets so the chart has no gaps
-    const startMs = range.days
-      ? Date.now() - range.days * DAY
-      : Math.min(...rev.map((o) => orderDateOf(o).getTime()));
-    const cursor = new Date(startMs);
-    const endDate = new Date();
+    const cursor = new Date(start);
+    if (unit === "month") cursor.setDate(1);
+    if (unit === "week") cursor.setTime(weekStart(cursor).getTime());
 
     const keyOf = (d: Date) =>
       unit === "day"
@@ -212,7 +224,8 @@ const Sales = () => {
       const k = keyOf(cursor);
       if (!map.has(k))
         map.set(k, { key: k, label: labelOf(cursor), revenue: 0, orders: 0 });
-      cursor.setDate(cursor.getDate() + (unit === "month" ? 20 : 1));
+      if (unit === "month") cursor.setMonth(cursor.getMonth() + 1);
+      else cursor.setDate(cursor.getDate() + (unit === "week" ? 7 : 1));
     }
     // make sure the current month/day itself exists
     const nowKey = keyOf(endDate);
@@ -244,7 +257,7 @@ const Sales = () => {
       ),
       unit,
     };
-  }, [current, range]);
+  }, [current, period, today]);
 
   const maxBucket = Math.max(...trend.buckets.map((b) => b.revenue), 1);
   const bestBucket = trend.buckets.reduce<Bucket | null>(
@@ -254,7 +267,10 @@ const Sales = () => {
 
   /* ---- payment mix ---- */
   const paymentMix = useMemo(() => {
-    const map = new Map<string, { revenue: number; orders: number }>();
+    const map = new Map<string, { revenue: number; orders: number }>([
+      ["Cash on delivery", { revenue: 0, orders: 0 }],
+      ["Online", { revenue: 0, orders: 0 }],
+    ]);
     current.filter(isRevenue).forEach((o) => {
       const key = o.paymentMethod === "cod" ? "Cash on delivery" : "Online";
       const e = map.get(key) ?? { revenue: 0, orders: 0 };
@@ -322,7 +338,7 @@ const Sales = () => {
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `sales-report-${range.key}.csv`;
+    a.download = `sales-report-${rangeKey === "custom" ? `${startDate}_to_${endDate}` : rangeKey}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -372,7 +388,6 @@ const Sales = () => {
     },
   ];
 
-  const empty = !loading && !error && cur.orders === 0;
 
   return (
     <div className="flex min-h-screen bg-white">
@@ -395,7 +410,13 @@ const Sales = () => {
               {RANGES.map((r) => (
                 <button
                   key={r.key}
-                  onClick={() => setRangeKey(r.key)}
+                  onClick={() => {
+                    setRangeKey(r.key);
+                    if (r.days > 0) {
+                      setStartDate(dayKey(addDays(parseDate(today), 1 - r.days)));
+                      setEndDate(today);
+                    }
+                  }}
                   className={`h-8 rounded-lg px-3 text-xs font-semibold transition ${
                     rangeKey === r.key
                       ? "bg-[#ff5a1f] text-white"
@@ -427,6 +448,51 @@ const Sales = () => {
           </div>
         </div>
 
+        {/* CUSTOM DATE RANGE */}
+        <div className="mb-6 flex flex-wrap items-end gap-4 rounded-2xl border border-gray-200 bg-white p-4">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="sales-start" className="text-xs font-semibold text-gray-700">Start date</label>
+            <input
+              id="sales-start"
+              type="date"
+              value={startDate}
+              max={today}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (!value || value > today) return;
+                setStartDate(value);
+                if (endDate < value) setEndDate(value);
+                setRangeKey("custom");
+              }}
+              className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#ff5a1f]"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="sales-end" className="text-xs font-semibold text-gray-700">End date</label>
+            <input
+              id="sales-end"
+              type="date"
+              value={endDate}
+              min={startDate}
+              max={today}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (!value || value < startDate || value > today) return;
+                setEndDate(value);
+                setRangeKey("custom");
+              }}
+              className="h-10 rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-700 outline-none focus:border-[#ff5a1f]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setRangeKey("custom")}
+            className={`h-10 rounded-xl px-4 text-xs font-semibold ${rangeKey === "custom" ? "bg-[#ff5a1f] text-white" : "border border-gray-200 text-gray-700 hover:text-[#ff5a1f]"}`}
+          >
+            Custom range
+          </button>
+        </div>
+
         {loading && (
           <div className="flex flex-col items-center justify-center gap-3 py-32">
             <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-orange-100 border-t-[#ff5a1f]" />
@@ -450,13 +516,7 @@ const Sales = () => {
           </div>
         )}
 
-        {empty && (
-          <div className="rounded-2xl border border-gray-200 py-20 text-center text-sm text-gray-400">
-            No sales in this period. Try a longer range.
-          </div>
-        )}
-
-        {!loading && !error && !empty && (
+        {!loading && !error && (
           <>
             {/* KPI CARDS */}
             <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -538,9 +598,9 @@ const Sales = () => {
                           </p>
                         </div>
                         <div
-                          className="w-full rounded-t-md bg-[#ff5a1f]/80 transition group-hover:bg-[#ff5a1f]"
+                          className={`w-full rounded-t-md transition ${b.revenue > 0 ? "bg-[#ff5a1f]/80 group-hover:bg-[#ff5a1f]" : "bg-gray-200"}`}
                           style={{
-                            height: `${b.revenue > 0 ? Math.max(h, 2) : 0}%`,
+                            height: b.revenue > 0 ? `${Math.max(h, 2)}%` : "2px",
                           }}
                         />
                         <p className="mt-2 h-4 truncate text-center text-[10px] text-[#8a7568]">
@@ -686,7 +746,7 @@ const Sales = () => {
                             : "bg-gray-300 group-hover:bg-[#ff5a1f]/70"
                         }`}
                         style={{
-                          height: `${w.revenue > 0 ? Math.max((w.revenue / maxWeekday) * 100, 3) : 0}%`,
+                          height: w.revenue > 0 ? `${Math.max((w.revenue / maxWeekday) * 100, 3)}%` : "2px",
                         }}
                       />
                       <p className="mt-2 text-center text-[10px] font-medium text-[#8a7568]">
@@ -703,7 +763,7 @@ const Sales = () => {
                 </h2>
 
                 {topCustomers.length === 0 ? (
-                  <p className="text-xs text-gray-400">No customers yet.</p>
+                  <p className="text-xs text-gray-400">0 customers in this period.</p>
                 ) : (
                   <ul className="divide-y divide-gray-100">
                     {topCustomers.map((c, i) => (

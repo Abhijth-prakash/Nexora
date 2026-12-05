@@ -4,7 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { ReviewSchema } from '../utils/Validation'
 import { useAppDispatch, useAppSelector } from '../redux/hooks'
-import { createReview, updateReview, getReviews } from '../redux/features/productSlice'
+import {
+    createReview,
+    updateReview,
+    getReviews
+} from '../redux/features/productSlice'
 import { toast } from 'react-toastify'
 
 export type reviewInput = z.input<typeof ReviewSchema>
@@ -15,19 +19,18 @@ export type CreateReviewPayload = {
     variantId?: string | null
     rating: number
     review?: string | null
-   
 }
 
-export type UpdateReviewPayload ={
-  rating: number
-  review?: string
+export type UpdateReviewPayload = {
+    rating: number
+    review?: string
 }
 
 export type props = {
     productId: string
     variantId?: string | null
     close: () => void
-     editId: string
+    editId: string
 }
 
 const RATING_LABELS: Record<number, string> = {
@@ -38,8 +41,14 @@ const RATING_LABELS: Record<number, string> = {
     5: 'Excellent',
 }
 
-const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
-    const {reviews} = useAppSelector(state=> state.productData)
+const ReviewForm = ({
+    productId,
+    variantId = null,
+    close,
+    editId
+}: props) => {
+
+    const { reviews } = useAppSelector(state => state.productData)
     const dispatch = useAppDispatch()
     const [hovered, setHovered] = useState(0)
 
@@ -51,24 +60,29 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
         formState: { errors, isSubmitting },
     } = useForm<reviewInput, unknown, reviewForm>({
         resolver: zodResolver(ReviewSchema),
-        defaultValues: { rating: '' } as Partial<reviewInput>,
+        defaultValues: {
+            rating: ''
+        } as Partial<reviewInput>,
     })
 
-    // edit mode: prefill the form with the review being edited
+    // Prefill the form in edit mode
     useEffect(() => {
         if (!editId) return
 
         const existing = (reviews ?? []).find(r => r._id === editId)
+
         if (!existing) return
 
         reset({
             rating: String(existing.rating),
             review: existing.review ?? '',
         } as Partial<reviewInput>)
+
     }, [editId, reviews, reset])
 
     const dataHandle = async (data: reviewForm) => {
-        // update an existing review
+
+        // Update an existing review
         if (editId) {
             try {
                 await dispatch(
@@ -81,6 +95,7 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
                     })
                 ).unwrap()
 
+                // Fetch updated reviews
                 await dispatch(
                     getReviews({
                         productId,
@@ -91,16 +106,23 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
                 ).unwrap()
 
                 toast.success('Review updated successfully')
+
                 reset()
                 setHovered(0)
                 close()
+
             } catch (error) {
-                toast.error(typeof error === 'string' ? error : 'Failed to update review')
+                toast.error(
+                    typeof error === 'string'
+                        ? error
+                        : 'Failed to update review'
+                )
             }
+
             return
         }
 
-        // create a new review
+        // Create a new review
         const payload: CreateReviewPayload = {
             productId,
             variantId,
@@ -110,26 +132,49 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
 
         try {
             await dispatch(createReview(payload)).unwrap()
+
+            // Fetch reviews after creating a new review
+            await dispatch(
+                getReviews({
+                    productId,
+                    variantId,
+                    page: 1,
+                    limit: 10,
+                })
+            ).unwrap()
+
             toast.success('Review added successfully')
+
             reset()
             setHovered(0)
             close()
+
         } catch (error) {
-            toast.error(typeof error === 'string' ? error : 'Failed to add review')
+            toast.error(
+                typeof error === 'string'
+                    ? error
+                    : 'Failed to add review'
+            )
         }
     }
 
     const inputBase =
         'w-full rounded-lg border bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-400 outline-none transition focus:ring-2'
-    const inputOk = 'border-gray-300 focus:border-indigo-500 focus:ring-indigo-200'
-    const inputErr = 'border-red-500 focus:border-red-500 focus:ring-red-200'
+
+    const inputOk =
+        'border-gray-300 focus:border-indigo-500 focus:ring-indigo-200'
+
+    const inputErr =
+        'border-red-500 focus:border-red-500 focus:ring-red-200'
 
     return (
         <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+
             <div className="mb-5 flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-gray-900">
                     {editId ? 'Edit your review' : 'Write a review'}
                 </h2>
+
                 <button
                     type="button"
                     onClick={close}
@@ -140,7 +185,12 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit(dataHandle)} className="space-y-4" noValidate>
+            <form
+                onSubmit={handleSubmit(dataHandle)}
+                className="space-y-4"
+                noValidate
+            >
+
                 {/* Star rating */}
                 <div>
                     <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -156,6 +206,7 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
 
                             return (
                                 <div className="flex items-center gap-3">
+
                                     <div
                                         className="flex items-center gap-1"
                                         role="radiogroup"
@@ -172,7 +223,9 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
                                                 onMouseEnter={() => setHovered(star)}
                                                 onClick={() => field.onChange(String(star))}
                                                 className={`text-3xl leading-none transition hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 ${
-                                                    star <= active ? 'text-yellow-400' : 'text-gray-300'
+                                                    star <= active
+                                                        ? 'text-yellow-400'
+                                                        : 'text-gray-300'
                                                 }`}
                                             >
                                                 ★
@@ -185,34 +238,48 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
                                             {RATING_LABELS[active]}
                                         </span>
                                     )}
+
                                 </div>
                             )
                         }}
                     />
 
                     {errors.rating && (
-                        <p className="mt-1 text-xs text-red-600">{errors.rating.message}</p>
+                        <p className="mt-1 text-xs text-red-600">
+                            {errors.rating.message}
+                        </p>
                     )}
                 </div>
 
                 {/* Review text */}
                 <div>
-                    <label htmlFor="review" className="mb-1 block text-sm font-medium text-gray-700">
+                    <label
+                        htmlFor="review"
+                        className="mb-1 block text-sm font-medium text-gray-700"
+                    >
                         Review
                     </label>
+
                     <textarea
                         id="review"
                         rows={4}
                         placeholder="Share your experience with this product"
-                        className={`${inputBase} resize-none ${errors.review ? inputErr : inputOk}`}
+                        className={`${inputBase} resize-none ${
+                            errors.review ? inputErr : inputOk
+                        }`}
                         {...register('review')}
                     />
+
                     {errors.review && (
-                        <p className="mt-1 text-xs text-red-600">{errors.review.message}</p>
+                        <p className="mt-1 text-xs text-red-600">
+                            {errors.review.message}
+                        </p>
                     )}
                 </div>
 
+                {/* Action buttons */}
                 <div className="flex justify-end gap-3 pt-2">
+
                     <button
                         type="button"
                         onClick={close}
@@ -220,15 +287,21 @@ const ReviewForm = ({ productId, variantId = null, close,editId }: props) => {
                     >
                         Cancel
                     </button>
+
                     <button
                         type="submit"
                         disabled={isSubmitting}
                         className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         {isSubmitting
-                            ? editId ? 'Updating...' : 'Submitting...'
-                            : editId ? 'Update review' : 'Submit review'}
+                            ? editId
+                                ? 'Updating...'
+                                : 'Submitting...'
+                            : editId
+                                ? 'Update review'
+                                : 'Submit review'}
                     </button>
+
                 </div>
             </form>
         </div>

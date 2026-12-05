@@ -132,11 +132,13 @@ static getReviews = BaseController.asyncHandler(async (req, res) => {
   );
   
 
+  console.log(productId)
   const result = await UserproductService.getReviews(productId, {
     variantId: variantId || null,
     page,
     limit,
   });
+
 
   BaseController.logAction(
     `Fetched reviews for product ${productId} (page ${page})`
