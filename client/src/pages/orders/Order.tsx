@@ -20,7 +20,10 @@ import {
   ShoppingBag,
   Truck,
   RotateCcw,
+  Download,
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import { UserProfile } from "../../redux/features/userSlice";
 
 // the 4 main tracking stages, in order
@@ -147,6 +150,8 @@ const Order = () => {
   const { isStale } = useAppSelector((state) => state.userData);
 
   const { orderId } = useParams<{ orderId: string }>();
+
+  const [invoiceError, setInvoiceError] = useState("");
 
   // ---- cancel item state ----
   // id of the item being cancelled (null = modal closed)
@@ -388,6 +393,132 @@ const Order = () => {
 
   // delivery date is stored on the order only
   const deliveredAt = order.trackingDates.delivered;
+  const canDownloadInvoice =
+    order.orderStatus === "delivered" ||
+    (Boolean(deliveredAt) &&
+      ["return_requested", "returned"].includes(order.orderStatus));
+
+  const downloadInvoice = () => {
+    if (!canDownloadInvoice) return;
+    setInvoiceError("");
+
+    try {
+      const items = order.items.filter((item) => item.status !== "cancelled");
+      const address = typeof order.address === "string" ? null : order.address;
+      // Older orders may not contain finalAmount or discountShare.
+      // Never call toLocaleString on an undefined amount.
+      const numberOrNull = (value: unknown): number | null =>
+        typeof value === "number" && Number.isFinite(value) ? value : null;
+      const money = (value: unknown) => {
+        const amount = numberOrNull(value);
+        return amount === null
+          ? "N/A"
+          : `INR ${amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      };
+      const rows = items.map((item) => {
+        const price = numberOrNull(item.price);
+        const quantity = numberOrNull(item.quantity);
+        const discount = numberOrNull(item.discountShare ?? 0);
+        const gross = price !== null && quantity !== null
+          ? Math.round(price * quantity * 100) / 100
+          : null;
+        const finalAmount = numberOrNull(item.finalAmount) ??
+          (gross !== null && discount !== null
+            ? Math.round((gross - discount) * 100) / 100
+            : null);
+        return { item, price, quantity, discount, gross, finalAmount };
+      });
+      const sumMoney = (values: (number | null)[]): number | null => {
+        let cents = 0;
+        for (const value of values) {
+          if (value === null) return null;
+          cents += Math.round(value * 100);
+        }
+        return cents / 100;
+      };
+      const subtotal = sumMoney(rows.map((row) => row.gross));
+      const discount = sumMoney(rows.map((row) => row.discount));
+      const total = sumMoney(rows.map((row) => row.finalAmount));
+      const doc = new jsPDF();
+      const width = doc.internal.pageSize.getWidth();
+      const margin = 14;
+      doc.setFillColor(255, 90, 31);
+      doc.rect(0, 0, width, 5, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(25);
+      doc.setTextColor(255, 90, 31);
+      doc.text("NEXORA", margin, 23);
+      doc.setTextColor(31, 41, 55);
+      doc.setFontSize(15);
+      doc.text("ORDER INVOICE", width - margin, 23, { align: "right" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      const details = [
+        `Order ID: ${order._id}`,
+        `Order date: ${formatDate(order.orderDate || order.createdAt)}`,
+        `Delivered on: ${deliveredAt ? formatDate(deliveredAt) : "Date not recorded"}`,
+        `Payment method: ${order.paymentMethod || "N/A"}`,
+        `Current payment status: ${order.paymentStatus?.replaceAll("_", " ") || "N/A"}`,
+      ];
+      doc.text(details, margin, 37, { lineHeightFactor: 1.5 });
+      doc.setFont("helvetica", "bold");
+      doc.text("DELIVERY ADDRESS", margin, 68);
+      doc.setFont("helvetica", "normal");
+      const addressText = address
+        ? [
+            address.fullName,
+            address.address,
+            [address.city, address.state, address.zipCode].filter(Boolean).join(", "),
+            address.country,
+            address.phone ? `Phone: ${address.phone}` : "",
+          ].filter(Boolean).join("\n") || "Address details unavailable"
+        : "Address details unavailable";
+      const addressLines = doc.splitTextToSize(addressText, width - margin * 2) as string[];
+      doc.text(addressLines, margin, 75);
+      autoTable(doc, {
+        startY: 82 + addressLines.length * 5,
+        margin: { left: margin, right: margin, bottom: 18 },
+        head: [["Product", "Qty", "Unit price", "Discount", "Total"]],
+        body: rows.length ? rows.map(({ item, quantity, price, discount, finalAmount }) => [
+          typeof item.product === "string" ? `Product (${item.product})` : item.product?.name || "Product",
+          quantity === null ? "N/A" : String(quantity), money(price), money(discount), money(finalAmount),
+        ]) : [["No non-cancelled items available", "-", "-", "-", "-"]],
+        headStyles: { fillColor: [255, 90, 31], textColor: 255 },
+        styles: { fontSize: 9, cellPadding: 3, overflow: "linebreak" },
+        columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
+      });
+      autoTable(doc, {
+        margin: { left: 95, right: margin, bottom: 18 },
+        theme: "plain",
+        body: items.length
+          ? [["Subtotal", money(subtotal)], ["Discount", money(discount)], ["Delivered items total", money(total)]]
+          : [["Recorded order subtotal", money(order.subtotal)], ["Recorded order discount", money(order.discountAmount)], ["Recorded order total", money(order.totalAmount)]],
+        styles: { fontSize: 10, cellPadding: 3 },
+        columnStyles: { 1: { halign: "right" } },
+        didParseCell: (data) => {
+          if (data.row.index === 2) {
+            data.cell.styles.fontStyle = "bold";
+            data.cell.styles.textColor = [255, 90, 31];
+          }
+        },
+      });
+      // Returned items remain on the original delivered-items total.
+      // Current refunds do not change that total.
+      const pages = doc.getNumberOfPages();
+      for (let page = 1; page <= pages; page++) {
+        doc.setPage(page);
+        doc.setFontSize(9);
+        doc.setTextColor(107, 114, 128);
+        const bottom = doc.internal.pageSize.getHeight() - 9;
+        doc.text("Nexora | Order invoice", margin, bottom);
+        doc.text(`${page} / ${pages}`, width - margin, bottom, { align: "right" });
+      }
+      doc.save(`Nexora-Invoice-${order._id}.pdf`);
+    } catch (error) {
+      setInvoiceError(error instanceof Error ? error.message : "Unable to download invoice. Please try again.");
+    }
+  };
+
   const withinReturnWindow =
     !!deliveredAt &&
     Date.now() - new Date(deliveredAt).getTime() <= RETURN_WINDOW_MS;
@@ -834,6 +965,23 @@ const Order = () => {
 
           {/* Sidebar */}
           <div className="space-y-6">
+            {canDownloadInvoice && (
+              <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 sm:p-6">
+                <div className="flex items-center gap-3 mb-3">
+                  <Receipt className="text-orange-500" size={20} />
+                  <h2 className="font-semibold text-gray-900">Order invoice</h2>
+                </div>
+                <p className="text-xs text-gray-500 mb-4">
+                  Download your delivered order invoice as a PDF.
+                </p>
+                <button type="button" onClick={downloadInvoice}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-600 transition">
+                  <Download size={17} /> Download invoice
+                </button>
+                {invoiceError && <p role="alert" className="mt-3 text-xs text-red-600">{invoiceError}</p>}
+              </section>
+            )}
+
             {/* Payment details */}
             <section className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 sm:p-6">
               <div className="flex items-center gap-3 mb-5">
