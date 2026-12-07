@@ -171,7 +171,9 @@ export const createReview = createAsyncThunk(
       return response.data
     } catch (error: any) {
       return rejectWithValue(
-        error?.response?.data?.message || "Failed to add review"
+        error?.response?.data?.error?.message ||
+        error?.response?.data?.message ||
+        "Failed to add review"
       )
     }
   }

@@ -1,9 +1,10 @@
 const {Category,Subcategory} = require("../models/Category")
-const { NotFoundError,ConflictError } = require("../utils/errors")
+const { AuthorizationError, NotFoundError, ConflictError } = require("../utils/errors")
 const logger = require("../utils/logger")
 const Product = require('../models/Product')
 const config = require('../config/config')
 const Review = require('../models/Review')
+const Order = require('../models/Order')
  
 
 class UserproductService{
@@ -152,7 +153,34 @@ class UserproductService{
 static async createReview(user, data) {
   try {
     const { productId, variantId = null, review, rating } = data;
-   
+
+    const purchased = await Order.exists({
+      user,
+      items: {
+        $elemMatch: {
+          product: productId,
+          status: "active",
+          ...(variantId ? { variantId } : {}),
+        },
+      },
+      // COD is not a completed purchase until the order is delivered.
+      $or: [
+        {
+          paymentStatus: { $in: ["paid", "partially_refunded"] },
+          orderStatus: { $in: ["confirmed", "shipped", "out_for_delivery", "delivered"] },
+        },
+        { paymentStatus: "cod", orderStatus: "delivered" },
+      ],
+    });
+
+    if (!purchased) {
+      throw new AuthorizationError(
+        variantId
+          ? "You can only review a variant you’ve purchased."
+          : "You can only review a product you’ve purchased."
+      );
+    }
+
     const existing = await Review.findOne({
       product: productId,
       variant: variantId || null,
