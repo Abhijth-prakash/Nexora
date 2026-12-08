@@ -1,6 +1,13 @@
-import { Link, useNavigate } from "react-router-dom"
+import { NavLink, useNavigate } from "react-router-dom"
 import { useAppDispatch } from "../redux/hooks"
 import { Logout } from "../redux/features/adminSlice"
+
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  `group mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
+    isActive
+      ? "bg-[#fff1eb] font-semibold text-[#ff5a1f]"
+      : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+  }`
 
 const AdminSidebar = () => {
   const dispatch = useAppDispatch()
@@ -47,11 +54,12 @@ const AdminSidebar = () => {
           </p>
 
           {/* DASHBOARD */}
-          <Link
+          <NavLink
             to="/dashboard"
-            className="flex items-center gap-3 rounded-xl bg-[#fff1eb] px-3 py-3 text-sm font-semibold text-[#ff5a1f]"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#ff5a1f] text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -67,7 +75,7 @@ const AdminSidebar = () => {
             </div>
 
             <span>Dashboard</span>
-          </Link>
+          </NavLink>
         </div>
 
         {/* MANAGEMENT */}
@@ -77,11 +85,12 @@ const AdminSidebar = () => {
           </p>
 
           {/* USERS */}
-          <Link
+          <NavLink
             to="/admin/users/view"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -104,14 +113,15 @@ const AdminSidebar = () => {
             </div>
 
             <span>Users</span>
-          </Link>
+          </NavLink>
 
           {/* PRODUCTS */}
-          <Link
+          <NavLink
             to="/admin/products"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -138,14 +148,15 @@ const AdminSidebar = () => {
             </div>
 
             <span>Products</span>
-          </Link>
+          </NavLink>
 
           {/* ORDERS */}
-          <Link
+          <NavLink
             to="/admin/orders"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -172,14 +183,15 @@ const AdminSidebar = () => {
             </div>
 
             <span>Orders</span>
-          </Link>
+          </NavLink>
 
           {/* RETURNS */}
-          <Link
+          <NavLink
             to="/admin/orders/returns"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -206,14 +218,15 @@ const AdminSidebar = () => {
             </div>
 
             <span>Returns</span>
-          </Link>
+          </NavLink>
 
           {/* COUPONS */}
-          <Link
+          <NavLink
             to="/admin/coupon"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -236,14 +249,15 @@ const AdminSidebar = () => {
             </div>
 
             <span>Coupon</span>
-          </Link>
+          </NavLink>
 
           {/* CATEGORIES */}
-          <Link
+          <NavLink
             to="/admin/category"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -265,14 +279,15 @@ const AdminSidebar = () => {
             </div>
 
             <span>Categories</span>
-          </Link>
+          </NavLink>
 
           {/* SALES REPORT */}
-          <Link
+          <NavLink
             to="/admin/sales"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            end
+            className={navClass}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -294,7 +309,7 @@ const AdminSidebar = () => {
             </div>
 
             <span>Sales Report</span>
-          </Link>
+          </NavLink>
         </div>
 
         {/* SETTINGS */}

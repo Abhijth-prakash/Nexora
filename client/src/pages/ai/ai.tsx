@@ -1,17 +1,15 @@
-
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Send, Plus, MessageSquare, Search, Bot, Pencil, Trash2, X, ShoppingBag, Package, ShoppingCart, Wallet } from 'lucide-react';
 
-import socket from "../../utils/socket";
-import MarkdownMessage from "../../components/ai/MarkdownMessage";
-import AIProductCard from "../../components/ai/AIProductCard";
-
-import { ConversationApi } from "../../utils/api";
-import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import { UserProfile } from "../../redux/features/userSlice";
-import type { BaseConversation, AIProductCardData } from "../../utils/baseTypes";
-import type { SendMessagePayload, ReceiveMessagePayload } from "../../utils/apiTypes";
+import socket from '../../utils/socket';
+import MarkdownMessage from '../../components/ai/MarkdownMessage';
+import AIProductCard from '../../components/ai/AIProductCard';
+import { ConversationApi } from '../../utils/api';
+import { useAppDispatch, useAppSelector } from '../../redux/hooks';
+import { UserProfile } from '../../redux/features/userSlice';
+import type { BaseConversation, AIProductCardData } from '../../utils/baseTypes';
+import type { SendMessagePayload, ReceiveMessagePayload } from '../../utils/apiTypes';
 
 type Message = {
   role: 'user' | 'ai';
@@ -20,9 +18,7 @@ type Message = {
   historical?: boolean;
 };
 
-type AiProps = {
-  onClose?: () => void;
-};
+type AiProps = { onClose?: () => void };
 
 const Ai: React.FC<AiProps> = ({ onClose }) => {
   const dispatch = useAppDispatch();
@@ -31,12 +27,11 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
   const [, setSearchParams] = useSearchParams();
   const setSearchParamsRef = useRef(setSearchParams);
   setSearchParamsRef.current = setSearchParams;
-  const { user, logged, loading: profileLoading } = useAppSelector((state) => state.userData);
+  const { user, logged, loading: profileLoading } = useAppSelector(state => state.userData);
   const [authReady, setAuthReady] = useState(false);
   const authLoading = !authReady || profileLoading;
   const userId = logged && user?._id ? String(user._id) : null;
 
-  // Restore the cookie-backed session before connecting the socket.
   useEffect(() => {
     let cancelled = false;
     void dispatch(UserProfile()).finally(() => {
@@ -44,6 +39,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     });
     return () => { cancelled = true; };
   }, [dispatch]);
+
   const [conversations, setConversations] = useState<BaseConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const activeRef = useRef<string | null>(null);
@@ -52,20 +48,15 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
   const sessionRef = useRef(0);
   const [chatError, setChatError] = useState('');
   const [search, setSearch] = useState('');
-  const [message, setMessage] = useState<string>('');
+  const [message, setMessage] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
-  const [isConnected, setIsConnected] = useState<boolean>(
-    socket.connected
-  );
-
+  const [isConnected, setIsConnected] = useState(socket.connected);
   const [isTyping, setIsTyping] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const pendingRef = useRef(false);
   const [isClearing, setIsClearing] = useState(false);
   const clearingRef = useRef(false);
-
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
   const [showHistory, setShowHistory] = useState(false);
   const suggestions = [
     { icon: ShoppingBag, label: 'Find products', prompt: 'What products are available in Nexora?' },
@@ -73,7 +64,6 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     { icon: ShoppingCart, label: 'My cart', prompt: 'What is in my cart?' },
     { icon: Wallet, label: 'Wallet balance', prompt: 'What is my wallet balance?' },
   ];
-
   const blocked = isPending || isClearing || isLoading || authLoading;
 
   const selectActive = (id: string | null, updateUrl = true) => {
@@ -88,7 +78,6 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     }
   };
 
-  // Open an existing conversation
   const openConversation = async (id: string) => {
     if (!userId || authLoading || busyRef.current || pendingRef.current || clearingRef.current) return;
     const session = sessionRef.current;
@@ -176,20 +165,16 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     pendingRef.current = true;
     setIsPending(true);
     setMessages(prev => [...prev, { role: 'user', content: trimmedMessage }]);
-    const payload: SendMessagePayload = {
-      message: trimmedMessage,
-      conversationId: activeRef.current,
-    };
+    const payload: SendMessagePayload = { message: trimmedMessage, conversationId: activeRef.current };
     socket.emit('send-message', payload);
     setMessage('');
   };
 
-  // Reset account-specific state and reconnect when authentication changes.
   useEffect(() => {
     if (!authReady) return;
     const session = ++sessionRef.current;
     const isCurrent = () => sessionRef.current === session;
-    const savedId = new URLSearchParams(window.location.search).get("conversation");
+    const savedId = new URLSearchParams(window.location.search).get('conversation');
     selectActive(null, false);
     if (!userId) selectActive(null);
     setConversations([]);
@@ -212,7 +197,6 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
       setIsPending(false);
       setIsTyping(false);
     };
-
     const handleConnect = () => setIsConnected(true);
     const handleDisconnect = () => {
       setIsConnected(false);
@@ -235,36 +219,27 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
         setChatError('Session mismatch. Please refresh or sign in again.');
         return;
       }
-
       const id = String(conversation._id);
       if (activeRef.current !== null && activeRef.current !== id) return;
       selectActive(id);
       const normalized = { ...conversation, _id: id };
       setConversations(prev => [normalized, ...prev.filter(item => item._id !== id)]);
     };
-
     const handleReceiveMessage = (reply: ReceiveMessagePayload) => {
       if (!isCurrent() || !pendingRef.current) return;
-      if (!reply || typeof reply.content !== 'string' ||
-          (reply.conversationId !== null && typeof reply.conversationId !== 'string')) {
+      if (!reply || typeof reply.content !== 'string' || (reply.conversationId !== null && typeof reply.conversationId !== 'string')) {
         setChatError('Invalid AI response.');
         return;
       }
-
       const responseId = reply.conversationId === null ? null : String(reply.conversationId);
       const currentId = activeRef.current;
-
-      // The server can create a conversation for the first message.
-      // Adopt its ID even if conversation-created was missed.
       if (userId && currentId === null && responseId !== null) {
         selectActive(responseId);
         void ConversationApi.getConversation(responseId)
           .then(response => {
             if (!isCurrent()) return;
             const conversation = response.data;
-            setConversations(prev => prev.some(item => item._id === responseId)
-              ? prev
-              : [conversation, ...prev]);
+            setConversations(prev => prev.some(item => item._id === responseId) ? prev : [conversation, ...prev]);
           })
           .catch(() => {
             if (isCurrent()) setChatError('Unable to refresh the saved conversation list.');
@@ -273,25 +248,18 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
         setChatError('Unexpected conversation response. Please reopen your chat.');
         return;
       }
-
       setChatError('');
-      setMessages(prev => [...prev, {
-        role: 'ai',
-        content: reply.content,
-        products: Array.isArray(reply.products) ? reply.products : [],
-      }]);
+      setMessages(prev => [...prev, { role: 'ai', content: reply.content, products: Array.isArray(reply.products) ? reply.products : [] }]);
       if (responseId) {
         setConversations(prev => {
           const item = prev.find(c => c._id === responseId);
           return item ? [{ ...item, updatedAt: new Date().toISOString() }, ...prev.filter(c => c._id !== item._id)] : prev;
         });
       }
-      // Keep send locked until the server's final ai-typing:false event.
+      // Keep sending locked until the final ai-typing:false event.
     };
     const handleChatError = (error: string) => {
       setChatError(typeof error === 'string' ? error : 'Unable to process your message.');
-      // Validation errors occur before ai-typing starts and have no final event.
-      // Socket events arrive in order; the server is already finished for these errors.
       resetProcessing();
     };
     const handleConversationCleared = () => {
@@ -323,15 +291,12 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
           const response = await ConversationApi.getConversations();
           if (!isCurrent()) return;
           setConversations(response.data);
-
-          // Only restore a conversation owned by the current account.
           if (!savedId) return;
           if (!response.data.some(item => String(item._id) === savedId)) {
             selectActive(null);
             setChatError('Saved conversation is no longer available.');
             return;
           }
-
           const history = await ConversationApi.getMessages(savedId);
           if (!isCurrent()) return;
           selectActive(savedId);
@@ -352,7 +317,6 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
       };
       void restoreConversation();
     }
-
     return () => {
       sessionRef.current++;
       socket.off('connect', handleConnect);
@@ -367,28 +331,18 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     };
   }, [authReady, userId]);
 
-  // Scroll to the latest message
-  const scrollToBottom = () => {
-    const messagePane = messagesEndRef.current?.parentElement;
-    if (messagePane) {
-      messagePane.scrollTop = messagePane.scrollHeight;
-    }
-  };
-
   useEffect(() => {
-    scrollToBottom();
+    const messagePane = messagesEndRef.current?.parentElement;
+    if (messagePane) messagePane.scrollTop = messagePane.scrollHeight;
   }, [messages, isTyping]);
 
-  // Native modal: traps focus, makes the store inert and locks page scrolling.
+  // Non-modal dialog: the rest of the website stays interactive.
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const previous = document.body.style.overflow;
-    if (!dialog.open) dialog.showModal();
-    document.body.style.overflow = "hidden";
+    if (!dialog.open) dialog.show();
     return () => {
       if (dialog.open) dialog.close();
-      document.body.style.overflow = previous;
     };
   }, []);
 
@@ -398,8 +352,8 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
       return;
     }
     const params = new URLSearchParams(window.location.search);
-    params.delete("chat");
-    navigate({ pathname: "/", search: params.toString() }, { replace: true });
+    params.delete('chat');
+    navigate({ pathname: '/', search: params.toString() }, { replace: true });
   };
 
   const startNewChat = () => {
@@ -414,129 +368,122 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     <dialog
       ref={dialogRef}
       aria-labelledby="nexus-chat-title"
+      aria-modal="false"
       onCancel={e => { e.preventDefault(); closeChat(); }}
-      className="fixed inset-0 m-auto h-[min(720px,calc(100dvh_-_2rem))] max-h-none w-[calc(100%_-_1.5rem)] max-w-[600px] overflow-hidden rounded-2xl border border-[#e8dedb] bg-[#f7f6f5] p-0 text-gray-900 shadow-2xl backdrop:bg-black/25"
+      onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); closeChat(); } }}
+      className="fixed bottom-3 right-3 left-auto top-auto z-[100] m-0 h-[min(600px,calc(100dvh_-_1.5rem))] max-h-none w-[calc(100%_-_1.5rem)] max-w-[420px] overflow-hidden rounded-2xl border border-[#e8dedb] bg-[#f7f6f5] p-0 text-gray-900 shadow-2xl sm:bottom-6 sm:right-6 sm:h-[min(600px,calc(100dvh_-_3rem))]"
     >
       <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-[#e8dedb] bg-white shadow-sm">
-        <div className="flex w-full items-center gap-3 px-3 py-3 sm:px-4">
-          <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white">
-            <Bot size={25} strokeWidth={1.8} />
-            <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${isConnected && !authLoading ? 'bg-green-500' : 'bg-gray-400'}`} />
+        <header className="shrink-0 border-b border-[#e8dedb] bg-white shadow-sm">
+          <div className="flex w-full items-center gap-2 px-3 py-3">
+            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white">
+              <Bot size={25} strokeWidth={1.8} />
+              <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${isConnected && !authLoading ? 'bg-green-500' : 'bg-gray-400'}`} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h1 id="nexus-chat-title" className="text-base font-bold leading-5 text-gray-900">Nexus AI</h1>
+              <p className="mt-0.5 truncate text-xs text-gray-500">{authLoading ? 'Connecting…' : isConnected ? 'Nexora shopping assistant' : 'Offline'}</p>
+            </div>
+            <button type="button" onClick={() => setShowHistory(v => !v)} aria-label="Chat history" title="Chat history" aria-expanded={showHistory} className={`shrink-0 rounded-full p-2 text-sm transition ${showHistory ? 'bg-[#fff0ed] text-[#c23c2b]' : 'text-gray-600 hover:bg-[#f7f6f5]'}`}>
+              <MessageSquare size={18} />
+            </button>
+            <button type="button" onClick={startNewChat} disabled={blocked || !isConnected} aria-label="New chat" title="New chat" className="shrink-0 rounded-full border border-[#f3c9c1] bg-[#fff0ed] p-2 text-[#b83b2c] hover:bg-[#ffe0d9] disabled:opacity-40">
+              <Plus size={17} />
+            </button>
+            <button type="button" onClick={closeChat} aria-label="Close Nexus AI" title="Close Nexus AI" className="shrink-0 rounded-full p-2 text-gray-500 transition hover:bg-[#fff0ed] hover:text-[#c23c2b] focus-visible:outline-2 focus-visible:outline-[#ff624d]">
+              <X size={21} />
+            </button>
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 id="nexus-chat-title" className="text-base font-bold leading-5 text-gray-900">Nexus AI</h1>
-            <p className="mt-0.5 text-xs text-gray-500">{authLoading ? 'Connecting…' : isConnected ? 'Nexora shopping assistant' : 'Offline'}</p>
-          </div>
-          <button type="button" onClick={() => setShowHistory(v => !v)} aria-label="Chat history" aria-expanded={showHistory} className={`flex items-center gap-2 rounded-full px-3 py-2 text-sm transition ${showHistory ? 'bg-[#fff0ed] text-[#c23c2b]' : 'text-gray-600 hover:bg-[#f7f6f5]'}`}>
-            <MessageSquare size={18} /><span className="hidden sm:inline">History</span>
-          </button>
-          <button type="button" onClick={startNewChat} disabled={blocked || !isConnected} aria-label="New chat" className="flex items-center gap-1.5 rounded-full border border-[#f3c9c1] bg-[#fff0ed] px-3 py-2 text-xs font-semibold text-[#b83b2c] hover:bg-[#ffe0d9] disabled:opacity-40">
-            <Plus size={17} /><span className="hidden sm:inline">New chat</span>
-          </button>
-          <button type="button" onClick={closeChat} aria-label="Close Nexus AI" className="shrink-0 rounded-full p-2 text-gray-500 transition hover:bg-[#fff0ed] hover:text-[#c23c2b] focus-visible:outline-2 focus-visible:outline-[#ff624d]">
-            <X size={21} />
-          </button>
-        </div>
-      </header>
+        </header>
 
-      <main className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#f7f6f5]">
-        {showHistory && (
-          <section aria-label="Saved conversations" className="absolute inset-x-0 top-0 z-20 flex max-h-[75%] flex-col border-b border-gray-200 bg-white p-4 shadow-lg sm:inset-x-auto sm:right-3 sm:top-3 sm:w-80 sm:rounded-xl sm:border">
-            <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">Your chats</h2><button type="button" onClick={() => setShowHistory(false)} aria-label="Close chat history" className="rounded-lg p-2 hover:bg-gray-100"><X size={18} /></button></div>
-            {userId ? <>
-              <div className="mb-3 flex items-center gap-2 rounded-lg border border-gray-200 px-3"><Search size={15} className="text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} aria-label="Search chats" placeholder="Search chats" className="min-w-0 flex-1 py-2 text-sm outline-none" /></div>
-              <div className="min-h-0 overflow-y-auto">
-                {conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).map(item => (
-                  <div key={item._id} className={`flex items-center rounded-lg ${activeConversationId === item._id ? 'bg-[#fff0ed]' : 'hover:bg-gray-50'}`}>
-                    <button type="button" disabled={blocked} onClick={() => void openConversation(item._id)} title={item.title} className="min-w-0 flex-1 truncate px-3 py-3 text-left text-sm disabled:opacity-50">{item.title}</button>
-                    <button type="button" disabled={blocked} onClick={() => void handleRename(item._id, item.title)} aria-label={`Rename ${item.title}`} className="p-2 text-gray-500 hover:text-[#d64432] disabled:opacity-40"><Pencil size={14} /></button>
-                    <button type="button" disabled={blocked} onClick={() => void handleDelete(item._id)} aria-label={`Delete ${item.title}`} className="p-2 text-gray-500 hover:text-red-600 disabled:opacity-40"><Trash2 size={14} /></button>
+        <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#f7f6f5]">
+          {showHistory && (
+            <section aria-label="Saved conversations" className="absolute inset-x-0 top-0 z-20 flex max-h-[75%] flex-col border-b border-gray-200 bg-white p-4 shadow-lg sm:inset-x-auto sm:right-3 sm:top-3 sm:w-80 sm:max-w-[calc(100%_-_1.5rem)] sm:rounded-xl sm:border">
+              <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">Your chats</h2><button type="button" onClick={() => setShowHistory(false)} aria-label="Close chat history" className="rounded-lg p-2 hover:bg-gray-100"><X size={18} /></button></div>
+              {userId ? <>
+                <div className="mb-3 flex items-center gap-2 rounded-lg border border-gray-200 px-3"><Search size={15} className="text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} aria-label="Search chats" placeholder="Search chats" className="min-w-0 flex-1 py-2 text-sm outline-none" /></div>
+                <div className="min-h-0 overflow-y-auto">
+                  {conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).map(item => (
+                    <div key={item._id} className={`flex items-center rounded-lg ${activeConversationId === item._id ? 'bg-[#fff0ed]' : 'hover:bg-gray-50'}`}>
+                      <button type="button" disabled={blocked} onClick={() => void openConversation(item._id)} title={item.title} className="min-w-0 flex-1 truncate px-3 py-3 text-left text-sm disabled:opacity-50">{item.title}</button>
+                      <button type="button" disabled={blocked} onClick={() => void handleRename(item._id, item.title)} aria-label={`Rename ${item.title}`} className="p-2 text-gray-500 hover:text-[#d64432] disabled:opacity-40"><Pencil size={14} /></button>
+                      <button type="button" disabled={blocked} onClick={() => void handleDelete(item._id)} aria-label={`Delete ${item.title}`} className="p-2 text-gray-500 hover:text-red-600 disabled:opacity-40"><Trash2 size={14} /></button>
+                    </div>
+                  ))}
+                  {!conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).length && <p className="p-3 text-xs text-gray-500">{isLoading ? 'Loading chats…' : 'No matching chats.'}</p>}
+                </div>
+              </> : <p className="text-sm text-gray-500">Sign in to save and reopen your conversations.</p>}
+            </section>
+          )}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-4" role="log" aria-label="Conversation">
+            {chatError && <p role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{chatError}</p>}
+            {messages.length === 0 && (isLoading || authLoading) ? (
+              <p role="status" className="py-8 text-center text-sm text-gray-500">Loading your chat…</p>
+            ) : (
+              <div className="space-y-5">
+                {messages.length === 0 && (
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
+                    <div className="min-w-0 max-w-[calc(100%_-_46px)]">
+                      <p className="mb-1 ml-1 text-xs font-medium text-gray-500">Nexus AI</p>
+                      <div className="rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm">
+                        <p className="mb-1 text-sm font-semibold text-gray-900">Hi{userId && user?.name ? `, ${user.name.split(' ')[0]}` : ' there'}! 👋</p>
+                        <p className="text-sm leading-6 text-gray-700">Welcome to Nexora! I'm your shopping assistant. How can I help you today?</p>
+                        {!userId && <p className="mt-2 text-xs leading-5 text-gray-500">Sign in for help with your orders, cart and wallet.</p>}
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick replies">
+                        {suggestions.map(({ icon: Icon, label, prompt }) => (
+                          <button key={label} type="button" disabled={blocked || !isConnected} onClick={() => handleSend(prompt)} className="inline-flex items-center gap-1.5 rounded-full border border-[#f1c3ba] bg-white px-3 py-2 text-xs font-medium text-[#b83b2c] transition hover:bg-[#fff0ed] disabled:opacity-50"><Icon size={15} />{label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {messages.map((msg, index) => msg.role === 'user' ? (
+                  <div key={index} className="flex justify-end">
+                    <div className="min-w-0 max-w-[85%]">
+                      <p className="mb-1 mr-1 text-right text-xs font-medium text-gray-500">You</p>
+                      <div className="rounded-2xl rounded-tr-sm border border-[#ffd1c8] bg-[#ffe4de] px-4 py-3 text-sm leading-6 text-gray-900 whitespace-pre-wrap break-words shadow-sm">{msg.content}</div>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={index} className="flex min-w-0 items-start gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
+                    <div className={`min-w-0 max-w-[calc(100%_-_46px)] ${msg.products?.length ? 'w-full' : ''}`}>
+                      <p className="mb-1 ml-1 text-xs font-medium text-gray-500">Nexus AI</p>
+                      <div className="w-fit max-w-full rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm"><MarkdownMessage content={msg.content} /></div>
+                      {!!msg.products?.length && (
+                        <section className="mt-3 min-w-0" aria-label="Products from Nexora">
+                          <p className="mb-2 text-xs font-semibold text-gray-600">Products mentioned</p>
+                          <div className="flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2">
+                            {msg.products.map(product => <AIProductCard key={product.productId} product={product} />)}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-4 text-gray-500">{msg.historical ? 'Cards show refreshed catalogue data. Earlier text may contain old prices.' : 'See the product page for current prices and availability.'}</p>
+                        </section>
+                      )}
+                    </div>
                   </div>
                 ))}
-                {!conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).length && <p className="p-3 text-xs text-gray-500">{isLoading ? 'Loading chats…' : 'No matching chats.'}</p>}
+                {(isTyping || isPending) && (
+                  <div className="flex items-center gap-2.5" role="status" aria-label="Nexus is replying">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
+                    <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-4 shadow-sm">
+                      {[0, 1, 2].map(i => <span key={i} style={{ animationDelay: `${i * 120}ms` }} className="h-2 w-2 animate-bounce rounded-full bg-[#ff624d] motion-reduce:animate-none" />)}
+                    </div>
+                  </div>
+                )}
               </div>
-            </> : <p className="text-sm text-gray-500">Sign in to save and reopen your conversations.</p>}
-          </section>
-        )}
-        {/* Only the message area scrolls. The composer is always visible. */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-5" role="log" aria-label="Conversation">
-          {chatError && <p role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{chatError}</p>}
-
-          {messages.length === 0 && (isLoading || authLoading) ? (
-            <p role="status" className="py-8 text-center text-sm text-gray-500">Loading your chat…</p>
-          ) : (
-            <div className="space-y-5">
-              {/* A real welcome bubble, not a large landing screen. */}
-              {messages.length === 0 && (
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
-                  <div className="min-w-0 max-w-[calc(100%_-_46px)] sm:max-w-[85%]">
-                    <p className="mb-1 ml-1 text-xs font-medium text-gray-500">Nexus AI</p>
-                    <div className="rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm">
-                      <p className="mb-1 text-sm font-semibold text-gray-900">Hi{userId && user?.name ? `, ${user.name.split(' ')[0]}` : ' there'}! 👋</p>
-                      <p className="text-sm leading-6 text-gray-700">Welcome to Nexora! I'm your shopping assistant. How can I help you today?</p>
-                      {!userId && <p className="mt-2 text-xs leading-5 text-gray-500">Sign in for help with your orders, cart and wallet.</p>}
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick replies">
-                      {suggestions.map(({ icon: Icon, label, prompt }) => (
-                        <button key={label} type="button" disabled={blocked || !isConnected} onClick={() => handleSend(prompt)} className="inline-flex items-center gap-1.5 rounded-full border border-[#f1c3ba] bg-white px-3 py-2 text-xs font-medium text-[#b83b2c] transition hover:bg-[#fff0ed] disabled:opacity-50">
-                          <Icon size={15} />{label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {messages.map((msg, index) => msg.role === 'user' ? (
-                <div key={index} className="flex justify-end">
-                  <div className="min-w-0 max-w-[85%] sm:max-w-[80%]">
-                    <p className="mb-1 mr-1 text-right text-xs font-medium text-gray-500">You</p>
-                    <div className="rounded-2xl rounded-tr-sm border border-[#ffd1c8] bg-[#ffe4de] px-4 py-3 text-sm leading-6 text-gray-900 whitespace-pre-wrap break-words shadow-sm">{msg.content}</div>
-                  </div>
-                </div>
-              ) : (
-                <div key={index} className="flex min-w-0 items-start gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
-                  <div className={`min-w-0 max-w-[calc(100%_-_46px)] ${msg.products?.length ? 'w-full sm:max-w-[85%]' : 'sm:max-w-[85%]'}`}>
-                    <p className="mb-1 ml-1 text-xs font-medium text-gray-500">Nexus AI</p>
-                    <div className="w-fit max-w-full rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm"><MarkdownMessage content={msg.content} /></div>
-                    {!!msg.products?.length && (
-                      <section className="mt-3 min-w-0" aria-label="Products from Nexora">
-                        <p className="mb-2 text-xs font-semibold text-gray-600">Products mentioned</p>
-                        <div className="flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2">
-                          {msg.products.map(product => <AIProductCard key={product.productId} product={product} />)}
-                        </div>
-                        <p className="mt-1 text-[11px] leading-4 text-gray-500">{msg.historical ? 'Cards show refreshed catalogue data. Earlier text may contain old prices.' : 'See the product page for current prices and availability.'}</p>
-                      </section>
-                    )}
-                  </div>
-                </div>
-              ))}
-
-              {(isTyping || isPending) && (
-                <div className="flex items-center gap-2.5" role="status" aria-label="Nexus is replying">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
-                  <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-4 shadow-sm">
-                    {[0, 1, 2].map(i => <span key={i} style={{ animationDelay: `${i * 120}ms` }} className="h-2 w-2 animate-bounce rounded-full bg-[#ff624d] motion-reduce:animate-none" />)}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          <div ref={messagesEndRef} />
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+          <footer className="shrink-0 border-t border-[#e8dedb] bg-white px-3 pt-3 pb-[max(8px,env(safe-area-inset-bottom))]">
+            <form onSubmit={e => { e.preventDefault(); handleSend(); }} className="flex items-end gap-2">
+              <textarea aria-label="Message Nexus AI" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); } }} rows={1} maxLength={2000} disabled={blocked || !isConnected} placeholder={authLoading ? 'Connecting…' : !isConnected ? 'Waiting for connection…' : 'Type a message…'} className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-[#f7f6f5] px-4 py-3 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#ff624d] disabled:opacity-50 sm:text-sm" />
+              <button type="submit" aria-label="Send message" disabled={blocked || !isConnected || !message.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white shadow-sm transition hover:bg-[#ed5744] disabled:opacity-40"><Send size={20} /></button>
+            </form>
+            <p className="mt-2 text-center text-[10px] text-gray-500">Nexus AI · Verify important details.</p>
+          </footer>
         </div>
-
-        {/* Messenger-style input, outside the scrolling pane. */}
-        <footer className="shrink-0 border-t border-[#e8dedb] bg-white px-3 pt-3 pb-[max(8px,env(safe-area-inset-bottom))] sm:px-5">
-          <form onSubmit={e => { e.preventDefault(); handleSend(); }} className="flex items-end gap-2 sm:gap-3">
-            <textarea aria-label="Message Nexus AI" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); } }} rows={1} maxLength={2000} disabled={blocked || !isConnected} placeholder={authLoading ? 'Connecting…' : !isConnected ? 'Waiting for connection…' : 'Type a message…'} className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-[#f7f6f5] px-5 py-3 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#ff624d] disabled:opacity-50 sm:text-sm" />
-            <button type="submit" aria-label="Send message" disabled={blocked || !isConnected || !message.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white shadow-sm transition hover:bg-[#ed5744] disabled:opacity-40"><Send size={20} /></button>
-          </form>
-          <p className="mt-2 text-center text-[10px] text-gray-500">Nexus AI · Verify important details.</p>
-        </footer>
-      </main>
       </div>
     </dialog>
   );
