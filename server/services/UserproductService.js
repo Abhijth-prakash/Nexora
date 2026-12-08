@@ -295,6 +295,52 @@ static async getReviews(productId, { variantId = null, page = 1, limit = 10 } = 
     throw error;
   }
 }
+
+
+
+//check review eligliblity
+static async checkReviewEligibility(userId, productId) {
+  try {
+    const [hasPurchased, hasReviewed] = await Promise.all([
+      Order.exists({
+        user: userId,
+        "items.product": productId,
+        status: "delivered",
+      }),
+
+      Review.exists({
+        user: userId,
+        product: productId,
+      }),
+    ]);
+
+    const eligibility = {
+      hasPurchased: !!hasPurchased,
+      hasReviewed: !!hasReviewed,
+      canReview: !!hasPurchased && !hasReviewed,
+    };
+
+    logger.info("Review eligibility checked successfully", {
+      userId,
+      productId,
+      ...eligibility,
+    });
+
+    return eligibility;
+
+  } catch (error) {
+    logger.error("Failed to check review eligibility", {
+      userId,
+      productId,
+      error: error.message,
+      stack: error.stack,
+    });
+
+    throw error;
+  }
+}
+
+
 }
 
 module.exports = UserproductService

@@ -181,3 +181,10 @@ export type ReceiveMessagePayload = {
   conversationId: string | null;
   products?: AIProductCardData[];
 };
+
+
+export type ReviewEligibilityResponse = {
+  hasPurchased: boolean;
+  hasReviewed: boolean;
+  canReview: boolean;
+};

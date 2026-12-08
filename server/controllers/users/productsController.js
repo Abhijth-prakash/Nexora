@@ -152,6 +152,32 @@ static getReviews = BaseController.asyncHandler(async (req, res) => {
   );
 });
 
+static checkEligible = BaseController.asyncHandler(async (req,res)=>{
+
+})
+
+
+static checkEligible = BaseController.asyncHandler(async (req, res) => {
+  const { productId } = req.params;
+  const userId = req.user.id;
+
+  const result = await UserproductService.checkReviewEligibility(
+    userId,
+    productId
+  );
+
+  BaseController.logAction(
+    `Review eligibility checked for user ${userId} and product ${productId}`
+  );
+
+  return this.sendSuccessResponse(
+    res,
+    "Review eligibility checked successfully",
+    result,
+    200
+  );
+});
+
 }
 
 

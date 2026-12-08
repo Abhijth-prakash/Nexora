@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from "react-toastify"
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
-import { getProductbyID, getReviews } from '../../redux/features/productSlice'
+import { getProductbyID, getReviews, checkReviewEligibility } from '../../redux/features/productSlice'
 import { addToCart, getCart, setGuestItems } from '../../redux/features/cartSlice'
 import { validateCart, setBuyNowItem } from '../../redux/features/orderSlice'
 import type { BaseProduct, BaseReview } from '../../utils/baseTypes'
@@ -75,12 +75,50 @@ const Product = () => {
   const [quantity, setQuantiy] = useState(1)
   const [review, setReview] = useState(false)
   const [editId,setEditId] = useState('')
+  const [eligibilityVersion, setEligibilityVersion] = useState(0)
+  const [eligibility, setEligibility] = useState<{
+    key: string
+    hasPurchased: boolean
+    hasReviewed: boolean
+    canReview: boolean
+  } | null>(null)
+
+  const userId = user?._id
+  const eligibilityKey = logged && userId && id
+    ? `${userId}:${id}:${eligibilityVersion}`
+    : null
+  const currentEligibility = eligibilityKey && eligibility?.key === eligibilityKey
+    ? eligibility
+    : null
+  const canReview = currentEligibility?.canReview === true
+  const hasReviewed = currentEligibility?.hasReviewed === true
+
+  // Check eligibility only for the current signed-in user and product.
+  useEffect(() => {
+    setReview(false)
+    setEditId('')
+    setEligibility(null)
+    if (!id || !eligibilityKey) return
+
+    let active = true
+    dispatch(checkReviewEligibility(id)).unwrap()
+      .then(result => {
+        if (active && result) {
+          setEligibility({ ...result, key: eligibilityKey })
+        }
+      })
+      .catch(() => {
+        if (active) setEligibility(null)
+      })
+
+    return () => { active = false }
+  }, [dispatch, id, eligibilityKey])
 
   useEffect(() => {
     if (id) {
       dispatch(getProductbyID(id))
     }
-  }, [])
+  }, [dispatch, id])
 
   // load the profile when it is stale
   useEffect(() => {
@@ -101,7 +139,7 @@ const Product = () => {
         limit: 10,
       })
     )
-  }, [id, selectedVariant?._id])
+  }, [dispatch, id, selectedVariant?._id])
 
   // lock page scroll while the review modal is open
   useEffect(() => {
@@ -111,7 +149,7 @@ const Product = () => {
     }
   }, [review])
 
-  if (!product) {
+  if (!product || product._id !== id) {
     return (
       <main className="w-full px-4 py-6 sm:px-6 lg:px-16" aria-busy="true">
         <div className="grid grid-cols-1 gap-6 animate-pulse lg:grid-cols-2 lg:gap-8">
@@ -199,7 +237,7 @@ const Product = () => {
 
   // has the signed-in user already reviewed this product?
   const allReviews = reviews ?? []
-  const myReview = user ? allReviews.find(r => r.user?._id === user._id) : undefined
+  const myReview = logged && user ? allReviews.find(r => r.user?._id === user._id) : undefined
   const otherReviews = myReview ? allReviews.filter(r => r._id !== myReview._id) : allReviews
 
   const selectVariant = (variant: Variant | null) => {
@@ -297,12 +335,14 @@ const Product = () => {
       navigate('/auth/login')
       return
     }
+    if (!canReview || myReview) return
     setEditId('')
     setReview(true)
   }
 
   // open the modal in edit mode for the given review
   const reviewEditHandle = (reviewId: string) => {
+    if (!logged || myReview?._id !== reviewId) return
     setEditId(reviewId)
     setReview(true)
   }
@@ -310,6 +350,8 @@ const Product = () => {
   const reviewCLose = () => {
     setReview(false)
     setEditId('')
+    setEligibility(null)
+    setEligibilityVersion(previous => previous + 1)
   }
 
   return (
@@ -541,7 +583,7 @@ const Product = () => {
               </div>
             ) : (
               <p className="mt-4 text-sm text-gray-600">
-                No reviews yet. Be the first to review this product.
+                No reviews yet.{canReview && !myReview ? ' Be the first to review this product.' : ''}
               </p>
             )}
           </div>
@@ -566,11 +608,11 @@ const Product = () => {
               Based on {product.numReviews} {product.numReviews === 1 ? 'review' : 'reviews'}
             </p>
 
-            {myReview ? (
+            {logged && (myReview || hasReviewed) ? (
               <p className="mt-5 rounded-lg bg-gray-50 px-4 py-2.5 text-center text-sm text-gray-600">
                 You have reviewed this product
               </p>
-            ) : (
+            ) : logged && canReview ? (
               <button
                 type="button"
                 onClick={reviewHanlde}
@@ -578,13 +620,17 @@ const Product = () => {
               >
                 + Write a review
               </button>
-            )}
+            ) : logged && currentEligibility && !currentEligibility.hasPurchased ? (
+              <p className="mt-5 text-center text-xs text-gray-500">
+                You can review this product after it has been delivered.
+              </p>
+            ) : null}
           </div>
         </aside>
       </section>
 
       {/* Review modal */}
-      {review && (
+      {logged && review && (editId ? myReview?._id === editId : canReview && !myReview) && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={reviewCLose}

@@ -29,6 +29,9 @@ type ProductState = {
   productsKey: string | null
   review:BaseReview | null
   reviews:BaseReview[]
+  hasPurchased:boolean
+  hasReviewed:boolean
+  canReview:boolean
 }
 
 const initialState: ProductState = {
@@ -50,7 +53,10 @@ const initialState: ProductState = {
   categoriesLimit: null,
   productsKey: null,
   review:null,
-  reviews:[]
+  reviews:[],
+  hasPurchased:false,
+  hasReviewed:false,
+  canReview:false
 }
 
 type GetProductsArgs = {
@@ -214,6 +220,24 @@ export const updateReview = createAsyncThunk(
 )
 
 
+
+// checkReviewEligibility
+export const checkReviewEligibility = createAsyncThunk(
+  'users/checkReviewEligibility',
+  async (productId: string, { rejectWithValue }) => {
+    try {
+      const response = await ProductApi.checkReviewEligibility(productId)
+      return response.data
+    } catch (error: any) {
+      return rejectWithValue(
+        error?.response?.data?.message ||
+          'Failed to check review eligibility'
+      )
+    }
+  }
+)
+
+
 export const ProductSlice = createSlice({
   name: "product",
   initialState,
@@ -333,6 +357,21 @@ export const ProductSlice = createSlice({
         state.loading = false
       })
       .addCase(updateReview.rejected, (state) => {
+        state.loading = false
+      })
+
+
+      //checkReviewEligibility
+      .addCase(checkReviewEligibility.pending, (state) => {
+        state.loading = true
+      })
+      .addCase(checkReviewEligibility.fulfilled, (state,action) => {
+        state.loading = false
+        state.hasPurchased = action.payload.hasPurchased
+        state.hasReviewed = action.payload.hasReviewed
+        state.canReview = action.payload.canReview
+      })
+      .addCase(checkReviewEligibility.rejected, (state) => {
         state.loading = false
       })
   }
