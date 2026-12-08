@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppDispatch } from "../../redux/hooks";
 import { getOrders } from "../../redux/features/orderSlice";
+import SalesSkeleton from "../../components/SalesSkeleton";
 import AdminSidebar from "../../components/Adminsidebar";
 import type { Baseorder } from "../../utils/BaseType";
 import { Download, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
@@ -82,48 +83,71 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /* ------------------------------ component ------------------------------ */
 
+// In-memory cache survives route changes, but not a browser reload.
+// null means not fetched; [] is a valid cached empty report.
+let cachedOrders: Baseorder[] | null = null;
+let pendingSalesRequest: Promise<Baseorder[]> | null = null;
+
 const Sales = () => {
   const dispatch = useAppDispatch();
-
-  const [orders, setOrders] = useState<Baseorder[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [orders, setOrders] = useState<Baseorder[]>(() => cachedOrders ?? []);
+  const [loading, setLoading] = useState(() => cachedOrders === null);
   const [error, setError] = useState<string | null>(null);
   const [rangeKey, setRangeKey] = useState<(typeof RANGES)[number]["key"] | "custom">("30");
   const today = dayKey(new Date());
   const [startDate, setStartDate] = useState(() => dayKey(addDays(new Date(), -29)));
   const [endDate, setEndDate] = useState(() => dayKey(new Date()));
 
-  // getOrders is paginated, so walk every page and collect the orders
+  const fetchOrders = useCallback((force = false): Promise<Baseorder[]> => {
+    if (pendingSalesRequest) return pendingSalesRequest;
+    if (!force && cachedOrders !== null) return Promise.resolve(cachedOrders);
+
+    pendingSalesRequest = (async () => {
+      const all: Baseorder[] = [];
+      let currentPage = 1;
+      let totalPages = 1;
+      do {
+        const payload = await dispatch(
+          getOrders({ page: currentPage, search: "", status: "", payment: "" })
+        ).unwrap();
+        all.push(...(payload.orders ?? []));
+        totalPages = payload.totalPages ?? 1;
+        currentPage++;
+      } while (currentPage <= totalPages);
+      cachedOrders = all;
+      return all;
+    })().finally(() => { pendingSalesRequest = null; });
+    return pendingSalesRequest;
+  }, [dispatch]);
+
   const loadAllOrders = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const all: Baseorder[] = [];
-      let currentPage = 1;
-      let totalPages = 1;
-
-      do {
-        const payload: any = await dispatch(
-          getOrders({ page: currentPage, search: "", status: "", payment: "" })
-        ).unwrap();
-
-        const pageOrders = payload?.orders ?? payload?.data?.orders ?? [];
-        totalPages = payload?.pages ?? payload?.totalPages ?? 1;
-        all.push(...pageOrders);
-        currentPage++;
-      } while (currentPage <= totalPages);
-
-      setOrders(all);
+      setOrders(await fetchOrders(true));
     } catch (err) {
       setError(typeof err === "string" ? err : "Failed to load sales data");
     } finally {
       setLoading(false);
     }
-  }, [dispatch]);
+  }, [fetchOrders]);
 
   useEffect(() => {
-    loadAllOrders();
-  }, [loadAllOrders]);
+    let active = true;
+    if (cachedOrders !== null && !pendingSalesRequest) {
+      setOrders(cachedOrders);
+      setLoading(false);
+      return;
+    }
+    fetchOrders().then((data) => {
+      if (active) setOrders(data);
+    }).catch((err: unknown) => {
+      if (active) setError(typeof err === "string" ? err : "Failed to load sales data");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [fetchOrders]);
 
   const period = useMemo(() => {
     if (rangeKey === "all") return null;
@@ -411,6 +435,7 @@ const Sales = () => {
                 <button
                   key={r.key}
                   onClick={() => {
+                    if (rangeKey === r.key) return;
                     setRangeKey(r.key);
                     if (r.days > 0) {
                       setStartDate(dayKey(addDays(parseDate(today), 1 - r.days)));
@@ -459,7 +484,7 @@ const Sales = () => {
               max={today}
               onChange={(e) => {
                 const value = e.target.value;
-                if (!value || value > today) return;
+                if (!value || value > today || value === startDate) return;
                 setStartDate(value);
                 if (endDate < value) setEndDate(value);
                 setRangeKey("custom");
@@ -477,7 +502,7 @@ const Sales = () => {
               max={today}
               onChange={(e) => {
                 const value = e.target.value;
-                if (!value || value < startDate || value > today) return;
+                if (!value || value < startDate || value > today || value === endDate) return;
                 setEndDate(value);
                 setRangeKey("custom");
               }}
@@ -493,12 +518,7 @@ const Sales = () => {
           </button>
         </div>
 
-        {loading && (
-          <div className="flex flex-col items-center justify-center gap-3 py-32">
-            <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-orange-100 border-t-[#ff5a1f]" />
-            <p className="text-sm text-gray-400">Crunching your sales...</p>
-          </div>
-        )}
+        {loading && <SalesSkeleton />}
 
         {!loading && error && (
           <div className="rounded-2xl border border-gray-200 py-16 text-center">
