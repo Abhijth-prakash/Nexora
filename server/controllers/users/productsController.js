@@ -1,5 +1,5 @@
 const UserproductService = require("../../services/UserproductService");
-const { ReviewValidation,GetReviewsValidation, UpdateReviewValidation } = require("../../utils/validation");
+const { ReviewValidation, ReviewEligibilityValidation, GetReviewsValidation, UpdateReviewValidation } = require("../../utils/validation");
 const BaseController = require("../baseController")
 
 class ProductsController extends BaseController{
@@ -152,18 +152,17 @@ static getReviews = BaseController.asyncHandler(async (req, res) => {
   );
 });
 
-static checkEligible = BaseController.asyncHandler(async (req,res)=>{
-
-})
-
-
 static checkEligible = BaseController.asyncHandler(async (req, res) => {
-  const { productId } = req.params;
-  const userId = req.user.id;
+  const { productId, variantId } = BaseController.validateRequest(
+    ReviewEligibilityValidation,
+    { productId: req.params.productId, variantId: req.query.variantId }
+  );
+  const userId = req.userId;
 
   const result = await UserproductService.checkReviewEligibility(
     userId,
-    productId
+    productId,
+    variantId
   );
 
   BaseController.logAction(

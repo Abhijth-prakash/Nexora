@@ -7,6 +7,25 @@ const Review = require('../models/Review')
 const Order = require('../models/Order')
  
 
+const deliveredPurchaseFilter = (user, productId, variantId) => ({
+  user,
+  orderStatus: "delivered",
+  paymentStatus: { $in: ["paid", "partially_refunded", "cod"] },
+  items: {
+    $elemMatch: {
+      product: productId,
+      status: "active",
+      ...(variantId ? { variantId } : {}),
+    },
+  },
+});
+
+const reviewScope = (user, productId, variantId) => ({
+  user,
+  product: productId,
+  variant: variantId || null,
+});
+
 class UserproductService{
 
     //getproducts
@@ -154,38 +173,17 @@ static async createReview(user, data) {
   try {
     const { productId, variantId = null, review, rating } = data;
 
-    const purchased = await Order.exists({
-      user,
-      items: {
-        $elemMatch: {
-          product: productId,
-          status: "active",
-          ...(variantId ? { variantId } : {}),
-        },
-      },
-      // COD is not a completed purchase until the order is delivered.
-      $or: [
-        {
-          paymentStatus: { $in: ["paid", "partially_refunded"] },
-          orderStatus: { $in: ["confirmed", "shipped", "out_for_delivery", "delivered"] },
-        },
-        { paymentStatus: "cod", orderStatus: "delivered" },
-      ],
-    });
+    const purchased = await Order.exists(deliveredPurchaseFilter(user, productId, variantId));
 
     if (!purchased) {
       throw new AuthorizationError(
         variantId
-          ? "You can only review a variant you’ve purchased."
-          : "You can only review a product you’ve purchased."
+          ? "You can only review a variant you’ve purchased after it has been delivered."
+          : "You can only review a product you’ve purchased after it has been delivered."
       );
     }
 
-    const existing = await Review.findOne({
-      product: productId,
-      variant: variantId || null,
-      user: user,
-    });
+    const existing = await Review.exists(reviewScope(user, productId, variantId));
 
     if (existing) {
       throw new ConflictError(
@@ -298,20 +296,12 @@ static async getReviews(productId, { variantId = null, page = 1, limit = 10 } = 
 
 
 
-//check review eligliblity
-static async checkReviewEligibility(userId, productId) {
+// Check the same purchase and duplicate rules used when creating a review.
+static async checkReviewEligibility(userId, productId, variantId = null) {
   try {
     const [hasPurchased, hasReviewed] = await Promise.all([
-      Order.exists({
-        user: userId,
-        "items.product": productId,
-        status: "delivered",
-      }),
-
-      Review.exists({
-        user: userId,
-        product: productId,
-      }),
+      Order.exists(deliveredPurchaseFilter(userId, productId, variantId)),
+      Review.exists(reviewScope(userId, productId, variantId)),
     ]);
 
     const eligibility = {

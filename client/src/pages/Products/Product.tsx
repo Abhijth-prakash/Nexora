@@ -84,8 +84,12 @@ const Product = () => {
   } | null>(null)
 
   const userId = user?._id
+  const reviewVariantId = product && product._id === id && selectedVariant &&
+    product.variants?.some(variant => variant._id === selectedVariant._id)
+    ? selectedVariant._id ?? null
+    : null
   const eligibilityKey = logged && userId && id
-    ? `${userId}:${id}:${eligibilityVersion}`
+    ? `${userId}:${id}:${reviewVariantId ?? "product"}:${eligibilityVersion}`
     : null
   const currentEligibility = eligibilityKey && eligibility?.key === eligibilityKey
     ? eligibility
@@ -93,7 +97,7 @@ const Product = () => {
   const canReview = currentEligibility?.canReview === true
   const hasReviewed = currentEligibility?.hasReviewed === true
 
-  // Check eligibility only for the current signed-in user and product.
+  // Check eligibility only for the current signed-in user, product, and selected variant.
   useEffect(() => {
     setReview(false)
     setEditId('')
@@ -101,7 +105,7 @@ const Product = () => {
     if (!id || !eligibilityKey) return
 
     let active = true
-    dispatch(checkReviewEligibility(id)).unwrap()
+    dispatch(checkReviewEligibility({ productId: id, variantId: reviewVariantId })).unwrap()
       .then(result => {
         if (active && result) {
           setEligibility({ ...result, key: eligibilityKey })
@@ -112,7 +116,7 @@ const Product = () => {
       })
 
     return () => { active = false }
-  }, [dispatch, id, eligibilityKey])
+  }, [dispatch, id, reviewVariantId, eligibilityKey])
 
   useEffect(() => {
     if (id) {
@@ -134,12 +138,12 @@ const Product = () => {
     dispatch(
       getReviews({
         productId: id,
-        variantId: selectedVariant?._id ?? null,
+        variantId: reviewVariantId,
         page: 1,
         limit: 10,
       })
     )
-  }, [dispatch, id, selectedVariant?._id])
+  }, [dispatch, id, reviewVariantId])
 
   // lock page scroll while the review modal is open
   useEffect(() => {
@@ -235,9 +239,12 @@ const Product = () => {
   const avgRating = Math.min(5, Math.max(0, Number(product.rating) || 0))
   const avgStars = Math.round(avgRating)
 
-  // has the signed-in user already reviewed this product?
+  // Only an exact-scope review belongs to the current edit/create flow.
   const allReviews = reviews ?? []
-  const myReview = logged && user ? allReviews.find(r => r.user?._id === user._id) : undefined
+  const myReview = logged && userId
+    ? allReviews.find(r => r.user?._id === userId && r.product === id &&
+      (r.variant ?? null) === reviewVariantId)
+    : undefined
   const otherReviews = myReview ? allReviews.filter(r => r._id !== myReview._id) : allReviews
 
   const selectVariant = (variant: Variant | null) => {
@@ -610,7 +617,7 @@ const Product = () => {
 
             {logged && (myReview || hasReviewed) ? (
               <p className="mt-5 rounded-lg bg-gray-50 px-4 py-2.5 text-center text-sm text-gray-600">
-                You have reviewed this product
+                You have reviewed this {reviewVariantId ? 'variant' : 'product'}
               </p>
             ) : logged && canReview ? (
               <button
@@ -622,7 +629,7 @@ const Product = () => {
               </button>
             ) : logged && currentEligibility && !currentEligibility.hasPurchased ? (
               <p className="mt-5 text-center text-xs text-gray-500">
-                You can review this product after it has been delivered.
+                You can review this {reviewVariantId ? 'variant' : 'product'} after it has been delivered.
               </p>
             ) : null}
           </div>
@@ -638,7 +645,7 @@ const Product = () => {
           <div onClick={e => e.stopPropagation()} className="w-full max-w-md">
             <ReviewForm
               productId={product._id}
-              variantId={selectedVariant?._id ?? null}
+              variantId={reviewVariantId}
               editId={editId}
               close={reviewCLose}
             />

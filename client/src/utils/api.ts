@@ -155,12 +155,14 @@ updateReview: async (
 },
 
 checkReviewEligibility: async (
-  productId: string
+  productId: string,
+  variantId: string | null = null
 ): Promise<ApiResponse<ReviewEligibilityResponse>> => {
   const response = await ClientApi.get<
     ApiResponse<ReviewEligibilityResponse>
   >(
-    `/users/products/reviews/eligibility/${productId}`
+    `/users/products/reviews/eligibility/${productId}`,
+    { params: variantId ? { variantId } : undefined }
   );
 
   return response.data;

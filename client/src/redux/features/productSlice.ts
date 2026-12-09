@@ -224,9 +224,12 @@ export const updateReview = createAsyncThunk(
 // checkReviewEligibility
 export const checkReviewEligibility = createAsyncThunk(
   'users/checkReviewEligibility',
-  async (productId: string, { rejectWithValue }) => {
+  async (
+    { productId, variantId }: { productId: string; variantId: string | null },
+    { rejectWithValue }
+  ) => {
     try {
-      const response = await ProductApi.checkReviewEligibility(productId)
+      const response = await ProductApi.checkReviewEligibility(productId, variantId)
       return response.data
     } catch (error: any) {
       return rejectWithValue(

@@ -414,7 +414,7 @@ const ReturnValidation = Joi.object({
 });
 
 
-const ReviewValidation = Joi.object({
+const ReviewEligibilityValidation = Joi.object({
   productId: Joi.string()
     .trim()
     .pattern(/^[0-9a-fA-F]{24}$/)
@@ -433,6 +433,9 @@ const ReviewValidation = Joi.object({
       "string.pattern.base": "variantId must be a valid ID",
     }),
 
+});
+
+const ReviewValidation = ReviewEligibilityValidation.keys({
   rating: Joi.number().integer().min(1).max(5).required().messages({
     "number.base": "rating must be a number",
     "number.integer": "rating must be a whole number",
@@ -516,6 +519,7 @@ module.exports = {
   couponValidation,
   ReturnValidation,
   ReviewValidation,
+  ReviewEligibilityValidation,
   GetReviewsValidation,
   UpdateReviewValidation
 };
