@@ -1,8 +1,9 @@
+import { useEffect, useId, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import type { BaseAddress } from "../../utils/baseTypes"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { AddressSchema, type AddressFormData } from "../../utils/Validation"
-import { useAppDispatch, useAppSelector } from "../../redux/hooks"
+import { useAppDispatch } from "../../redux/hooks"
 import { useNavigate } from "react-router-dom"
 import {
   addAddress,
@@ -14,15 +15,31 @@ import { toast } from "react-toastify"
 type Props = {
   address: BaseAddress | null
   onClose: () => void
+  onCreated?: (addresses: BaseAddress[], submitted: AddressFormData) => void
 }
 
-const AddressForm = ({ address, onClose }: Props) => {
+const AddressForm = ({ address, onClose, onCreated }: Props) => {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
 
-  const { error } = useAppSelector(
-    (state) => state.addressData
-  )
+  const modal = Boolean(onCreated)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const submitting = useRef(false)
+  const [saving, setSaving] = useState(false)
+  const [savedData, setSavedData] = useState<AddressFormData | null>(null)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    if (!modal) return
+    const dialog = dialogRef.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [modal])
+
+  const closeForm = () => {
+    if (!submitting.current) onClose()
+  }
 
   const {
     register,
@@ -45,34 +62,42 @@ const AddressForm = ({ address, onClose }: Props) => {
   const isEditing = address !== null
 
   const onSubmit = async (data: AddressFormData) => {
+    if (submitting.current) return
+    submitting.current = true
+    setSaving(true)
+    setError("")
+
+    let saved = Boolean(savedData)
     try {
-      if (address) {
-        const id = address._id
-
-        await dispatch(updateAddress({ data, id })).unwrap()
-        await dispatch(getAddress()).unwrap()
-
-        toast.success("Address updated successfully!")
-
-        onClose()
-        navigate("/profile/address")
-      } else {
-        await dispatch(addAddress(data)).unwrap()
-        await dispatch(getAddress()).unwrap()
-
-        toast.success("Address added successfully!")
-
-        onClose()
-        navigate("/profile/address")
+      if (!saved) {
+        if (address) {
+          await dispatch(updateAddress({ data, id: address._id })).unwrap()
+        } else {
+          await dispatch(addAddress(data)).unwrap()
+        }
+        saved = true
+        setSavedData(data)
       }
-    } catch (error) {
-      console.log("Failed ", error)
-      toast.error("Failed to save address. Please try again.")
+
+      const addresses = await dispatch(getAddress()).unwrap()
+      toast.success(isEditing ? "Address updated successfully!" : "Address added successfully!")
+      onCreated?.(addresses, data)
+      onClose()
+      if (!modal) navigate("/profile/address")
+    } catch (reason) {
+      setError(saved
+        ? "Address saved, but the list could not be refreshed. Please try again."
+        : typeof reason === "string" ? reason : "Failed to save address. Please try again.")
+    } finally {
+      submitting.current = false
+      setSaving(false)
     }
   }
 
-  return (
-    <div className="min-h-[calc(100vh-80px)] w-full bg-[#f5f6f8] px-4 py-5 sm:px-6 lg:px-8">
+  const form = (
+    <div className={modal
+      ? "w-full bg-[#f5f6f8] p-3 sm:p-5"
+      : "min-h-[calc(100vh-80px)] w-full bg-[#f5f6f8] px-4 py-5 sm:px-6 lg:px-8"}>
 
       <div className="w-full">
 
@@ -112,7 +137,7 @@ const AddressForm = ({ address, onClose }: Props) => {
 
                 <div className="flex items-center gap-3">
 
-                  <h2 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+                  <h2 id={titleId} className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
                     {isEditing ? "Edit Address" : "Add New Address"}
                   </h2>
 
@@ -134,7 +159,8 @@ const AddressForm = ({ address, onClose }: Props) => {
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={closeForm}
+              disabled={saving}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 hover:text-gray-900"
             >
 
@@ -163,7 +189,7 @@ const AddressForm = ({ address, onClose }: Props) => {
         {/* ================= ERROR ================= */}
 
         {error && (
-          <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
+          <div role="alert" className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-5 py-4">
 
             <div className="flex items-center gap-3">
 
@@ -202,11 +228,15 @@ const AddressForm = ({ address, onClose }: Props) => {
         {/* ================= FORM ================= */}
 
         <form
-          onSubmit={handleSubmit(onSubmit)}
+          onSubmit={savedData ? (event) => {
+            event.preventDefault()
+            void onSubmit(savedData)
+          } : handleSubmit(onSubmit)}
+          aria-busy={saving}
           className="rounded-3xl border border-gray-200 bg-white shadow-sm"
         >
 
-          <div className="p-6 sm:p-8 lg:p-10">
+          <fieldset disabled={saving || Boolean(savedData)} className="p-4 sm:p-8 lg:p-10">
 
             {/* ================= CONTACT ================= */}
 
@@ -236,12 +266,13 @@ const AddressForm = ({ address, onClose }: Props) => {
 
                 <div>
 
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  <label htmlFor={`${titleId}-fullName`} className="mb-2 block text-sm font-semibold text-gray-700">
                     Full Name
                   </label>
 
                   <input
                     type="text"
+                    id={`${titleId}-fullName`}
                     {...register("fullName")}
                     placeholder="Enter full name"
                     className={`w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:bg-white focus:ring-4 ${
@@ -263,12 +294,13 @@ const AddressForm = ({ address, onClose }: Props) => {
 
                 <div>
 
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  <label htmlFor={`${titleId}-phone`} className="mb-2 block text-sm font-semibold text-gray-700">
                     Phone
                   </label>
 
                   <input
                     type="text"
+                    id={`${titleId}-phone`}
                     {...register("phone")}
                     placeholder="Enter phone number"
                     className={`w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:bg-white focus:ring-4 ${
@@ -318,11 +350,12 @@ const AddressForm = ({ address, onClose }: Props) => {
 
               <div className="mb-5">
 
-                <label className="mb-2 block text-sm font-semibold text-gray-700">
+                <label htmlFor={`${titleId}-address`} className="mb-2 block text-sm font-semibold text-gray-700">
                   Address
                 </label>
 
                 <textarea
+                  id={`${titleId}-address`}
                   {...register("address")}
                   placeholder="House name, street, locality"
                   rows={4}
@@ -347,12 +380,13 @@ const AddressForm = ({ address, onClose }: Props) => {
 
                 <div>
 
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  <label htmlFor={`${titleId}-city`} className="mb-2 block text-sm font-semibold text-gray-700">
                     City
                   </label>
 
                   <input
                     type="text"
+                    id={`${titleId}-city`}
                     {...register("city")}
                     placeholder="City"
                     className={`w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:bg-white focus:ring-4 ${
@@ -372,12 +406,13 @@ const AddressForm = ({ address, onClose }: Props) => {
 
                 <div>
 
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  <label htmlFor={`${titleId}-state`} className="mb-2 block text-sm font-semibold text-gray-700">
                     State
                   </label>
 
                   <input
                     type="text"
+                    id={`${titleId}-state`}
                     {...register("state")}
                     placeholder="State"
                     className={`w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:bg-white focus:ring-4 ${
@@ -403,12 +438,13 @@ const AddressForm = ({ address, onClose }: Props) => {
 
                 <div>
 
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  <label htmlFor={`${titleId}-country`} className="mb-2 block text-sm font-semibold text-gray-700">
                     Country
                   </label>
 
                   <input
                     type="text"
+                    id={`${titleId}-country`}
                     {...register("country")}
                     placeholder="Country"
                     className={`w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:bg-white focus:ring-4 ${
@@ -428,12 +464,13 @@ const AddressForm = ({ address, onClose }: Props) => {
 
                 <div>
 
-                  <label className="mb-2 block text-sm font-semibold text-gray-700">
+                  <label htmlFor={`${titleId}-zipCode`} className="mb-2 block text-sm font-semibold text-gray-700">
                     ZIP Code
                   </label>
 
                   <input
                     type="text"
+                    id={`${titleId}-zipCode`}
                     {...register("zipCode")}
                     placeholder="ZIP Code"
                     className={`w-full rounded-xl border bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:bg-white focus:ring-4 ${
@@ -581,7 +618,7 @@ const AddressForm = ({ address, onClose }: Props) => {
 
             </div>
 
-          </div>
+          </fieldset>
 
           {/* ================= FOOTER ================= */}
 
@@ -589,7 +626,8 @@ const AddressForm = ({ address, onClose }: Props) => {
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={closeForm}
+              disabled={saving}
               className="rounded-xl border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-600 transition hover:border-gray-300 hover:bg-gray-50 hover:text-gray-900"
             >
               Cancel
@@ -597,9 +635,10 @@ const AddressForm = ({ address, onClose }: Props) => {
 
             <button
               type="submit"
-              className="rounded-xl bg-[#ff5a1f] px-7 py-3 text-sm font-semibold text-white shadow-md shadow-[#ff5a1f]/20 transition hover:bg-[#e64f19] hover:shadow-lg"
+              disabled={saving}
+              className="rounded-xl bg-[#ff5a1f] disabled:cursor-wait disabled:opacity-60 px-7 py-3 text-sm font-semibold text-white shadow-md shadow-[#ff5a1f]/20 transition hover:bg-[#e64f19] hover:shadow-lg"
             >
-              {isEditing ? "Update Address" : "Save Address"}
+              {saving ? "Please wait…" : savedData ? "Refresh addresses" : isEditing ? "Update Address" : "Save Address"}
             </button>
 
           </div>
@@ -609,6 +648,22 @@ const AddressForm = ({ address, onClose }: Props) => {
       </div>
 
     </div>
+  )
+
+  if (!modal) return form
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault()
+        closeForm()
+      }}
+      className="m-auto max-h-[calc(100dvh_-_1.5rem)] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-3xl bg-[#f5f6f8] shadow-xl backdrop:bg-black/45"
+    >
+      {form}
+    </dialog>
   )
 }
 

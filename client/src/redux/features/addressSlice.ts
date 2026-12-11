@@ -12,6 +12,8 @@ type AddressState = {
   fetched:boolean
 }
 
+export const ADDRESS_LIMIT = 2;
+
 const initialState: AddressState = {
   address: [],
   loading: false,
@@ -126,6 +128,7 @@ const addressSlice = createSlice({
 
         //getaddress
         .addCase(getAddress.pending,(state)=>{
+            state.error = null
             state.loading = true
         })
         .addCase(getAddress.fulfilled,(state,action)=>{
@@ -134,18 +137,22 @@ const addressSlice = createSlice({
             state.fetched = true
         })
         .addCase(getAddress.rejected,(state,action)=>{
+            state.loading = false
+            state.fetched = false
             state.error = action.payload as string
         })
 
         //editAddress
 
         .addCase(addAddress.pending,(state)=>{
+            state.error = null
             state.loading = true
         })
         .addCase(addAddress.fulfilled,(state)=>{
             state.loading = false
         })
         .addCase(addAddress.rejected,(state,action)=>{
+            state.loading = false
             state.error = action.payload as string
         })
 
@@ -162,12 +169,14 @@ const addressSlice = createSlice({
 
         //update address
         .addCase(updateAddress.pending,(state)=>{
+            state.error = null
             state.loading = true
         })
         .addCase(updateAddress.fulfilled,(state)=>{
             state.loading = false
         })
         .addCase(updateAddress.rejected,(state,action)=>{
+            state.loading = false
             state.error = action.payload as string
         })
 

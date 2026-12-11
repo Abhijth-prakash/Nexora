@@ -9,7 +9,9 @@ import {
   clearOrderErrors,
 } from "../../redux/features/orderSlice";
 import { getCart, getCoupons } from "../../redux/features/cartSlice";
-import { getAddress } from "../../redux/features/addressSlice";
+import { ADDRESS_LIMIT, getAddress } from "../../redux/features/addressSlice";
+import AddressForm from "../Address/AddressForm";
+import type { AddressFormData } from "../../utils/Validation";
 import type { BaseAddress } from "../../utils/baseTypes";
 
 const Checkout = () => {
@@ -38,10 +40,25 @@ const Checkout = () => {
   } = useAppSelector((state) => state.orderData);
 
   const { cartItems, coupons } = useAppSelector((state) => state.cartData);
-  const { address } = useAppSelector((state) => state.addressData);
+  const { address, loading: addressLoading, error: addressError, fetched: addressesFetched } =
+    useAppSelector((state) => state.addressData);
+  const [previousAddressIds, setPreviousAddressIds] = useState<Set<string> | null>(null);
   const [selectedAddress, setSelectedAddress] = useState("");
 
   const addresses: BaseAddress[] = Array.isArray(address) ? address : [];
+  const addressLimitReached = addresses.length >= ADDRESS_LIMIT;
+
+  const selectNewAddress = (updated: BaseAddress[], submitted: AddressFormData) => {
+    const added = updated.filter(({ _id }) => !previousAddressIds?.has(_id));
+    const created = added.length === 1 ? added[0] : added.find((item) =>
+      item.fullName === submitted.fullName.trim() &&
+      item.address === submitted.address.trim() &&
+      item.zipCode === submitted.zipCode.trim() &&
+      item.phone === submitted.phone.trim().replace(/[ ()-]/g, "")
+    );
+    if (created) setSelectedAddress(created._id);
+    else toast.info("Select your new delivery address from the list.");
+  };
 
   const availableCoupons: any[] = Array.isArray(coupons)
     ? coupons
@@ -103,9 +120,12 @@ const Checkout = () => {
       dispatch(getOrderSummary(appliedCouponId));
       dispatch(getCart());
     }
-    dispatch(getAddress());
     dispatch(getCoupons());
   }, [dispatch, appliedCouponId, isBuyNow]);
+
+  useEffect(() => {
+    dispatch(getAddress());
+  }, [dispatch]);
 
   // Clear stale errors when entering/leaving the checkout page
   useEffect(() => {
@@ -329,7 +349,9 @@ const Checkout = () => {
                     );
                   })}
                 </div>
-              ) : (
+              ) : addressLoading ? (
+                <p className="mt-6 text-sm text-gray-500" role="status">Loading addresses…</p>
+              ) : addressesFetched ? (
                 <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-5 py-10 text-center">
                   <div className="text-3xl">🏠</div>
                   <h3 className="mt-3 font-semibold text-gray-900">
@@ -339,15 +361,46 @@ const Checkout = () => {
                     Add an address before continuing.
                   </p>
                 </div>
-              )}
+              ) : null}
 
-              <button
-                type="button"
-                onClick={() => navigate("/profile/address")}
-                className="mt-5 rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-              >
-                + Manage addresses
-              </button>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={addressLoading || !addressesFetched || addressLimitReached}
+                  onClick={() => setPreviousAddressIds(new Set(addresses.map(({ _id }) => _id)))}
+                  className="rounded-xl bg-[#ff5a1f] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#e64f19] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Add New Address
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/profile/address")}
+                  className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                >
+                  Manage addresses
+                </button>
+              </div>
+              {addressLimitReached && (
+                <p className="mt-2 text-sm text-gray-500">
+                  You can save up to {ADDRESS_LIMIT} addresses. Delete one to add another.
+                </p>
+              )}
+              {!addressesFetched && addressError && !previousAddressIds && (
+                <button
+                  type="button"
+                  className="mt-2 text-sm font-semibold text-red-700 underline"
+                  onClick={() => dispatch(getAddress())}
+                >
+                  Retry loading addresses
+                </button>
+              )}
+              {previousAddressIds && (
+                <AddressForm
+                  address={null}
+                  onClose={() => setPreviousAddressIds(null)}
+                  onCreated={selectNewAddress}
+                />
+              )}
             </section>
 
             {/* Order items */}
