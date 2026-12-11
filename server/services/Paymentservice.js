@@ -4,6 +4,8 @@ const {
   ValidationError,
   ConflictError,
   AuthenticationError,
+  ErrorUtils,
+  ServiceUnavailableError,
 } = require("../utils/errors");
 const logger = require("../utils/logger");
 const config = require('../config/config')
@@ -19,6 +21,14 @@ const mongoose = require('mongoose')
 const Wallet = require('../models/Wallet')
 
 
+
+async function callRazorpay(operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    throw ServiceUnavailableError.fromProvider("Razorpay", error);
+  }
+}
 
 class PaymentService{
 
@@ -121,7 +131,7 @@ static async razorpayService(orderId, userId = null) {
     // Reconcile with Razorpay in case payment was already captured (Scenario 8)
     if (order.razorpayOrderId) {
       try {
-        const payments = await razorpay.orders.fetchPayments(order.razorpayOrderId);
+        const payments = await callRazorpay(() => razorpay.orders.fetchPayments(order.razorpayOrderId));
         const capturedPayment = payments.items?.find((p) => p.status === "captured");
         if (capturedPayment) {
           await PaymentService.finalizeRazorpayPayment(order, capturedPayment.id);
@@ -134,7 +144,7 @@ static async razorpayService(orderId, userId = null) {
           };
         }
       } catch (checkErr) {
-        logger.warn("Could not check Razorpay payments in razorpayService", checkErr);
+        logger.warn("Could not check Razorpay payments in razorpayService", { code: ErrorUtils.normalize(checkErr).code });
       }
     }
 
@@ -166,11 +176,11 @@ static async razorpayService(orderId, userId = null) {
       };
     }
 
-    const razorpayOrder = await razorpay.orders.create({
+    const razorpayOrder = await callRazorpay(() => razorpay.orders.create({
       amount: Math.round(order.totalAmount * 100),
       currency: "INR",
       receipt: `nexora_${order._id}`,
-    });
+    }));
 
     order.razorpayOrderId = razorpayOrder.id;
     order.paymentMethod = "razorpay";
@@ -246,9 +256,7 @@ static async verifyPayment(user, data) {
     }
 
     // 2. Verify actual payment status with Razorpay (source of truth)
-    const payment = await razorpay.payments.fetch(
-      razorpay_payment_id
-    );
+    const payment = await callRazorpay(() => razorpay.payments.fetch(razorpay_payment_id));
 
     if (
       payment.order_id !== razorpay_order_id ||
@@ -321,7 +329,7 @@ static async recordPaymentFailure(userId, data) {
     const effectiveRazorpayOrderId = order.razorpayOrderId;
     if (effectiveRazorpayOrderId) {
       try {
-        const payments = await razorpay.orders.fetchPayments(effectiveRazorpayOrderId);
+        const payments = await callRazorpay(() => razorpay.orders.fetchPayments(effectiveRazorpayOrderId));
         const captured = payments.items?.find((p) => p.status === "captured");
         if (captured) {
           await PaymentService.finalizeRazorpayPayment(order, captured.id);
@@ -330,7 +338,7 @@ static async recordPaymentFailure(userId, data) {
           return { isPaid: true, orderId: order._id };
         }
       } catch (checkErr) {
-        logger.warn("Could not check Razorpay payments during failure recording", checkErr);
+        logger.warn("Could not check Razorpay payments during failure recording", { code: ErrorUtils.normalize(checkErr).code });
       }
     }
 
@@ -391,7 +399,7 @@ static async getPaymentStatus(userId, orderId) {
     // 2. Auto-reconcile with Razorpay (Scenario 8)
     if (order.razorpayOrderId) {
       try {
-        const payments = await razorpay.orders.fetchPayments(order.razorpayOrderId);
+        const payments = await callRazorpay(() => razorpay.orders.fetchPayments(order.razorpayOrderId));
         const captured = payments.items?.find((p) => p.status === "captured");
         if (captured) {
           await PaymentService.finalizeRazorpayPayment(order, captured.id);
@@ -407,7 +415,7 @@ static async getPaymentStatus(userId, orderId) {
           };
         }
       } catch (err) {
-        logger.warn("Could not check Razorpay payments during getPaymentStatus", err);
+        logger.warn("Could not check Razorpay payments during getPaymentStatus", { code: ErrorUtils.normalize(err).code });
       }
     }
 
@@ -688,7 +696,7 @@ static async verifyCodOtp(userId, data) {
     );
 
   } catch (error) {
-    logger.error(`COD OTP verification failed: ${error.message}`);
+    logger.error("COD OTP verification failed", { code: ErrorUtils.normalize(error).code });
     throw error;
   }
 }

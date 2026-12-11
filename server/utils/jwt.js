@@ -14,14 +14,7 @@ const generateUserToken = (payload) => {
 };
 
 
-const verifyUserToken = (token) => {
-  try {
-    return jwt.verify(token, config.JWT.USER_SECRET);
-  } catch (error) {
-    logger.error("Token verification error:", error);
-    throw error;
-  }
-};
+const verifyUserToken = token => jwt.verify(token, config.JWT.USER_SECRET);
 
 
 const generateAdminToken = (payload) => {
@@ -36,14 +29,7 @@ const generateAdminToken = (payload) => {
 };
 
 
-const verifyAdminToken = (token) => {
-  try {
-    return jwt.verify(token, config.JWT.ADMIN_SECRET);
-  } catch (error) {
-    logger.error("Admin Token verification error:", error);
-    throw error;
-  }
-};
+const verifyAdminToken = token => jwt.verify(token, config.JWT.ADMIN_SECRET);
 
 module.exports = {
     generateUserToken,

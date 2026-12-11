@@ -114,7 +114,7 @@ class UserproductService{
         const product = await Product.findById(id);
     
         if (!product) {
-          throw new Error("Product not found");
+          throw new NotFoundError("Product not found");
         }
         logger.info(`fetched product ${product.name} for user`)
         return await product.populateDetails();

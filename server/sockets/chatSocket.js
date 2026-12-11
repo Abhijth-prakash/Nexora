@@ -1,3 +1,4 @@
+const { ErrorUtils } = require("../utils/errors");
 const BaseController = require("../controllers/baseController");
 const { chatPayload } = require("../utils/requestValidation");
 
@@ -203,10 +204,9 @@ const chatSocket = (socket) => {
 
         } catch (error) {
 
-            logger.error("Nexus AI response failed", {
+            ErrorUtils.logError(error, logger, {
+                event: "send-message",
                 socketId: socket.id,
-                userId: socket.userId,
-                error: error.message
             });
 
             socket.emit(

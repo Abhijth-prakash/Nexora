@@ -224,7 +224,7 @@ test("returns HTTP 400 before calling services for malformed HTTP inputs", async
   assert.equal((await upload()).status, 400);
   assert.equal(add.mock.calls.length, 0);
   form.set("images", new Blob([Buffer.alloc(5 * 1024 * 1024 + 1)], { type: "image/png" }), "large.png");
-  assert.equal((await upload()).status, 400);
+  assert.equal((await upload()).status, 413);
   form.delete("images");
   const png = new Blob([Buffer.from("89504e470d0a1a0a", "hex")], { type: "image/png" });
   for (let index = 0; index < 6; index++) form.append("images", png, "test.png");

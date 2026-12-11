@@ -1,5 +1,7 @@
 const express = require("express");
 const http = require("node:http");
+const { once } = require("node:events");
+const { ErrorUtils } = require("./utils/errors");
 const cookieParser = require("cookie-parser");
 const initializeSocket = require("./config/socket");
 const setupRoutes = require("./routes/index");
@@ -52,14 +54,16 @@ initialize() {
 
     this.initialize();
 
-    this.server.listen(this.port, () => {
-      logger.info(
-        `server is running on http://localhost:${this.port}`
-      );
-    });
+    const listening = once(this.server, "listening");
+    this.server.listen(this.port);
+    await listening;
+    logger.info(`server is running on http://localhost:${this.port}`);
   }
 }
 
 const server = new Server();
 
-server.start();
+server.start().catch(error => {
+  ErrorUtils.logError(error, logger, { operation: "startup" });
+  process.exit(1);
+});

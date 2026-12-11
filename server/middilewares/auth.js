@@ -4,7 +4,6 @@ const {
 } = require("../utils/jwt");
 
 const { AuthenticationError } = require("../utils/errors");
-const logger = require("../utils/logger");
 const Admin = require("../models/Admin");
 
 
@@ -23,7 +22,6 @@ const authenticate = (req, res, next) => {
     next();
 
   } catch (error) {
-    logger.error("Failed to authenticate user", error);
     next(error);
   }
 };
@@ -51,7 +49,6 @@ const authenticateAdmin = async (req, res, next) => {
     next();
 
   } catch (error) {
-    logger.error("Failed to authenticate admin", error);
     next(error);
   }
 };

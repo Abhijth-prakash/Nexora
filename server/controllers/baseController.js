@@ -1,24 +1,18 @@
 const logger = require('../utils/logger')
-const {ValidationError} = require('../utils/errors')
+const {ErrorUtils} = require('../utils/errors')
 
 class BaseController {
   static asyncHandler(fn) {
-    return (req, res, next) => {
-      Promise.resolve(fn(req, res, next)).catch(next);
-    };
+    return (req, res, next) => Promise.resolve()
+      .then(() => fn(req, res, next))
+      .catch(next);
   }
 
 
     static validateRequest(schema, data) {
     const { error, value } = schema.validate(data, { abortEarly: false });
 
-    if (error) {
-      const details = error.details.map((detail) => ({
-        field: detail.path.join("."),
-        message: detail.message.replace(/['"]/g, ""),
-      }));
-      throw new ValidationError("Validation failed", details);
-    }
+    if (error) throw ErrorUtils.fromJoi(error);
     return value;
   }
 

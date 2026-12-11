@@ -54,9 +54,6 @@ function catalogUpload(field, count) {
     parse(req, res, async error => {
       if (error) {
         // Multer removes its temporary files when parsing fails.
-        if (error instanceof multer.MulterError) {
-          return next(invalidUpload(error.field || field, error.message));
-        }
         if (/^(Multipart:|Unexpected end of (form|file)|Malformed part header)/.test(error.message)) {
           return next(invalidUpload(field, "Malformed multipart form"));
         }

@@ -1,6 +1,7 @@
 const cookie = require("cookie");
 const { verifyUserToken } = require("../utils/jwt");
 const User = require("../models/User");
+const { ErrorUtils } = require("../utils/errors");
 const logger = require("../utils/logger");
 
 const socketAuth = async (socket, next) => {
@@ -40,10 +41,7 @@ const socketAuth = async (socket, next) => {
         next();
 
     } catch (error) {
-        logger.error("Socket authentication failed", {
-            socketId: socket.id,
-            error: error.message
-        });
+        ErrorUtils.logError(error, logger, { event: "socket-auth", socketId: socket.id });
 
         next(new Error("Socket authentication failed"));
     }

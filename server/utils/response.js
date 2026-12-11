@@ -21,12 +21,7 @@ class ApiResponse {
   }
 
   static error(res, error, statusCode = null) {
-    const formattedError = ErrorUtils.formatError(error);
-
-    const finalStatusCode =
-      statusCode !== null
-        ? statusCode
-        : formattedError.error.statusCode;
+    const formattedError = ErrorUtils.formatError(error, statusCode);
 
     const response = {
       ...formattedError,
@@ -34,27 +29,11 @@ class ApiResponse {
       requestId: res.locals.requestId || null,
     };
 
-    return res.status(finalStatusCode).json(response);
+    return res.status(formattedError.error.statusCode).json(response);
   }
 
   static validationError(res, validationResult) {
-    const errors = validationResult.error.details.map((detail) => ({
-      field: detail.path[0],
-      message: detail.message,
-      value: detail.context?.value,
-    }));
-
-    return res.status(400).json({
-      success: false,
-      error: {
-        message: "Validation failed",
-        code: "VALIDATION_ERROR",
-        statusCode: 400,
-        details: errors,
-      },
-      timestamp: new Date().toISOString(),
-      requestId: res.locals.requestId || null,
-    });
+    return this.error(res, ErrorUtils.fromJoi(validationResult.error));
   }
 
   static paginated(res, message, data, pagination) {
@@ -91,7 +70,7 @@ class ApiResponse {
       filename,
       downloadOptions,
       (err) => {
-        if (err) {
+        if (err && !res.headersSent) {
           return this.error(res, err);
         }
       }

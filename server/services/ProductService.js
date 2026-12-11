@@ -248,7 +248,7 @@ static async getProductByid(id) {
     const product = await Product.findById(id);
 
     if (!product) {
-      throw new Error("Product not found");
+      throw new NotFoundError("Product not found");
     }
 
     return await product.populateDetails();

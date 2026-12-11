@@ -44,4 +44,9 @@ const logger = winston.createLogger({
   ],
 });
 
+// A failed log destination must not prevent a request from receiving its response.
+logger.on("error", () => {
+  process.stderr.write("Nexora logging transport failed\n");
+});
+
 module.exports = logger;

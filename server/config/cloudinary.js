@@ -1,5 +1,6 @@
 const config = require('./config');
 const cloudinary = require('cloudinary').v2;
+const { ServiceUnavailableError } = require('../utils/errors');
 
 cloudinary.config({
     cloud_name: config.cloudinary.cloud_name,
@@ -12,8 +13,7 @@ const uploadFile = async (filePath) => {
         const result = await cloudinary.uploader.upload(filePath);
         return result;
     } catch (error) {
-        console.log(error.message);
-        throw error;
+        throw ServiceUnavailableError.fromProvider("Cloudinary", error);
     }
 };
 
@@ -25,8 +25,7 @@ const destroyFile = async (publicId) => {
 
         return result;
     } catch (error) {
-        console.log(error.message);
-        throw error;
+        throw ServiceUnavailableError.fromProvider("Cloudinary", error);
     }
 };
 

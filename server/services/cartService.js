@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 const Cart = require("../models/Cart");
 const Product = require("../models/Product");
 const logger = require("../utils/logger");
-const { NotFoundError, ValidationError, ConflictError } = require("../utils/errors");
+const { ErrorUtils, NotFoundError, ValidationError, ConflictError } = require("../utils/errors");
 
 class CartService {
 
@@ -236,13 +236,11 @@ static async mergeGuestCart(userId, items) {
       try {
         await this.addToCart(userId, item);
       } catch (error) {
-        logger.warn(
-          `Skipping guest cart item ${item.productId}: ${error.message}`
-        );
+        ErrorUtils.logError(error, logger, { operation: "merge-guest-cart" });
 
         skippedItems.push({
           productId: item.productId,
-          reason: error.message,
+          reason: ErrorUtils.getMessage(error),
         });
       }
     }
