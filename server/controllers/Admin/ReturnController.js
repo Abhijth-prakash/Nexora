@@ -1,5 +1,6 @@
+const schemas = require("../../utils/requestValidation");
 const ReturnService = require("../../services/Returnservice");
-const { ReturnValidation } = require("../../utils/validation");
+const { Idvalidation, ReturnValidation } = require("../../utils/validation");
 const BaseController = require("../baseController");
 
 class ReturnController extends BaseController{
@@ -28,8 +29,8 @@ class ReturnController extends BaseController{
 //updateReturnStatus
 static updateReturnStatus = BaseController.asyncHandler(
   async (req, res) => {
-    const { returnId } = req.params;
-    const { status, adminNote, rejectionReason } = req.body;
+    const returnId = BaseController.validateRequest(Idvalidation, req.params.returnId);
+    const { status, adminNote, rejectionReason } = BaseController.validateRequest(schemas.returnStatus, req.body);
 
     const result = await ReturnService.updateReturnStatus(
       returnId,

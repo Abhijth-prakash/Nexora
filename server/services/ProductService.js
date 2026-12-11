@@ -1,3 +1,4 @@
+const escapeRegex = require("../utils/escapeRegex");
 const logger = require("../utils/logger")
 const Product = require('../models/Product')
 const {
@@ -15,7 +16,7 @@ const {Category,Subcategory} = require("../models/Category");
 class ProductService {
 
     //adding product
-  static async addProduct(data, files) {
+  static async addProduct(data, files = []) {
     try {
        
         const [existingProduct, category, subcategory] = await Promise.all([
@@ -205,7 +206,7 @@ static async getProducts(page, search, sort, filter) {
       query.$or = [
         {
           name: {
-            $regex: search,
+            $regex: escapeRegex(search),
             $options: "i",
           },
         },

@@ -1,5 +1,6 @@
+const schemas = require("../../utils/requestValidation");
 const CouponService = require("../../services/CouponService");
-const { couponValidation } = require("../../utils/validation");
+const { Idvalidation, couponValidation, updateCouponValidation } = require("../../utils/validation");
 const BaseController = require("../baseController");
 
 
@@ -16,7 +17,7 @@ class CouponController extends BaseController{
 
  BaseController.sendSuccessResponse(
             res,
-            `succefully added coupon ${req.body.code}`,
+            `succefully added coupon ${validatedData.code}`,
             null,
             201
         );
@@ -31,7 +32,7 @@ class CouponController extends BaseController{
             limit = 10,
             search = "",
             filter = "",
-        } = req.query;
+        } = BaseController.validateRequest(schemas.couponQuery, req.query);
 
         const result = await CouponService.getAllCoupons(
             page,
@@ -53,7 +54,7 @@ class CouponController extends BaseController{
 //activeToggle
 static activeToggle = BaseController.asyncHandler(
     async (req, res) => {
-        const { id } = req.params;
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
         const result = await CouponService.activeToggle(id);
 
@@ -68,7 +69,7 @@ static activeToggle = BaseController.asyncHandler(
 
 //delete coupon
 static delete = BaseController.asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
   await CouponService.delete(id);
 
@@ -82,8 +83,8 @@ static delete = BaseController.asyncHandler(async (req, res) => {
 
 //update coupon
 static update = BaseController.asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const data = req.body;
+  const id = BaseController.validateRequest(Idvalidation, req.params.id);
+  const data = BaseController.validateRequest(updateCouponValidation, req.body);
 
   const result = await CouponService.update(id, data);
   BaseController.sendSuccessResponse(
@@ -96,7 +97,7 @@ static update = BaseController.asyncHandler(async (req, res) => {
 
 //getByid 
 static getByid = BaseController.asyncHandler(async (req, res) => {
-  const { id } = req.params;
+  const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
   const result = await CouponService.getByid(id);
 
@@ -125,10 +126,8 @@ static getCouponsForUser = BaseController.asyncHandler(async (req, res) => {
 
 //validateCOupon
 static validateCoupon = BaseController.asyncHandler(async (req, res) => {
-  const result = await CouponService.validateCoupon(
-   req.userId,
-    req.body
-  );
+  const { couponID } = BaseController.validateRequest(schemas.couponPreview, req.body);
+  const result = await CouponService.validateCoupon(req.userId, couponID);
 
   BaseController.sendSuccessResponse(
     res,

@@ -1,3 +1,5 @@
+const schemas = require("../../utils/requestValidation");
+const { Idvalidation } = require("../../utils/validation");
 
 const ConversationService = require("../../services/conversationService");
 const BaseController = require("../baseController");
@@ -9,7 +11,7 @@ class ConversationController extends BaseController {
         async (req, res) => {
 
             const userId = req.userId;
-            const { firstMessage = "" } = req.body || {};
+            const { firstMessage = "" } = BaseController.validateRequest(schemas.createConversation, req.body);
 
             const conversation =
                 await ConversationService.createConversation(
@@ -61,7 +63,7 @@ class ConversationController extends BaseController {
         async (req, res) => {
 
             const userId = req.userId;
-            const { id } = req.params;
+            const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
             const conversation =
                 await ConversationService.getConversation(
@@ -84,7 +86,7 @@ class ConversationController extends BaseController {
         async (req, res) => {
 
             const userId = req.userId;
-            const { id } = req.params;
+            const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
             const messages =
                 await ConversationService.getMessages(
@@ -107,8 +109,8 @@ class ConversationController extends BaseController {
         async (req, res) => {
 
             const userId = req.userId;
-            const { id } = req.params;
-            const { title } = req.body || {};
+            const id = BaseController.validateRequest(Idvalidation, req.params.id);
+            const { title } = BaseController.validateRequest(schemas.renameConversation, req.body);
 
             const conversation =
                 await ConversationService.renameConversation(
@@ -136,7 +138,7 @@ class ConversationController extends BaseController {
         async (req, res) => {
 
             const userId = req.userId;
-            const { id } = req.params;
+            const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
             await ConversationService.deleteConversation(
                 id,

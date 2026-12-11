@@ -208,17 +208,17 @@ static async verifyPayment(user, data) {
       throw new ValidationError("Missing payment verification parameters");
     }
 
-    let order = await Order.findOne({
+    const order = await Order.findOne({
       razorpayOrderId: razorpay_order_id,
       user,
     });
 
-    if (!order && orderId && mongoose.isValidObjectId(orderId)) {
-      order = await Order.findOne({ _id: orderId, user });
-    }
-
     if (!order) {
       throw new NotFoundError("Order not found");
+    }
+
+    if (orderId && String(order._id) !== orderId.toLowerCase()) {
+      throw new ValidationError("Razorpay order does not match the checkout order");
     }
 
     // Handle repeated verification requests (idempotent)
@@ -315,7 +315,10 @@ static async recordPaymentFailure(userId, data) {
     }
 
     // Safety reconciliation check (Scenario 8)
-    const effectiveRazorpayOrderId = order.razorpayOrderId || razorpayOrderId;
+    if (razorpayOrderId && razorpayOrderId !== order.razorpayOrderId) {
+      throw new ValidationError("Razorpay order does not match the checkout order");
+    }
+    const effectiveRazorpayOrderId = order.razorpayOrderId;
     if (effectiveRazorpayOrderId) {
       try {
         const payments = await razorpay.orders.fetchPayments(effectiveRazorpayOrderId);

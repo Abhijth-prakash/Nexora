@@ -1,3 +1,5 @@
+const BaseController = require("../controllers/baseController");
+const { aiToolArguments } = require("../utils/requestValidation");
 const Groq = require("groq-sdk");
 const logger = require("../utils/logger");
 const tools = require("../ai/tools");
@@ -327,7 +329,13 @@ const generateResponse = async (message, userName, conversationHistory = [], con
                         toolResult = { success: false, error: "Tool execution limit reached" };
                     } else {
                         toolCallCount++;
-                        const args = JSON.parse(toolCall.function.arguments || "{}");
+                        const rawArguments = toolCall.function.arguments || "{}";
+                        if (typeof rawArguments !== "string" || rawArguments.length > 10000) {
+                            throw new Error("Invalid tool arguments");
+                        }
+                        const args = BaseController.validateRequest(
+                            aiToolArguments[toolName].strict(), JSON.parse(rawArguments)
+                        );
                         logger.info("Nexus AI requested tool", { toolName, round: round + 1, isAuthenticated });
                         let result;
                         if (ACCOUNT_TOOL_NAMES.has(toolName)) {

@@ -1,3 +1,4 @@
+const escapeRegex = require("../utils/escapeRegex");
 const Admin = require("../models/Admin");
 const Users = require('../models/User')
 const logger = require("../utils/logger");
@@ -33,8 +34,8 @@ static async getUsers(id, page, search,filter) {
 
 if (search) {
   query.$or = [
-    { name: { $regex: search, $options: "i" } },
-    { email: { $regex: search, $options: "i" } }
+    { name: { $regex: escapeRegex(search), $options: "i" } },
+    { email: { $regex: escapeRegex(search), $options: "i" } }
   ]
 }
 

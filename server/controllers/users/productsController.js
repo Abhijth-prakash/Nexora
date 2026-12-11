@@ -1,5 +1,8 @@
+const schemas = require("../../utils/requestValidation");
 const UserproductService = require("../../services/UserproductService");
-const { ReviewValidation, ReviewEligibilityValidation, GetReviewsValidation, UpdateReviewValidation } = require("../../utils/validation");
+const {
+  Idvalidation, ReviewValidation, ReviewEligibilityValidation, GetReviewsValidation, UpdateReviewValidation,
+} = require("../../utils/validation");
 const BaseController = require("../baseController")
 
 class ProductsController extends BaseController{
@@ -9,15 +12,9 @@ class ProductsController extends BaseController{
     static getProducts = BaseController.asyncHandler(
         async(req,res)=>{
 
-            const limit = req.query.limit
-            const slug = req.query.slug
-            const page = req.query.page
-            const subCategory = req.query.subCategory
-            const category = req.query.category
-            const brand = req.query.brand ? req.query.brand.split(',') : []
-            const minprice = req.query.minprice
-            const maxprice = req.query.maxprice
-            const sort = req.query.sort
+            const { limit, slug, page, subCategory, category, minprice, maxprice, sort, brand: brands } =
+                BaseController.validateRequest(schemas.productsQuery, req.query);
+            const brand = brands ? brands.split(",") : [];
 
             const result = await UserproductService.getProducts(limit,slug,page,subCategory,category,brand,minprice,maxprice,sort)
 
@@ -33,7 +30,7 @@ class ProductsController extends BaseController{
     //getproductByid
     static GetProductbyid = BaseController.asyncHandler(
       async (req, res) => {
-        const id = req.query.id;
+        const { id } = BaseController.validateRequest(schemas.idQuery, req.query);
     
         const result = await UserproductService.getProductByid(id);
     
@@ -51,7 +48,7 @@ class ProductsController extends BaseController{
     static getCategories = BaseController.asyncHandler(
         async(req,res)=>{
 
-                const limit = req.query.limit
+                const { limit } = BaseController.validateRequest(schemas.categoriesQuery, req.query);
                const result = await UserproductService.getCategories(limit)
 
 
@@ -102,7 +99,7 @@ static createReview = BaseController.asyncHandler(async (req, res) => {
 // updatingReview
 static updateReview = BaseController.asyncHandler(async (req, res) => {
   const userId = req.userId;
-  const { reviewId } = req.params;
+  const reviewId = BaseController.validateRequest(Idvalidation, req.params.reviewId);
   const data = BaseController.validateRequest(UpdateReviewValidation, req.body);
 
   const updatedReview = await UserproductService.updateReview(

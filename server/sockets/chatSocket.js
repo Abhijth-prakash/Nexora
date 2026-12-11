@@ -1,3 +1,5 @@
+const BaseController = require("../controllers/baseController");
+const { chatPayload } = require("../utils/requestValidation");
 
 const logger = require("../utils/logger");
 const chatRateLimiter = require("../middilewares/chatRateLimiter");
@@ -13,42 +15,14 @@ const chatSocket = (socket) => {
 
     socket.on("send-message", async (payload) => {
 
-        // Validate payload
-        if (
-            !payload ||
-            typeof payload !== "object" ||
-            Array.isArray(payload)
-        ) {
-            socket.emit("chat-error", "Invalid message.");
+        let data;
+        try {
+            data = BaseController.validateRequest(chatPayload, payload);
+        } catch (error) {
+            socket.emit("chat-error", error.details?.[0]?.message || "Invalid message.");
             return;
         }
-
-        const {
-            message,
-            conversationId = null
-        } = payload;
-
-
-        // Validate message
-        if (typeof message !== "string" || !message.trim()) {
-            socket.emit("chat-error", "Please enter a message.");
-            return;
-        }
-
-        const trimmedMessage = message.trim();
-
-
-        // Validate message length
-        if (trimmedMessage.length > 2000) {
-
-            socket.emit(
-                "chat-error",
-                "Your message exceeds the maximum character limit."
-            );
-
-            return;
-        }
-
+        const { message: trimmedMessage, conversationId } = data;
 
         // Prevent simultaneous requests
         if (isProcessing) {

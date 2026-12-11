@@ -1,4 +1,6 @@
+const escapeRegex = require("../utils/escapeRegex");
 
+const CartService = require("./cartService");
 const logger = require("../utils/logger");
 const { Coupon,CouponRedemption } = require("../models/Coupon");
 const { NotFoundError, ConflictError,ValidationError } = require("../utils/errors");
@@ -132,6 +134,21 @@ class CouponService {
                 }
             }
 
+            const nextType = discountType ?? coupon.discountType;
+            const nextValue = discountValue ?? coupon.discountValue;
+            const nextMaximum = maxDiscount === undefined ? coupon.maxDiscount : maxDiscount;
+
+            if (nextType === "percentage" && nextValue > 100) {
+                throw new ValidationError("Percentage discount cannot exceed 100");
+            }
+            if (nextType === "fixed" && nextMaximum != null) {
+                throw new ValidationError("Maximum discount is only available for percentage coupons");
+            }
+            if (expiryDate !== undefined && expiryDate.getTime() !== coupon.expiryDate.getTime() &&
+                expiryDate <= new Date()) {
+                throw new ValidationError("Expiry date must be in the future");
+            }
+
             if (code !== undefined) coupon.code = code;
             if (description !== undefined) coupon.description = description;
             if (discountType !== undefined) coupon.discountType = discountType;
@@ -187,8 +204,8 @@ class CouponService {
             // Search by coupon code or description
             if (search && search.trim()) {
                 query.$or = [
-                    { code: { $regex: search.trim(), $options: "i" } },
-                    { description: { $regex: search.trim(), $options: "i" } },
+                    { code: { $regex: escapeRegex(search.trim()), $options: "i" } },
+                    { description: { $regex: escapeRegex(search.trim()), $options: "i" } },
                 ];
             }
 
@@ -290,9 +307,9 @@ static async getCouponsForUser(user) {
 }
 //validateCoupon
 
-static async validateCoupon(user, data) {
+static async validateCoupon(user, couponId) {
   try {
-    const coupon = await Coupon.findById(data.couponID);
+    const coupon = await Coupon.findById(couponId);
 
     if (!coupon) {
       throw new NotFoundError("Coupon not found");
@@ -332,11 +349,11 @@ static async validateCoupon(user, data) {
       );
     }
 
-    const orderAmount = Number(data.subtotal);
-
-    if (!Number.isFinite(orderAmount) || orderAmount < 0) {
-      throw new ValidationError("Invalid order subtotal");
-    }
+    const cart = await CartService.getCart(user);
+    const orderAmount = cart.subtotal;
+    const cartCategories = [...new Set(
+      cart.items.filter(item => item.available && item.category).map(item => String(item.category))
+    )];
 
     if (orderAmount < coupon.minOrderAmount) {
       throw new ValidationError(
@@ -346,7 +363,7 @@ static async validateCoupon(user, data) {
 
 
 
-   const invalidCategories = data.category.filter(
+   const invalidCategories = cartCategories.filter(
   (categoryId) =>
     !coupon.applicableCategories.some(
       (applicableCategory) =>
@@ -415,7 +432,7 @@ if (
     };
   } catch (error) {
     logger.error(
-      `Failed to validate coupon ${data.couponID}: ${error.message}`
+      `Failed to validate coupon ${couponId}: ${error.message}`
     );
 
     throw error;

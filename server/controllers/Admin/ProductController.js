@@ -1,26 +1,34 @@
+const schemas = require("../../utils/requestValidation");
 const {ProductValidation,Idvalidation, UpdateProductValidation, VariantValidation} = require("../../utils/validation");
 const BaseController = require("../baseController");
 const ProductService = require('../../services/ProductService')
 
+const { ValidationError } = require("../../utils/errors");
 
+function parseProductForm(body = {}) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) return body;
+    const { size, ...fields } = body;
+    if (size === "" || size === "undefined" || size === undefined) return fields;
+    if (typeof size !== "string") return { ...fields, size };
+
+    try {
+        if (size.length > 15000) throw new Error("Size field is too long");
+        return { ...fields, size: JSON.parse(size) };
+    } catch {
+        throw new ValidationError("Validation failed", [
+            { field: "size", message: "Size must be a JSON array" },
+        ]);
+    }
+}
 
 class ProductController extends BaseController{
 
-
     //adding product
 static addProduct = BaseController.asyncHandler(
-    async (req, res) => { 
-       
-if (req.body.size && req.body.size !== "undefined") {
-  req.body.size = JSON.parse(req.body.size);
-} else {
-  req.body.size = [];
-}   
-
-   
+    async (req, res) => {
         const validatedData = BaseController.validateRequest(
             ProductValidation,
-            req.body
+            parseProductForm(req.body)
         );
 
         const result = await ProductService.addProduct(
@@ -37,16 +45,12 @@ if (req.body.size && req.body.size !== "undefined") {
     }
 );
 
-
     //visible toggling
 
 static visibleToggle = BaseController.asyncHandler(
     async (req, res) => {
 
-        const id  = BaseController.validateRequest(
-            Idvalidation,
-            req.query.id
-        );
+        const { id } = BaseController.validateRequest(schemas.idQuery, req.query);
 
         const result = await ProductService.visibleToggle(id);
 
@@ -58,7 +62,6 @@ static visibleToggle = BaseController.asyncHandler(
         );
     }
 );
-
 
 //delete product
 static DeleteProduct = BaseController.asyncHandler(
@@ -79,19 +82,13 @@ static DeleteProduct = BaseController.asyncHandler(
     }
 );
 
-
 //update product
 
 static UpdateProduct = BaseController.asyncHandler(
     async (req,res)=>{
-         if (req.body.size) {
-            req.body.size = JSON.parse(req.body.size);
-        }
-
-      
-        const id =  req.params.id
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
          const data = BaseController.validateRequest(
-            UpdateProductValidation,req.body
+            UpdateProductValidation, parseProductForm(req.body)
         );
 
         await ProductService.updateProduct(id,data,req.files)
@@ -105,16 +102,12 @@ static UpdateProduct = BaseController.asyncHandler(
     }
 )
 
-
 //get all products
 
 static GetProducts = BaseController.asyncHandler(
   async (req, res) => {
 
-      const page = req.query.page
-        const search = req.query.search
-        const sort = req.query.sort
-        const filter = req.query.filter
+      const { page, search, sort, filter } = BaseController.validateRequest(schemas.adminProductsQuery, req.query);
     const result = await ProductService.getProducts(page,search,sort,filter);
 
     BaseController.sendSuccessResponse(
@@ -129,7 +122,7 @@ static GetProducts = BaseController.asyncHandler(
 //get productby id
 static GetProductbyid = BaseController.asyncHandler(
   async (req, res) => {
-    const id = req.params.id;
+    const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
     const result = await ProductService.getProductByid(id);
 
@@ -146,13 +139,9 @@ static GetProductbyid = BaseController.asyncHandler(
 
 static addVariant = BaseController.asyncHandler(
     async (req,res)=>{
-        const id  = req.params.id;
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
-       if (typeof req.body.size === "string") {
-  req.body.size = JSON.parse(req.body.size);
-}
-
-        const validatedData = BaseController.validateRequest(VariantValidation,req.body,req.files)
+        const validatedData = BaseController.validateRequest(VariantValidation, parseProductForm(req.body))
 
         const result = await ProductService.addVariant(id,validatedData,req.files)
 
@@ -170,9 +159,7 @@ static addVariant = BaseController.asyncHandler(
 
 static deleteVariant = BaseController.asyncHandler(
     async (req,res)=>{
-        const id = req.params.id
-        const variantId = req.params.variantId
-
+        const { id, variantId } = BaseController.validateRequest(schemas.variantParams, req.params);
 
         await ProductService.deleteVariant(id,variantId)
 
@@ -185,11 +172,6 @@ static deleteVariant = BaseController.asyncHandler(
     }
 )
 
-
 }
-
-
-
-
 
 module.exports = ProductController

@@ -2,7 +2,8 @@ const express = require('express')
 const router = express.Router()
 const {authenticateAdmin} = require('../../middilewares/auth')
 const CategoryController = require('../../controllers/Admin/CategoryController')
-const upload = require('../../config/multer')
+const catalogUpload = require('../../middilewares/catalogUpload')
+const uploadImages = catalogUpload('image', 1)
 
 router.use(authenticateAdmin)
 
@@ -12,12 +13,12 @@ router.get('/category/all', CategoryController.getallCategories);
 router.get('/category/:id', CategoryController.getCategory);
 
 
-router.post('/category', upload.single('image'), CategoryController.addCategory);
+router.post('/category', uploadImages, CategoryController.addCategory);
 router.post('/category/hide/:id', CategoryController.Hidecategory);
 router.post('/category/unhide/:id', CategoryController.unHidecategory);
 
 
-router.patch('/category/:id', upload.single('image'), CategoryController.editCategory);
+router.patch('/category/:id', uploadImages, CategoryController.editCategory);
 
 
 router.delete('/category/subCategory/:id/:subId', CategoryController.deleteSubcategory)

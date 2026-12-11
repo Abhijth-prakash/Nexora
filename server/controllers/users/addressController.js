@@ -1,3 +1,5 @@
+const schemas = require("../../utils/requestValidation");
+const { Idvalidation } = require("../../utils/validation");
 const Address = require('../../models/Address');
 const BaseController = require('../baseController');
 const Addressservice = require('../../services/Addressservice');
@@ -54,7 +56,7 @@ class AddressController extends BaseController{
 static updateAddress = BaseController.asyncHandler(
   async (req, res) => {
     const userId = req.userId
-    const id = req.params.id
+    const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
     const validateData = BaseController.validateRequest(
       AddressValidation,
@@ -81,7 +83,7 @@ static updateAddress = BaseController.asyncHandler(
 
     static deleteAddress = BaseController.asyncHandler(
         async(req,res)=>{
-            const {id} = req.body
+            const { id } = BaseController.validateRequest(schemas.idBody, req.body);
             const user = req.userId
 
          await Addressservice.deleteAddress(id,user)   

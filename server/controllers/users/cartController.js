@@ -1,3 +1,5 @@
+const schemas = require("../../utils/requestValidation");
+const { Idvalidation } = require("../../utils/validation");
 const CartService = require("../../services/cartService");
 const BaseController = require("../baseController");
 
@@ -5,7 +7,7 @@ class CartController extends BaseController {
 
 //add to cart
   static addtoCart = BaseController.asyncHandler(async (req, res) => {
-    const { productId, variantId, size, quantity } = req.body;
+    const { productId, variantId, size, quantity } = BaseController.validateRequest(schemas.cartItem, req.body);
 
     const cart = await CartService.addToCart(req.userId, {
       productId,
@@ -45,8 +47,8 @@ class CartController extends BaseController {
 static updateCartItem = BaseController.asyncHandler(async (req, res) => {
   const cart = await CartService.updateCartItem(
     req.userId,
-    req.params.itemId,
-    req.body.quantity
+    BaseController.validateRequest(Idvalidation, req.params.itemId),
+    BaseController.validateRequest(schemas.cartQuantity, req.body).quantity
   );
   return this.sendSuccessResponse(res, "Cart updated successfully", cart, 200);
 });
@@ -56,7 +58,7 @@ static updateCartItem = BaseController.asyncHandler(async (req, res) => {
 
 static mergeGuestCart = BaseController.asyncHandler(
   async (req, res) => {
-    const { items } = req.body;
+    const { items } = BaseController.validateRequest(schemas.cartMerge, req.body);
 
     
     const skippedItems  =

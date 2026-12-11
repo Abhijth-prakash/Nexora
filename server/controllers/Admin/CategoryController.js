@@ -1,4 +1,4 @@
-const AdminUserService = require("../../services/AdminUserService");
+const schemas = require("../../utils/requestValidation");
 const CategoryService = require("../../services/Categoryservice");
 const { CategoryValidation, Idvalidation } = require("../../utils/validation");
 const BaseController = require("../baseController");
@@ -39,9 +39,7 @@ class CategoryController extends BaseController{
     static getCategories = BaseController.asyncHandler(
         async(req,res)=>{
 
-        const page = req.query.page
-        const search = req.query.search
-        const filter = req.query.filter
+        const { page, search, filter } = BaseController.validateRequest(schemas.adminCategoriesQuery, req.query);
             const result =await CategoryService.getcategories(page,search,filter)
 
                BaseController.sendSuccessResponse(
@@ -58,9 +56,8 @@ class CategoryController extends BaseController{
 
     static getCategory = BaseController.asyncHandler(
         async(req,res)=>{
-            const id = req.params.id
-            const validateData = BaseController.validateRequest(Idvalidation,id)
-            const result = await CategoryService.getCategory(validateData)
+            const id = BaseController.validateRequest(Idvalidation, req.params.id);
+            const result = await CategoryService.getCategory(id)
 
 
 
@@ -76,10 +73,9 @@ class CategoryController extends BaseController{
 
 static deleteCategory = BaseController.asyncHandler(
     async(req,res)=>{
-        const id = req.params.id
-        const validateData = BaseController.validateRequest(Idvalidation,id)
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
 
-        const result = await CategoryService.deleteCategory(validateData)
+        const result = await CategoryService.deleteCategory(id)
 
           BaseController.sendSuccessResponse(
             res,
@@ -95,7 +91,7 @@ static deleteCategory = BaseController.asyncHandler(
 
 static editCategory = BaseController.asyncHandler(
     async(req,res)=>{
-        const id = req.params.id
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
         const validateData = BaseController.validateRequest(CategoryValidation,req.body)
 
         const result = await CategoryService.UpdateCategory(validateData,id,req.file)
@@ -111,7 +107,7 @@ static editCategory = BaseController.asyncHandler(
 
 static Hidecategory  = BaseController.asyncHandler(
     async(req,res)=>{
-        const id = req.params.id
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
         await CategoryService.hideCategory(id)
 
          BaseController.sendSuccessResponse(
@@ -127,7 +123,7 @@ static Hidecategory  = BaseController.asyncHandler(
 
 static unHidecategory = BaseController.asyncHandler(
     async(req,res)=>{
-        const id = req.params.id
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
         await CategoryService.unHidecategory(id)
 
          BaseController.sendSuccessResponse(
@@ -146,8 +142,7 @@ static unHidecategory = BaseController.asyncHandler(
 
 static deleteSubcategory = BaseController.asyncHandler(
     async(req,res)=>{
-        const id = req.params.id
-        const subId = req.params.subId
+        const { id, subId } = BaseController.validateRequest(schemas.subcategoryParams, req.params);
 
         await CategoryService.deleteSubcategory(id,subId)
 

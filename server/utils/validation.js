@@ -16,6 +16,7 @@ const commonPatterns = {
   email: Joi.string()
     .trim()
     .lowercase()
+    .max(254)
     .email()
     .required()
     .messages({
@@ -41,6 +42,7 @@ const commonPatterns = {
     }),
 
   objectId: Joi.string()
+    .length(24)
     .pattern(/^[0-9a-fA-F]{24}$/)
     .messages({
       "string.pattern.base": "Invalid ID",
@@ -53,6 +55,7 @@ const commonPatterns = {
     }),
 
   otp: Joi.string()
+    .length(6)
     .pattern(/^\d{6}$/)
     .required()
     .messages({
@@ -75,18 +78,19 @@ const registerValidate = Joi.object({
   name: commonPatterns.name,
   email: commonPatterns.email,
   password: commonPatterns.password,
-});
+}).required();
 
 const loginValidate = Joi.object({
   email: commonPatterns.email,
  password: Joi.string()
   .min(1)
+  .max(128)
   .required()
   .messages({
     "string.empty": "Password is required",
     "any.required": "Password is required",
   })  
-})
+}).required();
 
 const OTPValidation = Joi.object({
   email: commonPatterns.email,
@@ -96,33 +100,36 @@ const OTPValidation = Joi.object({
   "string.length": "OTP must be exactly 6 digits",
   "string.pattern.base": "OTP must contain only numbers",
   "any.required": "OTP is required",
-});
+}).required();
 
 const EmailValidation = Joi.object({
   email:commonPatterns.email
-})
+}).required();
 
 const resetPassValidation = Joi.object({
   password:commonPatterns.password,
-  token: Joi.string().required().messages({
+  token: Joi.string().length(64).pattern(/^[0-9a-f]+$/i).required().messages({
     "any.required": "Reset token is required",
   })
-})
+}).required();
 
 const changepasswordValidation = Joi.object({
   currentpassword: Joi.string()
   .min(1)
+  .max(128)
   .required()
   .messages({
     "string.empty": "Password is required",
     "any.required": "Password is required",
   }),  
   newpassword:commonPatterns.password
-})
+}).required();
 
 const AddressValidation = Joi.object({
   fullName: Joi.string()
+    .trim()
     .min(2)
+    .max(100)
     .required()
     .messages({
       "string.empty": "Full name is required",
@@ -130,17 +137,19 @@ const AddressValidation = Joi.object({
     }),
 
   phone: Joi.string()
-    .min(10)
-    .max(15)
+    .trim()
+    .replace(/[ ()-]/g, "")
+    .pattern(/^\+?[0-9]{10,15}$/)
     .required()
     .messages({
       "string.empty": "Phone number is required",
-      "string.min": "Phone number must be at least 10 digits",
-      "string.max": "Phone number cannot exceed 15 digits",
+      "string.pattern.base": "Phone number must contain 10 to 15 digits, with an optional leading +",
     }),
 
   address: Joi.string()
+    .trim()
     .min(5)
+    .max(250)
     .required()
     .messages({
       "string.empty": "Address is required",
@@ -148,28 +157,37 @@ const AddressValidation = Joi.object({
     }),
 
   city: Joi.string()
+    .trim()
     .min(2)
+    .max(100)
     .required()
     .messages({
       "string.empty": "City is required",
     }),
 
   state: Joi.string()
+    .trim()
     .min(2)
+    .max(100)
     .required()
     .messages({
       "string.empty": "State is required",
     }),
 
   country: Joi.string()
+    .trim()
     .min(2)
+    .max(100)
     .required()
     .messages({
       "string.empty": "Country is required",
     }),
 
   zipCode: Joi.string()
+    .trim()
     .min(4)
+    .max(12)
+    .pattern(/^[a-z0-9]+(?:[ -][a-z0-9]+)*$/i)
     .required()
     .messages({
       "string.empty": "ZIP code is required",
@@ -182,13 +200,13 @@ const AddressValidation = Joi.object({
       "any.only": "Type must be Home, Work, or Other",
       "string.empty": "Address type is required",
     }),
-})
+}).required();
 
 
 const ProfileValidation = Joi.object({
   name:commonPatterns.name,
   email:commonPatterns.email,
-})
+}).required();
 
 
 const CategoryValidation = Joi.object({
@@ -205,121 +223,65 @@ const CategoryValidation = Joi.object({
     subCategory: commonPatterns.name
         .optional()
         .allow("")
-});
+}).required();
 
 
-const Idvalidation = Joi.string().required();
+const Idvalidation = commonPatterns.objectId.required();
 
 
 
 
+
+const productPrice = Joi.number().min(0).max(100000000).required();
+const productStock = Joi.number().integer().min(0).max(1000000).default(0);
+const productSizes = Joi.array().items(Joi.string().trim().max(40)).max(50).default([]);
+const productRating = Joi.number().min(0).max(5).default(0);
+const productColor = Joi.string().trim().max(100);
+const productBrand = Joi.string().trim().max(100);
+
+const productFields = {
+  name: Joi.string().trim().max(150).required(),
+  description: Joi.string().trim().max(10000).required(),
+  price: productPrice,
+  size: productSizes,
+  stock: productStock,
+  rating: productRating,
+};
 
 const ProductValidation = Joi.object({
-    name: Joi.string().trim().required().messages({
-        "string.empty": "Product name is required",
-        "any.required": "Product name is required",
-    }),
-
-    description: Joi.string().trim().required().messages({
-        "string.empty": "Product description is required",
-        "any.required": "Product description is required",
-    }),
-   brand: Joi.string().trim().required().messages({
-    "string.empty": "Brand name is required",
-    "any.required": "Brand name is required",
-}),
-    color: Joi.string().trim().allow(""),
-
-   category: Joi.string().hex().length(24).required().messages({
-    "string.empty": "Category ID is required",
-    "string.hex": "Invalid category ID",
-    "string.length": "Category ID must be a valid MongoDB ObjectId",
-    "any.required": "Category ID is required",
-}),
-
-subCategory: Joi.string().hex().length(24).required().messages({
-    "string.empty": "Subcategory ID is required",
-    "string.hex": "Invalid subcategory ID",
-    "string.length": "Subcategory ID must be a valid MongoDB ObjectId",
-    "any.required": "Subcategory ID is required",
-}),
-
-    visible: Joi.boolean().default(true),
-
-    price: Joi.number().min(0).required().messages({
-        "number.base": "Price must be a number",
-        "number.min": "Price cannot be negative",
-        "any.required": "Price is required",
-    }),
-
-   size: Joi.array()
-  .items(Joi.string().trim())
-  .optional()
-  .default([]),
-
-    stock: Joi.number().min(0).default(0),
-    rating: Joi.number().min(0).max(5).default(0),
-
-});
-
-
+  ...productFields,
+  brand: productBrand.required(),
+  color: productColor.allow(""),
+  category: Idvalidation,
+  subCategory: Idvalidation,
+  visible: Joi.boolean().default(true),
+}).required();
 
 const UpdateProductValidation = Joi.object({
-  name: Joi.string().trim().required().messages({
-    "string.empty": "Product name is required",
-    "any.required": "Product name is required",
-  }),
-
-  description: Joi.string().trim().required().messages({
-    "string.empty": "Product description is required",
-    "any.required": "Product description is required",
-  }),
-
-  price: Joi.number().min(0).required().messages({
-    "number.base": "Price must be a number",
-    "number.min": "Price cannot be negative",
-    "any.required": "Price is required",
-  }),
-
-  size: Joi.array()
-    .items(Joi.string().trim())
-    .default([]),
-
-  stock: Joi.number().min(0).default(0),
-
-  color: Joi.string().trim().allow("").default(""),
-
-  brand: Joi.string().trim().allow("").default(""),
-
-  rating: Joi.number().min(0).max(5).default(0),
-});
-
-
+  ...productFields,
+  brand: productBrand.allow("").default(""),
+  color: productColor.allow("").default(""),
+}).required();
 
 const VariantValidation = Joi.object({
-  color: Joi.string().trim().required(),
+  color: productColor.required(),
+  size: productSizes,
+  price: productPrice,
+  stock: productStock,
+  rating: productRating.required(),
+}).required();
 
-  size: Joi.array().items(Joi.string()).optional().default([]),
-
-  price: Joi.number().min(0).required(),
-
-  stock: Joi.number().min(0).optional().default(0),
-
-  rating: Joi.number().min(0).max(5).required().default(0),
-});
-
-
-
-
-const couponValidation = Joi.object({
+const couponFields = {
   code: Joi.string()
     .trim()
     .uppercase()
+    .max(50)
     .required(),
 
   description: Joi.string()
     .trim()
     .max(300)
+    .allow("")
     .optional(),
 
   discountType: Joi.string()
@@ -328,59 +290,60 @@ const couponValidation = Joi.object({
 
   discountValue: Joi.number()
     .positive()
+    .max(100000000)
     .required(),
 
   maxDiscount: Joi.number()
     .min(0)
+    .max(100000000)
     .allow(null)
     .optional(),
 
   minOrderAmount: Joi.number()
     .min(0)
+    .max(100000000)
     .default(0),
 
-  expiryDate: Joi.date()
+  expiryDate: Joi.date().iso()
     .required(),
 
   usageLimit: Joi.number()
     .integer()
     .min(1)
+    .max(1000000)
     .allow(null)
     .optional(),
 
   perUserLimit: Joi.number()
     .integer()
     .min(1)
+    .max(1000000)
     .default(1),
 
   applicableCategories: Joi.array()
-    .items(Joi.string().hex().length(24))
+    .items(commonPatterns.objectId).max(100).unique()
     .default([]),
 
   isActive: Joi.boolean()
     .default(true),
-}).custom((value, helpers) => {
-  if (
-    value.discountType === "percentage" &&
-    value.discountValue > 100
-  ) {
-    return helpers.error("any.invalid", {
-      message: "Percentage discount cannot exceed 100",
-    });
-  }
+};
 
-  if (
-    value.discountType === "fixed" &&
-    value.maxDiscount != null
-  ) {
-    return helpers.error("any.invalid", {
-      message: "maxDiscount is only applicable to percentage coupons",
-    });
-  }
+const couponValidation = Joi.object({
+  ...couponFields,
+  discountValue: couponFields.discountValue.when("discountType", {
+    is: "percentage",
+    then: Joi.number().max(100),
+  }),
+  maxDiscount: couponFields.maxDiscount.when("discountType", {
+    is: "fixed",
+    then: Joi.valid(null),
+  }),
+  expiryDate: couponFields.expiryDate.greater("now"),
+}).required();
 
-  return value;
-});
-
+const updateCouponValidation = Joi.object(couponFields)
+  .fork(Object.keys(couponFields), field => field.optional())
+  .prefs({ noDefaults: true }).min(1).required();
 
 const RETURN_REASONS = [
   "damaged",
@@ -393,9 +356,7 @@ const RETURN_REASONS = [
 ];
 
 const ReturnValidation = Joi.object({
-  orderId: Joi.string()
-    .trim()
-    .pattern(/^[0-9a-fA-F]{24}$/)
+  orderId: commonPatterns.objectId.trim()
     .required()
     .messages({
       "string.pattern.base": "orderId must be a valid ID",
@@ -411,29 +372,24 @@ const ReturnValidation = Joi.object({
     .allow("", null)
     .optional()
     .default(null),
-});
+}).required();
 
 
 const ReviewEligibilityValidation = Joi.object({
-  productId: Joi.string()
-    .trim()
-    .pattern(/^[0-9a-fA-F]{24}$/)
+  productId: commonPatterns.objectId.trim()
     .required()
     .messages({
       "string.pattern.base": "productId must be a valid ID",
     }),
 
-  variantId: Joi.string()
-    .trim()
-    .pattern(/^[0-9a-fA-F]{24}$/)
+  variantId: commonPatterns.objectId.trim()
     .allow(null, "")
     .optional()
     .default(null)
     .messages({
       "string.pattern.base": "variantId must be a valid ID",
     }),
-
-});
+}).required();
 
 const ReviewValidation = ReviewEligibilityValidation.keys({
   rating: Joi.number().integer().min(1).max(5).required().messages({
@@ -452,37 +408,19 @@ const ReviewValidation = ReviewEligibilityValidation.keys({
     .messages({
       "string.max": "review cannot be more than 2000 characters",
     }),
-});
+}).required();
 
 
 
-const GetReviewsValidation = Joi.object({
-  productId: Joi.string()
-    .trim()
-    .pattern(/^[0-9a-fA-F]{24}$/)
-    .required()
-    .messages({
-      "string.pattern.base": "productId must be a valid ID",
-    }),
-
-  variantId: Joi.string()
-    .trim()
-    .pattern(/^[0-9a-fA-F]{24}$/)
-    .allow(null, "")
-    .optional()
-    .default(null)
-    .messages({
-      "string.pattern.base": "variantId must be a valid ID",
-    }),
-
-  page: Joi.number().integer().min(1).default(1),
+const GetReviewsValidation = ReviewEligibilityValidation.keys({
+  page: Joi.number().integer().min(1).max(10000).default(1),
 
   limit: Joi.number().integer().min(1).max(50).default(10),
-});
+}).required();
 
 
 
-UpdateReviewValidation= Joi.object({
+const UpdateReviewValidation = Joi.object({
     rating: Joi.number().integer().min(1).max(5).required().messages({
     "number.base": "rating must be a number",
     "number.integer": "rating must be a whole number",
@@ -500,7 +438,7 @@ UpdateReviewValidation= Joi.object({
       "string.max": "review cannot be more than 2000 characters",
     }),
 
-})
+}).required();
 
 module.exports = {
   registerValidate,
@@ -521,5 +459,7 @@ module.exports = {
   ReviewValidation,
   ReviewEligibilityValidation,
   GetReviewsValidation,
-  UpdateReviewValidation
+  UpdateReviewValidation,
+  updateCouponValidation,
+  commonPatterns,
 };

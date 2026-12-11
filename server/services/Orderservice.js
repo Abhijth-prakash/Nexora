@@ -1,3 +1,4 @@
+const escapeRegex = require("../utils/escapeRegex");
 const Cart = require("../models/Cart")
 const logger = require("../utils/logger")
 const { NotFoundError, ConflictError,ValidationError, AuthenticationError } = require("../utils/errors");
@@ -720,7 +721,7 @@ static async getOrders(user, page = 1, search = "") {
 
     if (term) {
       // escape regex special characters so user input can't break the query
-      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const escaped = escapeRegex(term);
 
       query.$expr = {
         $regexMatch: {
@@ -771,7 +772,7 @@ static async getOrdersAdmin({ page, limit, search, status, payment }) {
 
     if (search) {
       // escape special characters so typing "(" or "+" doesn't break the regex
-      const safe = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const safe = escapeRegex(search);
 
       const users = await User.find({
         $or: [
@@ -842,15 +843,15 @@ static async updateOrderStatus(orderId, status) {
     };
 
     // Validate status
-    if (!dateKey[status]) {
-      throw new Error("Invalid order status");
+    if (!Object.hasOwn(dateKey, status)) {
+      throw new ValidationError("Invalid order status");
     }
 
     // Find order
     const order = await Order.findById(orderId);
 
     if (!order) {
-      throw new Error("Order not found");
+      throw new NotFoundError("Order not found");
     }
 
     // Prevent updating terminal statuses
@@ -859,7 +860,7 @@ static async updateOrderStatus(orderId, status) {
       order.orderStatus === "cancelled" ||
       order.orderStatus === "returned"
     ) {
-      throw new Error(`Order is already ${order.orderStatus}`);
+      throw new ConflictError(`Order is already ${order.orderStatus}`);
     }
 
     // Update order status

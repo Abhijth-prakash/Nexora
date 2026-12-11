@@ -1,3 +1,5 @@
+const schemas = require("../../utils/requestValidation");
+const { Idvalidation } = require("../../utils/validation");
 const OrderService = require("../../services/Orderservice");
 const BaseController = require("../baseController");
 const config = require('../../config/config');
@@ -9,7 +11,7 @@ class OrderController extends BaseController{
 
     //stockvalidation
     static StockValidation = BaseController.asyncHandler(async (req, res) => {
-    const { buyNowItem } = req.body || {};
+    const { buyNowItem } = BaseController.validateRequest(schemas.stockValidation, req.body);
     const result = await OrderService.StockValidation(
         req.userId,
         buyNowItem
@@ -26,21 +28,14 @@ class OrderController extends BaseController{
 
 //orderSummary
 static orderSummary = BaseController.asyncHandler(async (req, res) => {
-  const couponId = req.query.couponId || req.body?.couponId;
-  const isBuyNow =
-    req.query.isBuyNow === "true" ||
-    req.query.isBuyNow === true ||
-    req.body?.isBuyNow;
-
-  let buyNowItem = null;
-  if (isBuyNow) {
-    buyNowItem = req.body?.buyNowItem || {
-      productId: req.query.productId,
-      variantId: req.query.variantId || null,
-      quantity: req.query.quantity || 1,
-      size: req.query.size || null,
-    };
-  }
+  const query = BaseController.validateRequest(schemas.checkoutSummaryQuery, req.query);
+  const body = BaseController.validateRequest(schemas.checkoutSummaryBody, req.body);
+  const couponId = query.couponId || body.couponId;
+  const isBuyNow = query.isBuyNow || body.isBuyNow;
+  const { productId, variantId, quantity, size } = query;
+  const buyNowItem = isBuyNow
+    ? BaseController.validateRequest(schemas.cartItem, body.buyNowItem || { productId, variantId, quantity, size })
+    : null;
 
   const summary = await OrderService.orderSummary(
     req.userId,
@@ -63,7 +58,7 @@ static GenerateOrder = BaseController.asyncHandler(
 
     const result = await OrderService.GenerateOrder(
       user,
-      req.body
+      BaseController.validateRequest(schemas.generateOrder, req.body)
     );
 
      BaseController.logAction(
@@ -88,7 +83,7 @@ static GenerateOrder = BaseController.asyncHandler(
 //razorpay payment handler
 static razorPaymentController = BaseController.asyncHandler(
   async (req,res)=>{
-    const {orderId} = req.body
+    const { orderId } = BaseController.validateRequest(schemas.orderIdBody, req.body);
     const user = req.userId
     const result = await PaymentService.razorpayService(orderId, user)
 
@@ -127,10 +122,11 @@ static razorPaymentController = BaseController.asyncHandler(
 static verifyPayment = BaseController.asyncHandler(
   async (req,res)=>{
     const user = req.userId
-    const result = await PaymentService.verifyPayment(user,req.body)
+    const data = BaseController.validateRequest(schemas.razorpayVerification, req.body);
+    const result = await PaymentService.verifyPayment(user, data);
 
 BaseController.logAction(
-  `Payment verified successfully | Order ID: ${result._id} | Razorpay Order ID: ${req.body.razorpay_order_id} | Payment ID: ${req.body.razorpay_payment_id} | Time: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}`
+  `Payment verified successfully | Order ID: ${result._id} | Razorpay Order ID: ${data.razorpay_order_id} | Payment ID: ${data.razorpay_payment_id} | Time: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}`
 );
 
      return this.sendSuccessResponse(
@@ -146,10 +142,11 @@ BaseController.logAction(
 static recordPaymentFailure = BaseController.asyncHandler(
   async (req, res) => {
     const user = req.userId;
-    const result = await PaymentService.recordPaymentFailure(user, req.body);
+    const data = BaseController.validateRequest(schemas.paymentFailure, req.body);
+    const result = await PaymentService.recordPaymentFailure(user, data);
 
     BaseController.logAction(
-      `Payment failure recorded for order ${result.orderId || req.body?.orderId} | User: ${user}`
+      `Payment failure recorded for order ${result.orderId || data.orderId} | User: ${user}`
     );
 
     return this.sendSuccessResponse(
@@ -165,7 +162,7 @@ static recordPaymentFailure = BaseController.asyncHandler(
 static getPaymentStatus = BaseController.asyncHandler(
   async (req, res) => {
     const user = req.userId;
-    const { orderId } = req.params;
+    const orderId = BaseController.validateRequest(Idvalidation, req.params.orderId);
     const result = await PaymentService.getPaymentStatus(user, orderId);
 
     return this.sendSuccessResponse(
@@ -184,7 +181,7 @@ static SendCodOtp = BaseController.asyncHandler(
   async (req, res) => {
 
     const userId = req.userId;
-    const { orderId } = req.body;
+    const { orderId } = BaseController.validateRequest(schemas.orderIdBody, req.body);
 
 
     const email = await PaymentService.SendCodOtp(userId, orderId);
@@ -206,12 +203,9 @@ static SendCodOtp = BaseController.asyncHandler(
 static verifyCodOtp = BaseController.asyncHandler(
   async (req, res) => {
     const userId = req.userId;
-    const { orderId } = req.body;
-
-    const verifiedOrder = await PaymentService.verifyCodOtp(
-      userId,
-      req.body
-    );
+    const data = BaseController.validateRequest(schemas.codOtp, req.body);
+    const { orderId } = data;
+    const verifiedOrder = await PaymentService.verifyCodOtp(userId, data);
 
     BaseController.logAction(
       `COD OTP verified successfully | Order ID: ${orderId}`
@@ -231,7 +225,7 @@ static verifyCodOtp = BaseController.asyncHandler(
 static getOrders = BaseController.asyncHandler(
   async (req, res) => {
     const userId = req.userId;
-    const { page = 1, search = "" } = req.query;
+    const { page, search } = BaseController.validateRequest(schemas.orderSearch, req.query);
 
     const orders = await OrderService.getOrders(
       userId,
@@ -256,19 +250,8 @@ static getOrders = BaseController.asyncHandler(
 static getOrdersAdmin = BaseController.asyncHandler(
   async (req, res) => {
 
-    const page = Math.max(parseInt(req.query.page) || 1, 1);
-    const limit = Math.min(parseInt(req.query.limit) || 5, 50);
-    const search = (req.query.search || "").trim();
-    const status = (req.query.status || "").trim();
-    const payment = (req.query.payment || "").trim();
-
-    const orders = await OrderService.getOrdersAdmin({
-      page,
-      limit,
-      search,
-      status,
-      payment,
-    });
+    const query = BaseController.validateRequest(schemas.adminOrdersQuery, req.query);
+    const orders = await OrderService.getOrdersAdmin(query);
 
     BaseController.logAction(
       `fetched orders for admin `
@@ -287,8 +270,8 @@ static getOrdersAdmin = BaseController.asyncHandler(
 
 static updateOrderStatus = BaseController.asyncHandler(
   async (req, res) => {
-    const { id } = req.params;
-    const { status } = req.body;
+    const id = BaseController.validateRequest(Idvalidation, req.params.id);
+    const { status } = BaseController.validateRequest(schemas.orderStatus, req.body);
 
     
     const order = await OrderService.updateOrderStatus(id, status);
@@ -303,8 +286,8 @@ static updateOrderStatus = BaseController.asyncHandler(
 //cancel order
 static cancelOrder = BaseController.asyncHandler(
   async (req, res) => {
-    const { id } = req.params;
-    const { cancelReason } = req.body;
+    const id = BaseController.validateRequest(Idvalidation, req.params.id);
+    const { cancelReason } = BaseController.validateRequest(schemas.cancellation, req.body);
     const user = req.userId;
 
     const order = await OrderService.cancelOrder(user, {
@@ -322,8 +305,8 @@ static cancelOrder = BaseController.asyncHandler(
 //cancel single item
 static cancelOrderItem = BaseController.asyncHandler(
   async (req, res) => {
-    const { orderId, itemId } = req.params;
-    const { cancelReason } = req.body;
+    const { orderId, itemId } = BaseController.validateRequest(schemas.orderItemParams, req.params);
+    const { cancelReason } = BaseController.validateRequest(schemas.cancellation, req.body);
     const user = req.userId;
 
     const result = await OrderService.cancelOrderItem(user, {
@@ -350,7 +333,7 @@ static cancelOrderItem = BaseController.asyncHandler(
 //paybywallet 
 static payByWallet = BaseController.asyncHandler(
   async (req, res) => {
-    const { id } = req.params;
+    const id = BaseController.validateRequest(Idvalidation, req.params.id);
     const user = req.userId;
 
     const order = await PaymentService.PayByWallet(user, {

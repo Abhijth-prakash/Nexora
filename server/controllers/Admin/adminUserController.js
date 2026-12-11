@@ -1,3 +1,4 @@
+const schemas = require("../../utils/requestValidation");
 const AdminUserService = require("../../services/AdminUserService");
 const BaseController = require("../baseController");
 
@@ -10,9 +11,7 @@ static getUsers = BaseController.asyncHandler(
     async (req, res) => {
 
         const id = req.AdminId
-        const page = req.query.page
-        const search = req.query.search
-        const filter = req.query.filter
+        const { page, search, filter } = BaseController.validateRequest(schemas.adminUsersQuery, req.query);
 
         const result = await AdminUserService.getUsers(id, page,search,filter)
 
@@ -32,7 +31,7 @@ static getUsers = BaseController.asyncHandler(
 static blockUser = BaseController.asyncHandler(
   async (req, res) => {
     const id = req.AdminId
-    const { userId } = req.body
+    const { userId } = BaseController.validateRequest(schemas.userIdBody, req.body);
 
     const result = await AdminUserService.blockUser(id, userId)
 
@@ -52,7 +51,7 @@ static blockUser = BaseController.asyncHandler(
 static unblockUser = BaseController.asyncHandler(
     async (req,res)=>{
         const id = req.AdminId
-        const {userId} = req.body
+        const { userId } = BaseController.validateRequest(schemas.userIdBody, req.body);
 
          const result = await AdminUserService.unblockUser(id, userId)
 

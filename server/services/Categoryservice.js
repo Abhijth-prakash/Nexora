@@ -1,3 +1,4 @@
+const escapeRegex = require("../utils/escapeRegex");
 const Admin = require("../models/Admin");
 const {Category,Subcategory} = require('../models/Category')
 const logger = require("../utils/logger");
@@ -108,7 +109,7 @@ static async getcategories(page, search, filter) {
             query.$or = [
                 {
                     name: {
-                        $regex: search,
+                        $regex: escapeRegex(search),
                         $options: "i"
                     }
                 }
