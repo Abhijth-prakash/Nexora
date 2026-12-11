@@ -3,6 +3,7 @@ require("dotenv").config();
 module.exports = {
   PORT: process.env.PORT,
   MongoUrl: process.env.MongoUrl,
+  rateLimiting: require("./rateLimiting"),
 
   Nodemailer: {
     EMAIL_password: process.env.EMAIL_password,

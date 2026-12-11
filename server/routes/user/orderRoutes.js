@@ -4,6 +4,8 @@ const {authenticate} = require('../../middilewares/auth')
 const OrderController = require('../../controllers/users/orderController')
 const ReturnController = require('../../controllers/Admin/ReturnController')
 
+const { rateLimiters } = require("../../middilewares/rateLimiter");
+
 router.use(authenticate)
 
 
@@ -20,8 +22,8 @@ router.post('/order/payment/razorpay',OrderController.razorPaymentController)
 router.post('/order/razorpay/verifypayment',OrderController.verifyPayment)
 router.post('/order/razorpay/payment-failed',OrderController.recordPaymentFailure)
 router.get('/order/:orderId/payment-status',OrderController.getPaymentStatus)
-router.post('/order/cod/sendOtp',OrderController.SendCodOtp)
-router.post('/order/cod/veirfyOtp',OrderController.verifyCodOtp)
+router.post('/order/cod/sendOtp', rateLimiters.sendCodOtp, OrderController.SendCodOtp)
+router.post('/order/cod/veirfyOtp', rateLimiters.verifyCodOtp, OrderController.verifyCodOtp)
 router.post('/order/:id/pay-wallet',OrderController.payByWallet)
 
 

@@ -3,10 +3,12 @@ const router = express.Router()
 const AdminController = require('../../controllers/Admin/adminController')
 
 
-router.post('/login',AdminController.Login)
+const { rateLimiters } = require("../../middilewares/rateLimiter");
+
+router.post('/login', rateLimiters.adminLogin, AdminController.Login)
 router.get('/logout',AdminController.Logout)
-router.post('/forgetpass',AdminController.Forgetpassword)
-router.post('/resetpass',AdminController.Resetpassword)
+router.post('/forgetpass', rateLimiters.adminForgotPassword, AdminController.Forgetpassword)
+router.post('/resetpass', rateLimiters.adminResetPassword, AdminController.Resetpassword)
 
 
 module.exports = router

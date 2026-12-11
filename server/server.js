@@ -1,6 +1,7 @@
 const express = require("express");
 const http = require("node:http");
 const { once } = require("node:events");
+const { mountGeneralRateLimit } = require("./middilewares/rateLimiter");
 const { ErrorUtils } = require("./utils/errors");
 const cookieParser = require("cookie-parser");
 const initializeSocket = require("./config/socket");
@@ -32,9 +33,11 @@ initialize() {
       credentials: config.CORS.CREDENTIALS,
       methods: config.CORS.METHODS,
       allowedHeaders: config.CORS.ALLOWED_HEADERS,
+      exposedHeaders: ["RateLimit", "RateLimit-Policy", "Retry-After"],
     })
   );
 
+  mountGeneralRateLimit(this.app);
   this.app.use(express.json());
 
   this.app.use(cookieParser());

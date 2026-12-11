@@ -5,8 +5,10 @@ const passport= require('passport')
 const {authenticate} = require('../../middilewares/auth')
 const config = require('../../config/config')
 
-router.post("/register", authController.register);
-router.post("/verify", authController.Verify);
+const { rateLimiters } = require("../../middilewares/rateLimiter");
+
+router.post("/register", rateLimiters.registration, authController.register);
+router.post("/verify", rateLimiters.verifyOtp, authController.Verify);
 router.get("/google",passport.authenticate("google", {scope: ["profile", "email"],}),);
 
 
@@ -30,11 +32,11 @@ router.get("/google/callback", (req, res, next) => {
 }, authController.googleCallback);
 
 
-router.post("/login",authController.login)
+router.post("/login", rateLimiters.userLogin, authController.login)
 router.get("/logout",authController.logout)
-router.post("/forgetpassword",authController.forgetpassword)
-router.post('/resetpassword',authController.resetPassword)
-router.post('/resendOtp',authController.resendOtp)
+router.post("/forgetpassword", rateLimiters.userForgotPassword, authController.forgetpassword)
+router.post('/resetpassword', rateLimiters.userResetPassword, authController.resetPassword)
+router.post('/resendOtp', rateLimiters.resendOtp, authController.resendOtp)
 router.post('/changePassword',authenticate,authController.changepassword)
 router.post('/editProfile',authenticate,authController.editProfile)
 router.get("/user",authenticate,authController.userDetails)
