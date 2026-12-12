@@ -131,7 +131,7 @@ export const Logout = createAsyncThunk(
 const adminSLice = createSlice({
     name:"adminslice",
     initialState,
-    reducers:{},
+    reducers:{ clearAdminSession: () => initialState },
     extraReducers: (build)=>{
         build
 
@@ -185,10 +185,7 @@ const adminSLice = createSlice({
             state.loading = true
             state.error = null
         })
-        .addCase(Logout.fulfilled,(state)=>{
-            state.loading = false
-            state.error = null
-        })
+        .addCase(Logout.fulfilled, () => initialState)
         .addCase(Logout.rejected,(state,action)=>{
             state.loading= false
             state.error = action.payload as string
@@ -200,5 +197,7 @@ const adminSLice = createSlice({
 }
     
 ) 
+
+export const { clearAdminSession } = adminSLice.actions
 
 export default adminSLice.reducer

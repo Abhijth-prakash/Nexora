@@ -1,3 +1,4 @@
+import type { PublicBanner } from "./apiTypes";
 import axios from "axios";
 import { BASE_URL } from '../config'
 import type {  RegisterRequest,LoginData, forgetpassDAta, AddressFormData, Addressid, Email, passData, ProfileData } from '../utils/Validation'
@@ -574,3 +575,9 @@ export const ConversationApi = {
 
 
 export default ClientApi;
+export const BannerApi = {
+  async getVisible() {
+    const { data } = await ClientApi.get<ApiResponse<PublicBanner[]>>("/users/banners")
+    return data.data
+  },
+}

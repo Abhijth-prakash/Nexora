@@ -188,3 +188,8 @@ export type ReviewEligibilityResponse = {
   hasReviewed: boolean;
   canReview: boolean;
 };
+export interface PublicBanner {
+  _id: string
+  title: string
+  image: { url: string }
+}

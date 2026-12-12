@@ -68,6 +68,11 @@ function catalogUpload(field, count) {
         return next(error);
       }
 
+      if (res.destroyed) {
+        await removeUploads(files);
+        return;
+      }
+
       res.once("finish", () => { void removeUploads(files); });
       res.once("close", () => {
         if (!res.writableFinished) void removeUploads(files);

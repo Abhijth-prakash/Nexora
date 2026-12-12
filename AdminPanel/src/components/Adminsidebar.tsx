@@ -1,5 +1,7 @@
+import { Image } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import { useAppDispatch } from "../redux/hooks"
+import { toast } from "react-toastify"
 import { Logout } from "../redux/features/adminSlice"
 
 const navClass = ({ isActive }: { isActive: boolean }) =>
@@ -15,11 +17,10 @@ const AdminSidebar = () => {
 
   const handleLogout = async () => {
     try {
-      console.log("button clicked")
       await dispatch(Logout()).unwrap()
       navigate("/", { replace: true })
     } catch (error) {
-      console.log(error)
+      toast.error(typeof error === "string" ? error : "Could not sign out.")
     }
   }
 
@@ -83,6 +84,13 @@ const AdminSidebar = () => {
           <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.15em] text-gray-400">
             Management
           </p>
+
+          <NavLink to="/admin/banners" end className={navClass}>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
+              <Image className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <span>Banner Management</span>
+          </NavLink>
 
           {/* USERS */}
           <NavLink

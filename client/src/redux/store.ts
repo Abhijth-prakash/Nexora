@@ -1,3 +1,4 @@
+import bannerReducer from "./features/bannerSlice";
 import { configureStore } from "@reduxjs/toolkit";
 import userReducer from "../redux/features/userSlice";
 import addressReducer from '../redux/features/addressSlice'
@@ -7,6 +8,7 @@ import orderReducer from '../redux/features/orderSlice'
 import walletReducer from '../redux/features/walletSlice'
 export const store = configureStore({
   reducer: {
+    banners: bannerReducer,
     userData: userReducer,
     addressData:addressReducer,
     productData:productReducer,

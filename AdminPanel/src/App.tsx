@@ -1,3 +1,4 @@
+import Banners from "./pages/banners/Banners"
 import { Route, Routes } from "react-router-dom"
 import Login from "./pages/Login"
 import Dashboard from "./pages/Dashboard"
@@ -40,6 +41,7 @@ function App() {
       <Route path="/dashboard" element={<Dashboard></Dashboard>}></Route>
       <Route path="/admin/users/view" element={<ViewUsers></ViewUsers>}></Route>
 
+      <Route path="/admin/banners" element={<Banners />} />
       <Route path="/admin/category" element={<Category></Category>}></Route>
       <Route path="/admin/category/:id" element={<CategoryDetails></CategoryDetails>}></Route>
 

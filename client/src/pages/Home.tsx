@@ -1,3 +1,4 @@
+import HomeBanner from "../components/HomeBanner";
 import { Link } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { useEffect, useRef } from "react";
@@ -102,37 +103,7 @@ const Home = () => {
 
   return (
     <div className="min-h-screen w-full bg-[#f7f6f5]">
-      {/* HERO */}
-      <section className="w-full bg-white">
-        <div className="grid w-full items-center gap-10 px-6 py-12 lg:grid-cols-2 lg:px-16 lg:py-16">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#ff624d]">Trending Now</p>
-            <h1 className="mt-3 text-4xl font-extrabold leading-tight text-gray-900 sm:text-5xl">Discover Products<br />You'll Love</h1>
-            <p className="mt-4 max-w-sm text-sm text-gray-500">Shop the latest trending products curated for modern lifestyles.</p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/" className="rounded-md bg-[#ff624d] px-6 py-3 text-xs font-semibold text-white transition hover:bg-[#ed5744]">Shop Now →</Link>
-              <Link to="/" className="rounded-md border border-gray-300 bg-white px-6 py-3 text-xs font-semibold text-gray-900 transition hover:bg-gray-50">Explore Collection</Link>
-            </div>
-            <p className="mt-6 text-xs text-gray-400">Loved by 50,000+ customers worldwide</p>
-          </div>
-          <div className="relative mx-auto flex h-80 w-full max-w-md items-center justify-center lg:h-96">
-            <div className="absolute h-64 w-64 rounded-full bg-[#ffd9d1] lg:h-80 lg:w-80" />
-            <div className="absolute h-52 w-52 rounded-full bg-[#ff8a75] lg:h-64 lg:w-64" />
-            <div className="absolute left-0 top-6 rounded-lg bg-white px-3 py-2 shadow-md">
-              <p className="text-xs font-semibold text-gray-900">Air Max 270</p><p className="text-[10px] text-gray-400">$129.99</p>
-            </div>
-            <div className="absolute right-0 top-10 rounded-lg bg-white px-3 py-2 shadow-md">
-              <p className="text-xs font-semibold text-gray-900">Smart Watch</p><p className="text-[10px] text-gray-400">$199.99</p>
-            </div>
-            <div className="absolute bottom-10 left-2 rounded-lg bg-white px-3 py-2 shadow-md">
-              <p className="text-xs font-semibold text-gray-900">Wireless Headphones</p><p className="text-[10px] text-gray-400">$99.99</p>
-            </div>
-            <div className="absolute bottom-4 right-2 rounded-lg bg-white px-3 py-2 shadow-md">
-              <p className="text-xs font-semibold text-gray-900">Water Bottle</p><p className="text-[10px] text-gray-400">$24.99</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <HomeBanner />
       {/* FEATURES */}
       <section className="w-full border-t border-gray-100 bg-white">
         <ul className="grid w-full grid-cols-2 gap-6 px-6 py-6 lg:grid-cols-4 lg:px-16">
