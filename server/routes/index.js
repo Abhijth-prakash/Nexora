@@ -42,8 +42,8 @@ const setupRoutes = (app) => {
 
   //admin 
   app.use("/api/admin",adminRoutes)
-  app.use("/api/admin",adminUserRoutes)
   app.use("/api/admin",banners)
+  app.use("/api/admin",adminUserRoutes)
   app.use("/api/admin",category)
   app.use("/api/admin",products)
   app.use("/api/admin",coupons)

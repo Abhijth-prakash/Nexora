@@ -1,6 +1,6 @@
 const Banner = require("../models/Banner");
 const { uploadFile, destroyFile } = require("../config/cloudinary");
-const { ValidationError, NotFoundError, ConflictError } = require("../utils/errors");
+const { ValidationError, NotFoundError, ConflictError, ErrorUtils } = require("../utils/errors");
 const logger = require("../utils/logger");
 
 async function uploadImage(file) {
@@ -8,32 +8,53 @@ async function uploadImage(file) {
   return { url: uploaded.secure_url, public_id: uploaded.public_id };
 }
 
-async function cleanupImage(publicId) {
+async function cleanupImage(publicId, reason) {
   if (!publicId) return;
   try {
     const result = await destroyFile(publicId);
-    if (!["ok", "not found"].includes(result.result)) {
-      logger.warn("Banner image cleanup returned unexpected result", { publicId });
+    if (!["ok", "not found"].includes(result?.result)) {
+      logger.warn("Banner image cleanup returned unexpected result", { publicId, reason });
     }
-  } catch {
-    logger.warn("Failed to clean up banner image", { publicId });
+  } catch (error) {
+    logger.error("Banner image cleanup failed", {
+      publicId, reason, code: ErrorUtils.normalize(error).code,
+    });
+  }
+}
+
+// A network/write-concern failure can occur after MongoDB commits a write.
+// Retain the asset on ambiguous failures rather than break a saved banner.
+async function cleanupFailedWrite(image, error) {
+  if (!image) return;
+  if (["ValidationError", "VersionError", "DocumentNotFoundError"].includes(error.name) ||
+      error.code === 11000) {
+    await cleanupImage(image.public_id, "rejected-write");
+  } else {
+    logger.warn("Banner image retained after uncertain database write", {
+      publicId: image.public_id, code: ErrorUtils.normalize(error).code,
+    });
   }
 }
 
 class BannerService {
   static async addBanner(data, file) {
-    if (!file) throw new ValidationError("Banner image is required");
+    if (!file) throw new ValidationError("Banner image is required", [
+      { field: "image", message: "Banner image is required" },
+    ]);
     const image = await uploadImage(file);
+    let banner;
     try {
-      return await Banner.create({ ...data, image });
+      banner = await Banner.create({ title: data.title, isVisible: data.isVisible, image });
     } catch (error) {
-      await cleanupImage(image.public_id);
+      await cleanupFailedWrite(image, error);
       throw error;
     }
+    logger.info("Banner added successfully", { bannerId: String(banner._id) });
+    return banner;
   }
 
   static async updateBanner(id, data, file) {
-    if (!file && Object.keys(data).length === 0) {
+    if (!file && data.title === undefined) {
       throw new ValidationError("Provide a title or image to update");
     }
     const banner = await Banner.findById(id);
@@ -46,16 +67,17 @@ class BannerService {
       if (image) banner.image = image;
       await banner.save();
     } catch (error) {
-      if (image) await cleanupImage(image.public_id);
-      if (error.name === "VersionError") {
+      await cleanupFailedWrite(image, error);
+      if (["VersionError", "DocumentNotFoundError"].includes(error.name)) {
         throw new ConflictError("Banner changed; please retry");
       }
       throw error;
     }
 
     if (image && oldPublicId !== image.public_id) {
-      await cleanupImage(oldPublicId);
+      await cleanupImage(oldPublicId, "image-replaced");
     }
+    logger.info("Banner updated successfully", { bannerId: id, imageReplaced: Boolean(image) });
     return banner;
   }
 
@@ -66,10 +88,12 @@ class BannerService {
       { returnDocument: "after", runValidators: true }
     );
     if (!banner) throw new NotFoundError("Banner not found");
+    logger.info("Banner visibility updated successfully", { bannerId: id, isVisible });
     return banner;
   }
 
   static async getBanners() {
+    // Request failures are logged once by the global error handler.
     return Banner.find({ isVisible: true })
       .select("title image.url")
       .sort({ createdAt: -1, _id: -1 })
