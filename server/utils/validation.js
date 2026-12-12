@@ -440,7 +440,25 @@ const UpdateReviewValidation = Joi.object({
 
 }).required();
 
+const bannerTitle = Joi.string().trim().min(2).max(100);
+
+const BannerValidation = Joi.object({
+  title: bannerTitle.required(),
+  isVisible: Joi.boolean().default(true),
+}).required();
+
+const UpdateBannerValidation = Joi.object({
+  title: bannerTitle.optional(),
+}).required();
+
+const BannerVisibilityValidation = Joi.object({
+  isVisible: Joi.boolean().required(),
+}).required();
+
 module.exports = {
+  BannerValidation,
+  UpdateBannerValidation,
+  BannerVisibilityValidation,
   registerValidate,
   OTPValidation,
   loginValidate,
