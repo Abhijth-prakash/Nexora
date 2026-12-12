@@ -30,7 +30,7 @@ function fixture() {
   };
   const logger = Object.fromEntries(["info", "warn", "error"].map(level =>
     [level, (...args) => logs.push([level, ...args])]));
-  const dependencies = { "../models/Banner": model, "../config/cloudinary": cloud,
+  const dependencies = { "../models/Banner": model, "../config/cloudinary": { uploadFile: (...args) => cloud.uploadFile(...args), destroyFile: (...args) => cloud.destroyFile(...args) },
     "../utils/errors": errors, "../utils/logger": logger };
   const module = { exports: {} };
   const source = readFileSync(join(__dirname, "../services/BannerService.js"), "utf8");
