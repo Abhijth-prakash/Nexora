@@ -1,6 +1,7 @@
+import type { AdminBanner, AdminBannerList, AdminBannerQuery } from "./apiTypes";
 import axios from "axios";
 import { BASE_URL } from '../config'
-import type { categoryData, CouponFormData, Email, LoginData,  Resetpassdata } from "./validation";
+import type { CouponFormData, Email, LoginData,  Resetpassdata } from "./validation";
 import type { activeToggleresponse, AddCategoryResponse, addCouponResponse, AddProductResponse, addVarientResponse, ApiResponse,BlockUserresponse,deleteCategoryResponse,deleteSubCategoryResponse,deleteVarientResponse,Forgetpass,getallCategoryRespose,GetCategoryByidResponse,GetCategoryResponse,GetCouponsResponse,getOrderResponse,getProductbyidResponse,getProductsResponse,GetUsersResponse,hideCategoryResponse,LoginResponse, LogoutResponse, Resetpass, UnBlockUserresponse, unHideCategoryResponse, updateCategoryResponse, updateProductResponse, visibleResponse } from "./apiTypes";
 import type { BaseCoupon, getAllreturnResponse } from "./BaseType";
 
@@ -258,3 +259,20 @@ getAllReturns: async (): Promise<ApiResponse<getAllreturnResponse>> => {
 
 
 export default ClientApi;
+export const BannerApi = {
+  async list(params: AdminBannerQuery, signal: AbortSignal) {
+    const { data } = await ClientApi.get<ApiResponse<AdminBannerList>>("/admin/banners", { params, signal })
+    return data.data
+  },
+  async save(form: FormData, id?: string) {
+    const options = { headers: { "Content-Type": "multipart/form-data" } }
+    const { data } = id
+      ? await ClientApi.patch<ApiResponse<AdminBanner>>(`/admin/banners/${id}`, form, options)
+      : await ClientApi.post<ApiResponse<AdminBanner>>("/admin/banners", form, options)
+    return data.data
+  },
+  async setVisibility(id: string, isVisible: boolean) {
+    const { data } = await ClientApi.patch<ApiResponse<AdminBanner>>(`/admin/banners/${id}/visible`, { isVisible })
+    return data.data
+  },
+}

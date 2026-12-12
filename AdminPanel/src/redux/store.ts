@@ -1,3 +1,4 @@
+import bannerReducer from "./features/bannerSlice";
 import { configureStore } from "@reduxjs/toolkit";
 import adminSlice from './features/adminSlice'
 import userSlice from './features/userSlice'
@@ -9,6 +10,7 @@ import OrderSlice from './features/orderSlice'
 
 export const store = configureStore({
   reducer: {
+    banners: bannerReducer,
     AdminData:adminSlice,
     UsersData:userSlice,
     categoryData:categorySlice,

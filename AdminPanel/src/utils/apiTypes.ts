@@ -106,3 +106,25 @@ export type getOrderResponse = {
     delivered: number;
   };
 };
+export interface AdminBanner {
+  _id: string
+  title: string
+  image: { url: string }
+  isVisible: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminBannerQuery {
+  page: number
+  search: string
+  filter: "" | "visible" | "notvisible"
+}
+
+export interface AdminBannerList {
+  banners: AdminBanner[]
+  page: number
+  limit: number
+  totalBanners: number
+  totalPages: number
+}

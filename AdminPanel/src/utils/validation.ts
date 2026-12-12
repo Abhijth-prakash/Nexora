@@ -230,3 +230,12 @@ export const couponSchema = z
 export type CouponFormInput = z.input<typeof couponSchema>;
 
 export type CouponFormData = z.output<typeof couponSchema>;
+const bannerImageTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif"]
+
+export const bannerImageAccept = bannerImageTypes.join(",")
+
+export const BannerFormSchema = z.object({
+  title: z.string().trim().min(2, "Enter at least 2 characters").max(100, "Use 100 characters or fewer"),
+  image: z.file().max(5 * 1024 * 1024, "Use an image no larger than 5 MB")
+    .mime(bannerImageTypes, "Choose a JPEG, PNG, GIF, WebP or AVIF image").optional(),
+})
