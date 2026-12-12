@@ -2,7 +2,15 @@ const BaseController = require("../baseController");
 const BannerService = require("../../services/BannerService");
 const { BannerValidation, UpdateBannerValidation, BannerVisibilityValidation, Idvalidation } = require("../../utils/validation");
 
+const { adminBannersQuery } = require("../../utils/requestValidation");
+
 class BannerController extends BaseController {
+  static listBanners = BaseController.asyncHandler(async (req, res) => {
+    const query = BaseController.validateRequest(adminBannersQuery, req.query);
+    const result = await BannerService.listBanners(query);
+    BaseController.sendSuccessResponse(res, "Banners fetched successfully", result);
+  });
+
   static addBanner = BaseController.asyncHandler(async (req, res) => {
     const data = BaseController.validateRequest(BannerValidation, req.body || {});
     const result = await BannerService.addBanner(data, req.file);

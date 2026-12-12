@@ -8,9 +8,9 @@ cloudinary.config({
     api_secret: config.cloudinary.api_secret,
 });
 
-const uploadFile = async (filePath) => {
+const uploadFile = async (filePath, options) => {
     try {
-        const result = await cloudinary.uploader.upload(filePath);
+        const result = await cloudinary.uploader.upload(filePath, options);
         return result;
     } catch (error) {
         throw ServiceUnavailableError.fromProvider("Cloudinary", error);

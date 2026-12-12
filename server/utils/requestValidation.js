@@ -40,6 +40,8 @@ module.exports = {
   couponQuery: Joi.object({ page, limit: pageSize.default(10), search,
     filter: Joi.string().valid("", "active", "inactive").default("") }),
   adminUsersQuery: Joi.object({ page, search, filter: Joi.string().valid("", "verified", "active", "banned") }),
+  adminBannersQuery: Joi.object({ page, limit: pageSize.default(8), search,
+    filter: Joi.string().valid("", "visible", "notvisible").default("") }),
   adminCategoriesQuery: Joi.object({ page, search, filter: Joi.string().valid("", "visible", "notvisible") }),
   adminProductsQuery: Joi.object({ page, search, sort: Joi.string().valid("", "low", "high"), filter: selectionId }),
   categoriesQuery: Joi.object({ limit: pageSize.default(6) }),
