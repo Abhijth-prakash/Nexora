@@ -4,6 +4,7 @@
 const authRoutes = require('./user/authRoutes')
 const addressRoutes = require('./user/addressRoutes')
 const productRoutes = require('./user/ProductRoutes')
+const bannerRoutes = require('./user/BannerRoutes')
 const cartRoutes = require('./user/CartRoutes')
 const orderRoutes = require('./user/orderRoutes')
 const walletRoutes = require('./user/walletRoutes')
@@ -15,6 +16,7 @@ const adminRoutes = require('./admin/adminRoutes')
 const adminUserRoutes = require('./admin/adminUser')
 const category = require('./admin/Category')
 const products = require('./admin/Products')
+const banners = require('./admin/Banners')
 const coupons = require('./admin/Coupons')
 const orders = require('./admin/Orders')
 const returns = require('./admin/Return')
@@ -27,6 +29,7 @@ const setupRoutes = (app) => {
   //user
   app.use("/api/auth", authRoutes);
   app.use('/api/profile',addressRoutes)
+  app.use('/api/users',bannerRoutes)
   app.use('/api/users',productRoutes)
   app.use('/api/users',cartRoutes)
   app.use('/api/users',orderRoutes)
@@ -40,6 +43,7 @@ const setupRoutes = (app) => {
   //admin 
   app.use("/api/admin",adminRoutes)
   app.use("/api/admin",adminUserRoutes)
+  app.use("/api/admin",banners)
   app.use("/api/admin",category)
   app.use("/api/admin",products)
   app.use("/api/admin",coupons)
