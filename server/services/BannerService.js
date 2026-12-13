@@ -1,122 +1,417 @@
+
 const { randomUUID } = require("node:crypto");
 const Banner = require("../models/Banner");
 const { uploadFile, destroyFile } = require("../config/cloudinary");
-const { ValidationError, NotFoundError, ConflictError } = require("../utils/errors");
+const {
+    ConflictError,
+    NotFoundError,
+    ValidationError,
+} = require("../utils/errors");
 const escapeRegex = require("../utils/escapeRegex");
 const logger = require("../utils/logger");
 
-async function uploadImage(file) {
-  const uploaded = await uploadFile(file.path, {
-    resource_type: "image",
-    public_id: `banner-${randomUUID()}`,
-    overwrite: false,
-  });
-  return { url: uploaded.secure_url, public_id: uploaded.public_id };
-}
+const titleCollation = {
+    locale: "en",
+    strength: 2,
+};
 
-async function cleanupImage(publicId, bannerId, reason) {
-  if (!publicId) return;
-  try {
-    const result = await destroyFile(publicId);
-    if (["ok", "not found"].includes(result?.result)) return;
-    logger.warn("Cloudinary did not confirm banner image deletion", { bannerId, reason });
-  } catch (error) {
-    const status = error.cause?.http_code;
-    logger.warn("Cloudinary banner image deletion failed", {
-      bannerId, reason, providerStatus: Number.isInteger(status) ? status : undefined,
+// Upload banner image
+const uploadImage = async (file) => {
+    const startTime = Date.now();
+
+    const result = await uploadFile(file.path, {
+        resource_type: "image",
+        public_id: `banner-${randomUUID()}`,
+        overwrite: false,
+        timeout: 30000,
     });
-  }
-}
 
-async function cleanupFailedWrite(image, bannerId, error) {
-  if (!image) return;
-  // These failures can occur after MongoDB applies the write.
-  if (["MongoNetworkError", "MongoNetworkTimeoutError", "MongoOperationTimeoutError",
-    "MongoWriteConcernError"].includes(error.name) || error.writeConcernError) {
-    logger.warn("Retained banner image after unconfirmed database write", { bannerId });
-    return;
-  }
-  await cleanupImage(image.public_id, bannerId, "database write failed");
-}
+    logger.info("Banner image uploaded successfully", {
+        duration: Date.now() - startTime,
+    });
+
+    return {
+        url: result.secure_url,
+        public_id: result.public_id,
+    };
+};
+
+// Delete banner image
+const deleteImage = async (publicId) => {
+    if (!publicId) return;
+
+    try {
+        const result = await destroyFile(publicId);
+
+        if (!["ok", "not found"].includes(result?.result)) {
+            logger.warn("Banner image deletion not confirmed");
+            return;
+        }
+
+        logger.info("Banner image cleanup completed");
+
+    } catch (error) {
+        logger.warn("Failed to delete banner image", {
+            error: error.name,
+            providerStatus: error.cause?.http_code,
+        });
+    }
+};
+
+// Handle failed database writes
+const cleanupFailedUpload = async (image, error) => {
+    if (!image) return;
+
+    const uncertainWrite = [
+        "MongoNetworkError",
+        "MongoNetworkTimeoutError",
+        "MongoOperationTimeoutError",
+        "MongoWriteConcernError",
+    ].includes(error.name) ||
+        error.writeConcernError ||
+        error.hasErrorLabel?.("RetryableWriteError");
+
+    if (uncertainWrite) {
+        logger.warn(
+            "Banner image retained due to uncertain database write"
+        );
+        return;
+    }
+
+    await deleteImage(image.public_id);
+};
+
+// Consistent service-level error logging
+const logError = (message, error) => {
+    const metadata = {
+        error: error.name,
+        code: error.code,
+        statusCode: error.statusCode,
+        providerStatus: error.cause?.http_code,
+    };
+
+    if (error.statusCode >= 400 && error.statusCode < 500) {
+        logger.warn(message, metadata);
+    } else {
+        logger.error(message, metadata);
+    }
+};
 
 class BannerService {
-  static async addBanner({ title, isVisible }, file) {
-    if (!file) throw new ValidationError("Banner image is required");
 
-    const banner = new Banner({ title, isVisible, image: await uploadImage(file) });
-    try {
-      await banner.save();
-    } catch (error) {
-      await cleanupFailedWrite(banner.image, banner.id, error);
-      throw error;
+    // Add banner
+    static async addBanner(data, file) {
+        let uploadedImage = null;
+
+        try {
+            const { title, isVisible } = data;
+            const normalizedTitle = title?.trim();
+
+            if (!normalizedTitle) {
+                throw new ValidationError("Banner title is required");
+            }
+
+            if (!file) {
+                throw new ValidationError("Banner image is required");
+            }
+
+            // Check duplicate before uploading to Cloudinary
+            const existingBanner = await Banner.findOne({
+                title: normalizedTitle,
+            })
+                .collation(titleCollation)
+                .select("_id")
+                .lean();
+
+            if (existingBanner) {
+                throw new ConflictError("Banner title already exists");
+            }
+
+            // Upload only after validation succeeds
+            uploadedImage = await uploadImage(file);
+
+            const newBanner = new Banner({
+                title: normalizedTitle,
+                image: uploadedImage,
+                isVisible,
+            });
+
+            await newBanner.save();
+
+            logger.info("New banner added successfully", {
+                bannerId: newBanner._id,
+            });
+
+            return newBanner;
+
+        } catch (error) {
+            await cleanupFailedUpload(uploadedImage, error);
+
+            if (error.code === 11000) {
+                error = new ConflictError("Banner title already exists");
+            }
+
+            logError("Failed to add banner", error);
+
+            throw error;
+        }
     }
-    logger.info("Banner created", { bannerId: banner.id });
-    return banner;
-  }
 
-  static async updateBanner(id, { title }, file) {
-    if (!file && title === undefined) {
-      throw new ValidationError("Provide a title or image to update");
+
+    // Update banner
+    static async updateBanner(id, data, file) {
+        let uploadedImage = null;
+
+        try {
+            const { title } = data;
+            const normalizedTitle = title?.trim();
+
+            if (!file && title === undefined) {
+                throw new ValidationError(
+                    "Provide a title or image to update"
+                );
+            }
+
+            if (title !== undefined && !normalizedTitle) {
+                throw new ValidationError(
+                    "Banner title cannot be empty"
+                );
+            }
+
+            const banner = await Banner.findById(id);
+
+            if (!banner) {
+                throw new NotFoundError("Banner not found");
+            }
+
+            // Check duplicate title, excluding current banner
+            if (
+                normalizedTitle !== undefined &&
+                normalizedTitle !== banner.title
+            ) {
+                const existingBanner = await Banner.findOne({
+                    _id: { $ne: id },
+                    title: normalizedTitle,
+                })
+                    .collation(titleCollation)
+                    .select("_id")
+                    .lean();
+
+                if (existingBanner) {
+                    throw new ConflictError(
+                        "Banner title already exists"
+                    );
+                }
+
+                banner.title = normalizedTitle;
+            }
+
+            const oldPublicId = banner.image.public_id;
+
+            // Upload only if a replacement image is provided
+            if (file) {
+                uploadedImage = await uploadImage(file);
+
+                banner.image = uploadedImage;
+            }
+
+            if (!banner.isModified()) {
+                throw new ValidationError(
+                    "No changes provided"
+                );
+            }
+
+            // Save the updated banner
+            await banner.save();
+
+            // Database write succeeded.
+            // The uploaded image now belongs to the banner.
+            const imageReplaced = Boolean(uploadedImage);
+            uploadedImage = null;
+
+            // Delete old image only after successful update
+            if (
+                imageReplaced &&
+                oldPublicId !== banner.image.public_id
+            ) {
+                await deleteImage(oldPublicId);
+            }
+
+            logger.info("Banner updated successfully", {
+                bannerId: id,
+                imageReplaced,
+            });
+
+            return banner;
+
+        } catch (error) {
+            await cleanupFailedUpload(uploadedImage, error);
+
+            if (error.code === 11000) {
+                error = new ConflictError(
+                    "Banner title already exists"
+                );
+            }
+
+            if (error.name === "VersionError") {
+                error = new ConflictError(
+                    "Banner changed. Please try again"
+                );
+            }
+
+            logError("Failed to update banner", error);
+
+            throw error;
+        }
     }
-    const banner = await Banner.findById(id);
-    if (!banner) throw new NotFoundError("Banner not found");
 
-    const oldPublicId = banner.image.public_id;
-    const image = file ? await uploadImage(file) : null;
-    if (title !== undefined) banner.title = title;
-    if (image) banner.image = image;
 
-    try {
-      await banner.save();
-    } catch (error) {
-      await cleanupFailedWrite(image, id, error);
-      if (error.name === "VersionError") {
-        throw new ConflictError("Banner changed; please retry");
-      }
-      throw error;
+    // Toggle banner visibility
+    static async visibleToggle(id, isVisible) {
+        try {
+            if (typeof isVisible !== "boolean") {
+                throw new ValidationError(
+                    "Invalid visibility value"
+                );
+            }
+
+            const banner = await Banner.findByIdAndUpdate(
+                id,
+                {
+                    $set: { isVisible },
+                    $inc: { __v: 1 },
+                },
+                {
+                    returnDocument: "after",
+                    runValidators: true,
+                }
+            );
+
+            if (!banner) {
+                throw new NotFoundError("Banner not found");
+            }
+
+            logger.info(
+                "Banner visibility updated successfully",
+                {
+                    bannerId: id,
+                    isVisible,
+                }
+            );
+
+            return banner;
+
+        } catch (error) {
+            logError(
+                "Failed to toggle banner visibility",
+                error
+            );
+
+            throw error;
+        }
     }
 
-    if (image && oldPublicId !== image.public_id) {
-      await cleanupImage(oldPublicId, id, "image replaced");
+
+    // Get all banners - Admin
+    static async listBanners({
+        page = 1,
+        limit = 8,
+        search = "",
+        filter = "",
+    }) {
+        try {
+            const currentPage = Number(page);
+            const currentLimit = Number(limit);
+
+            if (
+                !Number.isSafeInteger(currentPage) ||
+                currentPage < 1 ||
+                !Number.isSafeInteger(currentLimit) ||
+                currentLimit < 1
+            ) {
+                throw new ValidationError(
+                    "Invalid pagination values"
+                );
+            }
+
+            const skip = (currentPage - 1) * currentLimit;
+
+            const query = {};
+
+            // Search by title
+            if (search) {
+                query.title = {
+                    $regex: escapeRegex(search.trim()),
+                    $options: "i",
+                };
+            }
+
+            // Visibility filter
+            if (filter === "visible") {
+                query.isVisible = true;
+            } else if (filter === "notvisible") {
+                query.isVisible = false;
+            }
+
+            // Execute both database queries in parallel
+            const [banners, totalBanners] = await Promise.all([
+                Banner.find(query)
+                    .select(
+                        "title image.url isVisible createdAt updatedAt"
+                    )
+                    .sort({ createdAt: -1, _id: -1 })
+                    .skip(skip)
+                    .limit(currentLimit)
+                    .lean(),
+
+                Banner.countDocuments(query),
+            ]);
+
+            const totalPages = Math.ceil(
+                totalBanners / currentLimit
+            );
+
+            logger.info("Fetched banners successfully");
+
+            return {
+                banners,
+                totalBanners,
+                totalPages,
+                page: currentPage,
+                limit: currentLimit,
+            };
+
+        } catch (error) {
+            logError("Failed to fetch banners", error);
+
+            throw error;
+        }
     }
-    logger.info("Banner updated", { bannerId: id, imageReplaced: Boolean(image) });
-    return banner;
-  }
 
-  static async visibleToggle(id, isVisible) {
-    const banner = await Banner.findByIdAndUpdate(
-      id,
-      { $set: { isVisible }, $inc: { __v: 1 } },
-      { returnDocument: "after", runValidators: true }
-    );
-    if (!banner) throw new NotFoundError("Banner not found");
-    logger.info("Banner visibility updated", { bannerId: id, isVisible });
-    return banner;
-  }
 
-  static async listBanners({ page, limit, search, filter }) {
-    const query = {};
-    if (filter) query.isVisible = filter === "visible";
-    if (search) query.title = { $regex: escapeRegex(search), $options: "i" };
+    // Get visible banners - Customer homepage
+    static async getBanners() {
+        try {
+            const banners = await Banner.find({
+                isVisible: true,
+            })
+                .select("title image.url")
+                .sort({ createdAt: -1, _id: -1 })
+                .lean();
 
-    const [banners, totalBanners] = await Promise.all([
-      Banner.find(query)
-        .select("title image.url isVisible createdAt updatedAt")
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean(),
-      Banner.countDocuments(query),
-    ]);
-    return { banners, totalBanners, totalPages: Math.ceil(totalBanners / limit), page, limit };
-  }
+            logger.info("Fetched visible banners successfully");
 
-  static async getBanners() {
-    return Banner.find({ isVisible: true })
-      .select("title image.url")
-      .sort({ createdAt: -1, _id: -1 })
-      .lean();
-  }
+            return banners;
+
+        } catch (error) {
+            logError(
+                "Failed to fetch visible banners",
+                error
+            );
+
+            throw error;
+        }
+    }
 }
 
 module.exports = BannerService;
