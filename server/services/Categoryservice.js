@@ -1,3 +1,4 @@
+const { invalidateAllProducts } = require("../src/redis");
 const escapeRegex = require("../utils/escapeRegex");
 const Admin = require("../models/Admin");
 const {Category,Subcategory} = require('../models/Category')
@@ -226,6 +227,7 @@ static async deleteCategory(id) {
     const publicId = category.image?.public_id;
 
     await category.deleteOne();
+    await invalidateAllProducts();
 
     if (publicId) {
       await destroyFile(publicId);
@@ -262,7 +264,8 @@ static async UpdateCategory(data, id, file) {
       }
     }
 
-    await category.save(); 
+    await category.save();
+    if (data.name !== undefined) await invalidateAllProducts();
 
     if (data.subCategory) {
       const exists = await Subcategory.exists({
@@ -351,6 +354,7 @@ static async deleteSubcategory(id, subId) {
             throw new NotFoundError("subcategory not found");
         }
 
+        await invalidateAllProducts();
         logger.info("subcategory deleted successfully");
 
         return true;

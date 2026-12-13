@@ -13,6 +13,7 @@ const razorpay = require("../config/razorpay");
 const crypto = require("crypto");
 const User = require('../models/User')
 const Mail = require('../utils/mail');
+const { removeReservationMirror } = require("../src/redis");
 const StockReservation = require("../models/StockReservation");
 const CartService = require("./cartService");
 const { Coupon, CouponRedemption } = require('../models/Coupon')
@@ -72,10 +73,11 @@ static async finalizeRazorpayPayment(order, razorpayPaymentId) {
 
   await order.save();
 
-  await StockReservation.findOneAndDelete({
+  const reservation = await StockReservation.findOneAndDelete({
     user: order.user,
     orderId: order._id,
   });
+  await removeReservationMirror(reservation);
 
   if (!order.isBuyNow) {
     await CartService.deleteCart(order.user);
@@ -590,10 +592,11 @@ static async verifyCodOtp(userId, data) {
       logger.info(`COD OTP verified | Order ID: ${orderId}`);
 
       // Delete stock reservation
-      await StockReservation.findOneAndDelete({
+      const reservation = await StockReservation.findOneAndDelete({
         user: userId,
         orderId: verifiedOrder._id,
       });
+      await removeReservationMirror(reservation);
 
       // Clear cart (preserve for Buy Now)
       if (!verifiedOrder.isBuyNow) {
@@ -714,9 +717,12 @@ static async PayByWallet(user, data) {
     }
 
     let paidOrder;
+    let reservation;
     let alreadyPaid = false;
 
     await session.withTransaction(async () => {
+      reservation = null;
+      alreadyPaid = false;
 
       // "failed" is payable too: the user may switch to wallet after a
       // failed Razorpay attempt
@@ -789,7 +795,7 @@ static async PayByWallet(user, data) {
       if (!debited) throw new ValidationError("Insufficient wallet balance");
 
 
-      await StockReservation.findOneAndDelete(
+      reservation = await StockReservation.findOneAndDelete(
         { user, orderId: order._id },
         { session }
       );
@@ -815,6 +821,8 @@ static async PayByWallet(user, data) {
       paidOrder = order;
     });
 
+
+    await removeReservationMirror(reservation);
 
     if (!alreadyPaid && !paidOrder.isBuyNow) {
       await CartService.deleteCart(user);

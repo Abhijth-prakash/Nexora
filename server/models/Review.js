@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { invalidateProducts } = require("../src/redis");
 
 const ReviewSchema = new mongoose.Schema(
   {
@@ -54,24 +55,28 @@ ReviewSchema.statics.recalculateProductRating = async function (
     numReviews: productStats ? productStats.count : 0,
   });
 
-  // Variant-level rating
-  if (variantId) {
-    const vid = new mongoose.Types.ObjectId(variantId);
-    const [variantStats] = await this.aggregate([
-      { $match: { product: pid, variant: vid } },
-      { $group: { _id: null, avg: { $avg: "$rating" } } },
-    ]);
+  try {
+    // Variant-level rating
+    if (variantId) {
+      const vid = new mongoose.Types.ObjectId(variantId);
+      const [variantStats] = await this.aggregate([
+        { $match: { product: pid, variant: vid } },
+        { $group: { _id: null, avg: { $avg: "$rating" } } },
+      ]);
 
-    await Product.updateOne(
-      { _id: pid, "variants._id": vid },
-      {
-        $set: {
-          "variants.$.rating": variantStats
-            ? Math.round(variantStats.avg * 10) / 10
-            : 0,
-        },
-      }
-    );
+      await Product.updateOne(
+        { _id: pid, "variants._id": vid },
+        {
+          $set: {
+            "variants.$.rating": variantStats
+              ? Math.round(variantStats.avg * 10) / 10
+              : 0,
+          },
+        }
+      );
+    }
+  } finally {
+    await invalidateProducts([pid]);
   }
 };
 

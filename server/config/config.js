@@ -2,6 +2,7 @@ require("dotenv").config();
 
 module.exports = {
   PORT: process.env.PORT,
+  REDIS_URL: process.env.REDIS_URL,
   MongoUrl: process.env.MongoUrl,
   rateLimiting: require("./rateLimiting"),
 

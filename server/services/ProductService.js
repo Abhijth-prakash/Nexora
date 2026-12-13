@@ -1,3 +1,4 @@
+const { invalidateProducts } = require("../src/redis");
 const escapeRegex = require("../utils/escapeRegex");
 const logger = require("../utils/logger")
 const Product = require('../models/Product')
@@ -63,6 +64,7 @@ class ProductService {
 
       
         await newProduct.save();
+        await invalidateProducts([newProduct._id]);
 
       
         await Promise.all([
@@ -100,6 +102,7 @@ static async visibleToggle(id) {
     { returnDocument: 'after' }
 );
 
+        await invalidateProducts([id]);
         logger.info('product visibility toggled successfully');
 
         return updatedProduct;
@@ -124,6 +127,7 @@ static async Delete(id){
         }
 
         const deleteProduct = await Product.findByIdAndDelete(id)
+        await invalidateProducts([id]);
 
         logger.info(`product deleted succesfully ${product.name}`)
         return true
@@ -175,6 +179,7 @@ static async updateProduct(id, data, files) {
             throw new NotFoundError('product not found');
         }
 
+        await invalidateProducts([id]);
         logger.info(`successfully updated product ${product.name}`);
         return true;
 
@@ -306,6 +311,7 @@ static async addVariant(id, data, files = []) {
 
     await product.save();
 
+    await invalidateProducts([id]);
     logger.info(`New variant for ${product.name} added successfully`);
 
     return null;
@@ -338,6 +344,7 @@ static async deleteVariant(id, variantId) {
     }
 
     await product.save();
+    await invalidateProducts([id]);
 
     await Promise.all(
       publicIdsToDelete.map((publicId) => destroyFile(publicId))

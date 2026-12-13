@@ -14,7 +14,8 @@ const { errorHandler,notFound } = require("./middilewares/errorHandler");
 const passport = require('passport')
 require("./config/passport");
 const {runSeeders} = require('./utils/seeder')
-const { startReservationJob } = require("./utils/expireReservations");
+const { startReservationJob, expireReservations } = require("./utils/expireReservations");
+const { startRedisIntegration } = require("./src/redis");
 
 
 
@@ -54,6 +55,7 @@ initialize() {
     await mongodb.connect();
     await runSeeders();
     startReservationJob();
+    startRedisIntegration(config.REDIS_URL, expireReservations);
 
     this.initialize();
 
