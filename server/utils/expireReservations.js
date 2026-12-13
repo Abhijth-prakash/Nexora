@@ -3,9 +3,10 @@ const StockReservation = require("../models/StockReservation");
 const OrderService = require("../services/Orderservice");
 const logger = require("./logger");
 
-const expireReservations = async () => {
+const expireReservations = async (scope) => {
   try {
     const reservations = await StockReservation.find({
+      ...(scope && { user: scope.userId, "items.product": scope.productId }),
       status: "reserved",
       expiresAt: { $lte: new Date() },
     }).select("_id");
@@ -25,7 +26,7 @@ const expireReservations = async () => {
 };
 
 const startReservationJob = () => {
-  cron.schedule("* * * * *", expireReservations);
+  cron.schedule("* * * * *", () => expireReservations());
   logger.info("Reservation expiry job scheduled");
 };
 

@@ -1,3 +1,4 @@
+const { cachedProductList, cachedProductDetail } = require("../../src/redis");
 const schemas = require("../../utils/requestValidation");
 const UserproductService = require("../../services/UserproductService");
 const {
@@ -12,11 +13,13 @@ class ProductsController extends BaseController{
     static getProducts = BaseController.asyncHandler(
         async(req,res)=>{
 
-            const { limit, slug, page, subCategory, category, minprice, maxprice, sort, brand: brands } =
-                BaseController.validateRequest(schemas.productsQuery, req.query);
+            const query = BaseController.validateRequest(schemas.productsQuery, req.query);
+            const { limit, slug, page, subCategory, category, minprice, maxprice, sort, brand: brands } = query;
             const brand = brands ? brands.split(",") : [];
 
-            const result = await UserproductService.getProducts(limit,slug,page,subCategory,category,brand,minprice,maxprice,sort)
+            const result = await cachedProductList(query, () =>
+                UserproductService.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort)
+            );
 
             return this.sendSuccessResponse(
       res,
@@ -32,7 +35,7 @@ class ProductsController extends BaseController{
       async (req, res) => {
         const { id } = BaseController.validateRequest(schemas.idQuery, req.query);
     
-        const result = await UserproductService.getProductByid(id);
+        const result = await cachedProductDetail(id, () => UserproductService.getProductByid(id));
     
         BaseController.sendSuccessResponse(
           res,

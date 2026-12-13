@@ -7,6 +7,9 @@ const Address = require("../models/Address");
 const CartService = require("./cartService");
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
+const {
+  invalidateProducts, mirrorReservation, removeReservationMirror, reservationProductIds, RESERVATION_TTL,
+} = require("../src/redis");
 const StockReservation = require("../models/StockReservation");
 const razorpay = require("../config/razorpay");
 const Order = require("../models/Order");
@@ -384,6 +387,14 @@ static async releaseUserReservations(user) {
       }
     });
 
+    if (released.length) {
+      const items = released.flatMap(reservation => reservation.items);
+      await Promise.all([
+        invalidateProducts(reservationProductIds(items)),
+        ...released.map(r => removeReservationMirror({ _id: r.reservationId, user, items: r.items })),
+      ]);
+    }
+
     // CHANGED: log only after the transaction has committed
     for (const r of released) {
       logger.info("Previous reservation released and stock restored", {
@@ -476,7 +487,7 @@ static async GenerateOrder(user, data) {
 
     const reservationId = new mongoose.Types.ObjectId();
     const orderId = new mongoose.Types.ObjectId();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + RESERVATION_TTL * 1000);
 
     const reservationItems = [];
     const orderItems = [];
@@ -593,6 +604,11 @@ static async GenerateOrder(user, data) {
       );
     });
 
+    await Promise.all([
+      invalidateProducts(reservationProductIds(reservationItems)),
+      mirrorReservation({ _id: reservationId, user, items: reservationItems, expiresAt }),
+    ]);
+
     logger.info("Stock reserved and order created", {
       user,
       reservationId,
@@ -636,6 +652,12 @@ static async expireReservation(reservationId) {
       }).session(session);
 
       if (!reservation) return;
+
+      // Payment confirmation can commit just before it deletes the reservation.
+      if (reservation.orderId && await Order.exists({
+        _id: reservation.orderId,
+        paymentStatus: { $in: ["paid", "cod", "refunded", "partially_refunded"] },
+      }).session(session)) return;
 
       const deleted = await StockReservation.deleteOne({
         _id: reservationId,
@@ -688,6 +710,10 @@ static async expireReservation(reservationId) {
     });
 
     if (expired) {
+      await Promise.all([
+        invalidateProducts(reservationProductIds(expired.items)),
+        removeReservationMirror(expired),
+      ]);
       logger.info("Reservation expired, stock restored and order cancelled", {
         reservationId: expired._id,
         orderId: expired.orderId,
@@ -897,6 +923,7 @@ static async cancelOrder(user, data) {
     }
 
     let cancelledOrder;
+    let releasedReservation;
 
     await session.withTransaction(async () => {
       const order = await Order.findById(orderId).session(session);
@@ -977,8 +1004,15 @@ static async cancelOrder(user, data) {
       await order.save({ session });
 
       cancelledOrder = order;
+      releasedReservation = reservation;
     });
 
+    if (releasedReservation) {
+      await Promise.all([
+        invalidateProducts(reservationProductIds(cancelledOrder.items)),
+        removeReservationMirror(releasedReservation),
+      ]);
+    }
     logger.info("Order cancelled", { orderId, userId: user._id || user });
     return cancelledOrder;
   } catch (error) {
@@ -1015,6 +1049,7 @@ static async cancelOrderItem(user, data) {
 
     const toPaise = (n) => Math.round((n || 0) * 100);
     let result;
+    let stockChange;
 
     await session.withTransaction(async () => {
       const order = await Order.findById(orderId).session(session);
@@ -1131,6 +1166,7 @@ static async cancelOrderItem(user, data) {
 
       await order.save({ session });
 
+      stockChange = reservation ? { reservation, item } : null;
       result = {
         order,
         itemId: item._id,
@@ -1139,6 +1175,17 @@ static async cancelOrderItem(user, data) {
       };
     });
 
+    if (stockChange) {
+      const { reservation, item } = stockChange;
+      const productId = String(item.product);
+      const stillReserved = result.order.items.some(
+        entry => entry.status === "active" && String(entry.product) === productId
+      );
+      await Promise.all([
+        invalidateProducts([productId]),
+        !stillReserved && removeReservationMirror(reservation, [item]),
+      ]);
+    }
     logger.info("Order item cancelled", {
       orderId,
       itemId,

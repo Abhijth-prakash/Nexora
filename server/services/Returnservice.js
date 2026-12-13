@@ -1,3 +1,4 @@
+const { invalidateProducts, reservationProductIds } = require("../src/redis");
 const mongoose = require("mongoose");
 
 const logger = require("../utils/logger");
@@ -166,6 +167,7 @@ class ReturnService {
       }
 
       let updatedReturn;
+      let restoredItems;
 
       await session.withTransaction(async () => {
         // Get current return
@@ -268,6 +270,7 @@ class ReturnService {
         if (status === "received") {
           // Restore stock
           await this.restoreStock(order, session);
+          restoredItems = order.items;
 
           // Update order
           order.orderStatus = "returned";
@@ -283,6 +286,7 @@ class ReturnService {
         );
       });
 
+      if (restoredItems) await invalidateProducts(reservationProductIds(restoredItems));
       return updatedReturn;
     } catch (error) {
       logger.error("Failed to update return status", {
