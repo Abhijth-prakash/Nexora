@@ -11,7 +11,7 @@ import {
 } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import CatalogAutocomplete from "./CatalogAutocomplete"
 import { getCart } from "../redux/features/cartSlice"
 import { toast } from "react-toastify"
@@ -27,8 +27,14 @@ const Navbar = () => {
   const { logged } = useAppSelector(state => state.userData)
 
   const navigate = useNavigate()
-  const searchDialog = useRef<HTMLDialogElement>(null)
+  const searchButton = useRef<HTMLButtonElement>(null)
+  const searchId = useId()
   const [searchOpen, setSearchOpen] = useState(false)
+
+  function closeSearch(restoreFocus = false) {
+    setSearchOpen(false)
+    if (restoreFocus) searchButton.current?.focus()
+  }
 
   // Count products instead of total quantities
   const cartCount = logged ? cartItems.length : guestItems.length
@@ -72,88 +78,107 @@ const Navbar = () => {
 
       {/* Header */}
       <div className="bg-white border-b border-[#ececec]">
-        <div className="max-w-7xl mx-auto flex items-center justify-between px-6 py-4">
+        <div
+          data-catalog-navbar
+          className={`mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center px-6 py-4 md:grid-cols-[auto_1fr_1fr_auto] md:gap-x-3.5 motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-[180ms] motion-safe:lg:ease-out ${
+            searchOpen
+              ? "lg:grid-cols-[minmax(8rem,1fr)_auto_clamp(12rem,calc(40vw_-_12rem),22rem)_auto_minmax(8rem,1fr)]"
+              : "lg:grid-cols-[minmax(8rem,1fr)_auto_0rem_auto_minmax(8rem,1fr)]"
+          }`}
+        >
 
           {/* Logo */}
-          <span className="text-2xl font-bold text-[#0a0a0a]">
+          <span data-catalog-logo className="col-start-1 row-start-1 text-2xl font-bold text-[#0a0a0a]">
             Nexora
           </span>
 
           {/* Nav links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm">
-            <Link
-              to="/"
-              className="cursor-pointer font-semibold text-[#0a0a0a] border-b-2 border-[#0a0a0a] pb-1"
-            >
-              Home
-            </Link>
-
-            <a
-              href="#"
-              className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-            >
-              Shop
-            </a>
-
-            <a
-              href="#"
-              className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-            >
-              Best Sellers
-            </a>
-
-            <a
-              href="#"
-              className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent flex items-center gap-1"
-            >
-              Categories
-              <svg
-                width="10"
-                height="10"
-                viewBox="0 0 10 10"
-                fill="none"
-                className="mt-0.5"
+          <nav className="contents text-sm" aria-label="Main navigation">
+            <div data-catalog-links="left" className="col-start-2 row-start-1 hidden items-center gap-7 whitespace-nowrap md:flex md:justify-self-end">
+              <Link
+                to="/"
+                className="cursor-pointer font-semibold text-[#0a0a0a] border-b-2 border-[#0a0a0a] pb-1"
               >
-                <path
-                  d="M2 3.5L5 6.5L8 3.5"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </a>
+                Home
+              </Link>
 
-            <a
-              href="#"
-              className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-            >
-              About
-            </a>
+              <a
+                href="#"
+                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
+              >
+                Shop
+              </a>
 
-            <a
-              href="#"
-              className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-            >
-              Contact
-            </a>
+              <a
+                href="#"
+                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
+              >
+                Best Sellers
+              </a>
+
+            </div>
+            <div id={searchId} role="search" aria-label="Catalog" hidden={!searchOpen}
+              className="col-span-full row-start-2 min-w-0 pt-3 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:pt-0"
+              onKeyDown={event => {
+                if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  closeSearch(true)
+                }
+              }}>
+              {searchOpen && <CatalogAutocomplete onSelect={() => closeSearch(true)} />}
+            </div>
+            <div data-catalog-links="right" className="col-start-3 row-start-1 hidden items-center gap-7 whitespace-nowrap md:flex lg:col-start-4">
+              <a
+                href="#"
+                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent flex items-center gap-1"
+              >
+                Categories
+                <svg
+                  width="10"
+                  height="10"
+                  viewBox="0 0 10 10"
+                  fill="none"
+                  className="mt-0.5"
+                >
+                  <path
+                    d="M2 3.5L5 6.5L8 3.5"
+                    stroke="currentColor"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </a>
+
+              <a
+                href="#"
+                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
+              >
+                About
+              </a>
+
+              <a
+                href="#"
+                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
+              >
+                Contact
+              </a>
+            </div>
           </nav>
 
           {/* Icons */}
-          <div className="flex items-center gap-5">
+          <div data-catalog-actions className="col-start-2 row-start-1 flex items-center gap-5 justify-self-end md:col-start-4 lg:col-start-5">
 
             <button
+              ref={searchButton}
               type="button"
-              aria-label="Search"
-              aria-haspopup="dialog"
+              aria-label={searchOpen ? "Close search" : "Search"}
               aria-expanded={searchOpen}
-              onClick={() => {
-                searchDialog.current?.showModal()
-                setSearchOpen(true)
-              }}
+              aria-controls={searchId}
+              onClick={() => searchOpen ? closeSearch(true) : setSearchOpen(true)}
               className="cursor-pointer text-[#0a0a0a] hover:text-[#ff5a1f] transition-colors"
             >
-              <Search size={20} strokeWidth={1.75} />
+              {searchOpen ? <X size={20} strokeWidth={1.75} /> : <Search size={20} strokeWidth={1.75} />}
             </button>
 
             {/* Profile dropdown */}
@@ -290,31 +315,6 @@ const Navbar = () => {
           </div>
         </div>
       </div>
-      <dialog
-        ref={searchDialog}
-        aria-label="Catalog search"
-        onClose={() => setSearchOpen(false)}
-        onKeyDown={event => {
-          if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-            event.preventDefault()
-            searchDialog.current?.close()
-          }
-        }}
-        onClick={event => {
-          if (event.target === event.currentTarget) searchDialog.current?.close()
-        }}
-        className="fixed inset-x-0 top-[20dvh] bottom-auto mx-auto my-0 max-h-[75dvh] w-[calc(100%-1rem)] max-w-[34rem] overflow-y-auto bg-transparent p-2 text-gray-900 backdrop:bg-black/40"
-      >
-        {searchOpen && (
-          <div className="relative pt-10">
-            <CatalogAutocomplete onSelect={() => searchDialog.current?.close()} />
-            <button type="button" aria-label="Close search" onClick={() => searchDialog.current?.close()}
-              className="absolute top-0 right-1 grid size-8 place-items-center rounded-full bg-black/35 text-white transition-colors hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white">
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </dialog>
     </div>
   )
 }

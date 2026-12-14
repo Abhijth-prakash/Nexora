@@ -87,7 +87,7 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
   return (
     <div className="relative min-w-0 flex-1">
       <label htmlFor={id} className="sr-only">Search products and categories</label>
-      <div className="flex items-center rounded-full bg-white shadow-lg focus-within:ring-2 focus-within:ring-white/70">
+      <div className="flex items-center rounded-full border border-gray-200 bg-white focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500">
         <input ref={inputRef} id={id} role="combobox" type="search" autoComplete="off" maxLength={80}
           aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
           aria-activedescendant={expanded && results[active] ? `${listId}-${active}` : undefined}
@@ -103,7 +103,7 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
           onFocus={() => setOpen(true)}
           onBlur={() => { setOpen(false); setActive(-1) }}
           onKeyDown={handleKeyDown}
-          className="h-14 min-w-0 flex-1 rounded-full bg-transparent pl-6 pr-3 text-lg text-gray-900 outline-none placeholder:text-gray-500 sm:h-16 sm:pl-7"
+          className="h-10 min-w-0 flex-1 rounded-full bg-transparent pl-3 pr-2 text-sm text-gray-900 outline-none placeholder:text-gray-500"
         />
         <button
           type="button"
@@ -113,13 +113,13 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
             if (results.length) select(results[active] ?? results[0])
             else inputRef.current?.focus()
           }}
-          className="grid size-14 shrink-0 place-items-center rounded-full bg-[#292623] text-white shadow-md transition-colors hover:bg-black focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white sm:size-16"
+          className="m-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-[#292623] text-white transition-colors hover:bg-black focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
         >
-          <Search size={24} strokeWidth={1.75} aria-hidden="true" />
+          <Search size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
       {expanded && (
-        <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-lg">
+        <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
           <ul id={listId} role="listbox" aria-label="Catalog suggestions" aria-busy={!state}
             className="max-h-80 overflow-y-auto overscroll-contain">
             {results.map((result, index) => (
