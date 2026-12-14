@@ -49,6 +49,7 @@ class ProductService {
 
         const newProduct = new Product({
             name: data.name,
+            sku: data.sku || undefined,
             description: data.description,
             brand: data.brand,
             color: data.color,
@@ -163,6 +164,8 @@ static async updateProduct(id, data, files) {
             rating: data.rating
         };
 
+        if (data.sku !== undefined) updateData.sku = data.sku;
+
         if (imageUrls.length > 0) {
             updateData.images = imageUrls;
         }
@@ -267,7 +270,7 @@ static async getProductByid(id) {
 
 static async addVariant(id, data, files = []) {
   try {
-    const { color, size = [], price, stock, rating } = data;
+    const { sku, color, size = [], price, stock, rating } = data;
 
     const product = await Product.findById(id);
     if (!product) {
@@ -295,6 +298,7 @@ static async addVariant(id, data, files = []) {
     const public_ids = uploadedImages.map((image) => image.public_id);
 
     product.variants.push({
+      sku: sku || undefined,
       color: normalizedColor,
       size,
       price,

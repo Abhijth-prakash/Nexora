@@ -193,3 +193,9 @@ export interface PublicBanner {
   title: string
   image: { url: string }
 }
+
+export type CatalogSuggestion =
+  | { kind: "product"; productId: string; variantId: string | null; name: string;
+      detail: string; thumbnail: string | null; price: number; inStock: boolean }
+  | { kind: "category"; categoryId: string; name: string; thumbnail: string | null }
+  | { kind: "subcategory"; categoryId: string; subCategoryId: string; name: string; detail: string }

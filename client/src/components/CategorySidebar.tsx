@@ -1,3 +1,4 @@
+import { useParams, useSearchParams } from "react-router-dom"
 import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../redux/hooks'
 import { getCategoryTree, setCategory, setSubCategory } from '../redux/features/productSlice'
@@ -5,6 +6,9 @@ import { getCategoryTree, setCategory, setSubCategory } from '../redux/features/
 const CategorySidebar = () => {
   const dispatch = useAppDispatch()
   const { categoryTree, subCategory } = useAppSelector(state => state.productData)
+  const { slug } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const routeSubCategory = searchParams.get("subCategory")
   const [activeId, setActiveId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -12,7 +16,7 @@ const CategorySidebar = () => {
   }, [dispatch])
 
   // only set after the user clicks a category
-  const active = categoryTree.find(c => c._id === activeId)
+  const active = categoryTree.find(c => c._id === (routeSubCategory ? slug : activeId))
 
   return (
     <div className="w-full rounded-lg border border-gray-200 bg-white p-4">
@@ -27,6 +31,7 @@ const CategorySidebar = () => {
               <button
                 type="button"
                 onClick={() => {
+                  if (routeSubCategory) setSearchParams({})
                   setActiveId(c._id)
                   dispatch(setCategory(c._id))
                 }}
@@ -54,11 +59,13 @@ const CategorySidebar = () => {
                       <button
                         type="button"
                         onClick={() => {
+                          if (routeSubCategory) setSearchParams({})
+                          setActiveId(c._id)
                           dispatch(setCategory(c._id))
                           dispatch(setSubCategory(s._id))
                         }}
                         className={`w-full rounded px-2 py-1.5 text-left text-xs transition-colors ${
-                          subCategory === s._id
+                          (routeSubCategory ?? subCategory) === s._id
                             ? 'font-semibold text-red-600'
                             : 'text-gray-600 hover:text-red-600'
                         }`}

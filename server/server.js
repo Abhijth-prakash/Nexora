@@ -15,6 +15,7 @@ const passport = require('passport')
 require("./config/passport");
 const {runSeeders} = require('./utils/seeder')
 const { startReservationJob, expireReservations } = require("./utils/expireReservations");
+const { startCatalogSync } = require("./src/elasticsearch/catalogSync");
 const { startRedisIntegration } = require("./src/redis");
 
 
@@ -56,6 +57,7 @@ initialize() {
     await runSeeders();
     startReservationJob();
     startRedisIntegration(config.REDIS_URL, expireReservations);
+    startCatalogSync();
 
     this.initialize();
 

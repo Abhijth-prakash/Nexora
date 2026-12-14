@@ -1,3 +1,4 @@
+import type { CatalogSuggestion } from "./apiTypes";
 import type { PublicBanner } from "./apiTypes";
 import axios from "axios";
 import { BASE_URL } from '../config'
@@ -578,6 +579,17 @@ export default ClientApi;
 export const BannerApi = {
   async getVisible() {
     const { data } = await ClientApi.get<ApiResponse<PublicBanner[]>>("/users/banners")
+    return data.data
+  },
+}
+
+export const CatalogSearchApi = {
+  async suggest(q: string, signal: AbortSignal) {
+    const { data } = await ClientApi.get<ApiResponse<CatalogSuggestion[]>>("/users/catalog/suggestions", {
+      params: { q },
+      signal,
+      timeout: 2000,
+    })
     return data.data
   },
 }

@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
 import { addpage, getProducts, minupage } from '../../redux/features/productSlice'
 
@@ -13,6 +13,8 @@ const LIMIT = 12
 const ProductList = () => {
     const { slug } = useParams()
     const dispatch = useAppDispatch()
+    const [searchParams] = useSearchParams()
+    const routeSubCategory = searchParams.get("subCategory")
     const { products, page, brand, category, subCategory, categoryTree, loading } =
         useAppSelector(state => state.productData)
 
@@ -39,8 +41,8 @@ const ProductList = () => {
                     limit: LIMIT,
                     slug,
                     page,
-                    subCategory,
-                    category,
+                    subCategory: routeSubCategory ?? subCategory,
+                    category: routeSubCategory ? "" : category,
                     brand,
                     minprice,
                     maxprice,
@@ -48,7 +50,7 @@ const ProductList = () => {
                 })
             ).finally(() => setFetched(true))
         }
-    }, [slug, page, category, subCategory, brand, sort, appliedPrice])
+    }, [dispatch, slug, page, category, subCategory, routeSubCategory, brand, sort, appliedPrice])
 
     const handlePriceChange = ({
         minPrice,

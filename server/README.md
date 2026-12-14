@@ -98,3 +98,94 @@ MongoDB replica set. The suite uses Redis DB 14 and a generated MongoDB database
 ```sh
 NEXORA_TEST_REDIS_PORT=6379 NEXORA_TEST_MONGO_PORT=27017 npm test
 ```
+
+## Catalog search and autocomplete
+
+The homepage calls `GET /api/users/catalog/suggestions?q=running&limit=8`.
+The endpoint takes a trimmed query of 2–80 characters and a limit of 1–10.
+Results use the normal success envelope and have a `kind` of `product`,
+`category`, or `subcategory`. Exact SKUs rank ahead of prefix matches.
+A product contributes its base offer and each variant to search. Suggestions
+collapse those offers to the best match per product. The storefront opens the
+existing `/product/:id?variant=<id>` and
+`/category/products/:id?subCategory=<id>` routes.
+
+Search uses Elasticsearch for ranking and MongoDB for public visibility,
+current names and routing relationships, price, stock, and thumbnails. A stale
+Elasticsearch hit is filtered out if the product, variant, or its catalog
+classification has been hidden or removed. Newly published entries become
+discoverable after indexing. If Elasticsearch is unavailable, only suggestions
+return the standard `503 SERVICE_UNAVAILABLE` response. Existing product,
+cart, checkout, and Redis paths continue independently.
+
+### Local setup
+
+Use Node 22 or newer, Elasticsearch 9.x, and a MongoDB replica set or sharded cluster. The
+backfill and worker need replica-set change-stream history. The app's MongoDB
+account also needs read/write access to `catalog_search_checkpoints`.
+
+In the ignored `server/.env`, configure your local endpoint and generated
+CA certificate. Choose either a username/password pair or an API key.
+
+```dotenv
+ELASTICSEARCH_URL=https://localhost:9200
+ELASTICSEARCH_USERNAME=elastic
+ELASTICSEARCH_PASSWORD=<your-local-password>
+ELASTICSEARCH_CA_PATH=/absolute/path/to/http_ca.crt
+# ELASTICSEARCH_API_KEY=<encoded-api-key>
+ELASTICSEARCH_SYNC=true
+```
+
+The CA file is read by the backend. Keep it outside the repository. The client
+verifies the certificate and hostname. For a hosted cluster, change the URL to
+the hosted HTTPS endpoint, replace the local credentials with its API key or
+service account, and remove `ELASTICSEARCH_CA_PATH` if the provider uses a
+publicly trusted CA. Enable `ELASTICSEARCH_SYNC` on a single instance and set
+it to `false` on the other API instances. Hosted instances are outside the
+scope of local verification. See the [Elastic Node client connection guide](https://www.elastic.co/docs/reference/elasticsearch/clients/javascript/connecting).
+
+### Backfill and sync
+
+Before a backfill, confirm that `MongoUrl` and `ELASTICSEARCH_URL` in
+`server/.env` point to your intended local services.
+
+```bash
+cd server
+npm install
+npm run catalog:backfill
+npm run dev
+```
+
+A backfill builds a new `nexora-catalog-v1-*` index with deterministic IDs,
+refreshes it, records a MongoDB change-stream resume token, then atomically
+switches the `nexora-catalog` alias. Old indices are retained for inspection.
+A failed build leaves the previous alias serving. Run only one backfill at a time.
+
+The worker processes committed catalog changes in order. Each successful
+change advances the MongoDB checkpoint. If a write fails, the worker retries
+from the last checkpoint. If the relevant MongoDB oplog history has already
+expired, run another backfill to rebuild from current MongoDB state. The
+worker logs this condition and rechecks for a new index.
+
+### Smoke tests
+
+```bash
+curl --get 'http://localhost:8888/api/users/catalog/suggestions' --data-urlencode 'q=run'
+curl --get 'http://localhost:8888/api/users/catalog/suggestions' --data-urlencode 'q=YOUR-SKU' --data-urlencode 'limit=3'
+curl -i 'http://localhost:8888/api/users/catalog/suggestions?q=x'
+```
+
+Use your configured backend port. Try a partial name and an exact SKU in the
+homepage search box, then use the arrow keys and Enter to select a suggestion.
+Check that selecting a variant opens that option and selecting a subcategory
+applies its filter. Hide a fixture product and repeat its query. Stop only
+your local test Elasticsearch and confirm suggestions return 503 while
+`GET /api/users/products` still serves the storefront.
+
+Run the targeted tests from `server` with `node --test test/catalogSearch.test.js`.
+For the opt-in live integration cases, use a disposable Elasticsearch 9.x
+cluster on loopback port 28751 and a disposable MongoDB replica set on port
+28753. Set `CATALOG_TEST_FIXTURE_DIR` to a directory containing the test
+`elastic` password in `password` and the generated CA at `config/ca.crt`.
+The integration suite creates and removes its own database and catalog indices.
+Use an isolated Elasticsearch instance because the tests manage the catalog alias.

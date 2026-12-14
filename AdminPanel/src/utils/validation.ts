@@ -73,6 +73,7 @@ export type subCategoryData = z.infer<typeof subCategorySchema>
 
 
 export const productSchema = z.object({
+  sku: z.string().trim().max(64).optional(),
   name: z.string().trim().min(1, "Name is required"),
 
   description: z.string().trim().min(1, "Description is required"),
@@ -94,6 +95,7 @@ export const productSchema = z.object({
 export type ProductFormData = z.infer<typeof productSchema>;
 
 export const updateproductSchema = z.object({
+  sku: z.string().trim().max(64).optional(),
   name: z.string().trim().min(1, "Product name is required"),
   description: z.string().trim().min(1, "Product description is required"),
   price: z.coerce.number().min(0, "Price cannot be negative"),
@@ -108,6 +110,7 @@ export const updateproductSchema = z.object({
 
 
 export const variantValidation = z.object({
+  sku: z.string().trim().max(64).optional(),
   color: z.string().trim().min(1, "Color is required"),
 
   size: z.array(z.string()).optional().default([]),

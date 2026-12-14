@@ -87,6 +87,7 @@ const VariantForm = ({ onClose, id, category }: props) => {
     const formData = new FormData()
 
     formData.append("color", values.color)
+    if (values.sku) formData.append("sku", values.sku)
     formData.append("price", String(values.price))
     formData.append("stock", String(values.stock))
     formData.append("rating", String(values.rating))
@@ -216,6 +217,12 @@ const VariantForm = ({ onClose, id, category }: props) => {
                       {errors.color.message}
                     </p>
                   )}
+                </div>
+
+                <div>
+                  <label htmlFor="variant-sku" className={labelClass}>SKU (optional)</label>
+                  <input id="variant-sku" maxLength={64} {...register("sku")} className={inputClass} />
+                  {errors.sku && <p className={errorClass}>{errors.sku.message}</p>}
                 </div>
 
                 <div>

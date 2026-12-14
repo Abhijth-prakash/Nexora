@@ -37,6 +37,7 @@ export type BaseSubcategory={
     productCount:number
 }
 export type BaseProduct = {
+  sku?: string;
   _id: string;
   name: string;
   description: string;
@@ -64,6 +65,7 @@ export type BaseProduct = {
 };
 
 export type BaseVarient = {
+  sku?: string;
   _id?: string;
   color?: string;
   size?: string[];

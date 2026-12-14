@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from "react-toastify"
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
 import { getProductbyID, getReviews, checkReviewEligibility } from '../../redux/features/productSlice'
@@ -69,7 +69,11 @@ const Product = () => {
   const { logged, user, isStale } = useAppSelector(state => state.userData)
   const navigate = useNavigate()
 
-  const [selectedVariant, setSelectedVariant] = useState<Variant | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const variantId = searchParams.get("variant")
+  const selectedVariant = product?._id === id
+    ? product?.variants?.find(variant => variant._id === variantId) ?? null
+    : null
   const [size, setSize] = useState<string | null>(null)
   const [activeImage, setActiveImage] = useState(0)
   const [quantity, setQuantiy] = useState(1)
@@ -248,7 +252,11 @@ const Product = () => {
   const otherReviews = myReview ? allReviews.filter(r => r._id !== myReview._id) : allReviews
 
   const selectVariant = (variant: Variant | null) => {
-    setSelectedVariant(variant)
+    setSearchParams(params => {
+      if (variant?._id) params.set("variant", variant._id)
+      else params.delete("variant")
+      return params
+    }, { replace: true })
     setSize(null)
     setActiveImage(0)
     setQuantiy(1)

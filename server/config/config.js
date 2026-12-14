@@ -2,6 +2,14 @@ require("dotenv").config();
 
 module.exports = {
   PORT: process.env.PORT,
+  elasticsearch: {
+    url: process.env.ELASTICSEARCH_URL,
+    username: process.env.ELASTICSEARCH_USERNAME,
+    password: process.env.ELASTICSEARCH_PASSWORD,
+    apiKey: process.env.ELASTICSEARCH_API_KEY,
+    caPath: process.env.ELASTICSEARCH_CA_PATH,
+    sync: process.env.ELASTICSEARCH_SYNC !== "false",
+  },
   REDIS_URL: process.env.REDIS_URL,
   MongoUrl: process.env.MongoUrl,
   rateLimiting: require("./rateLimiting"),

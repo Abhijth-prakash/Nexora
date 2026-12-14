@@ -154,6 +154,7 @@ const ProductForm = ({ onClose, editId }: props) => {
 
       reset({
         name: product.name,
+        sku: product.sku ?? "",
         description: product.description,
         brand: product.brand,
         color: product.color ?? "",
@@ -229,6 +230,7 @@ const ProductForm = ({ onClose, editId }: props) => {
         const formData = new FormData();
 
         formData.append("name", data.name);
+        formData.append("sku", data.sku ?? "");
         formData.append("description", data.description);
         formData.append("brand", data.brand);
         formData.append("color", data.color ?? "");
@@ -294,6 +296,7 @@ const ProductForm = ({ onClose, editId }: props) => {
       const formData = new FormData();
 
       formData.append("name", data.name);
+      if (data.sku) formData.append("sku", data.sku);
       formData.append("description", data.description);
       formData.append("brand", data.brand);
       formData.append("color", data.color ?? "");
@@ -480,6 +483,12 @@ const ProductForm = ({ onClose, editId }: props) => {
                       {errors.name.message}
                     </p>
                   )}
+                </div>
+
+                <div>
+                  <label htmlFor="product-sku" className={labelClass}>SKU (optional)</label>
+                  <input id="product-sku" maxLength={64} {...register("sku")} className={inputClass} />
+                  {errors.sku && <p className="mt-1.5 text-xs text-red-600">{errors.sku.message}</p>}
                 </div>
 
                 <div>

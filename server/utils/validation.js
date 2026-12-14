@@ -239,7 +239,10 @@ const productRating = Joi.number().min(0).max(5).default(0);
 const productColor = Joi.string().trim().max(100);
 const productBrand = Joi.string().trim().max(100);
 
+const catalogSku = Joi.string().trim().max(64).allow("");
+
 const productFields = {
+  sku: catalogSku,
   name: Joi.string().trim().max(150).required(),
   description: Joi.string().trim().max(10000).required(),
   price: productPrice,
@@ -264,6 +267,7 @@ const UpdateProductValidation = Joi.object({
 }).required();
 
 const VariantValidation = Joi.object({
+  sku: catalogSku,
   color: productColor.required(),
   size: productSizes,
   price: productPrice,

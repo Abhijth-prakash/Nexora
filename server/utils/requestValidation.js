@@ -45,6 +45,10 @@ module.exports = {
   adminCategoriesQuery: Joi.object({ page, search, filter: Joi.string().valid("", "visible", "notvisible") }),
   adminProductsQuery: Joi.object({ page, search, sort: Joi.string().valid("", "low", "high"), filter: selectionId }),
   categoriesQuery: Joi.object({ limit: pageSize.default(6) }),
+  catalogSuggestionsQuery: Joi.object({
+    q: Joi.string().trim().min(2).max(80).required(),
+    limit: Joi.number().integer().min(1).max(10).default(8),
+  }),
   productsQuery: Joi.object({
     limit: pageSize.default(12), page, slug: selectionId, subCategory: selectionId, category: selectionId,
     brand: Joi.string().max(2000).allow("").custom((value, helpers) => {

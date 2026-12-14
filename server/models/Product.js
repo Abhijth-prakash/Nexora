@@ -1,7 +1,10 @@
 const mongoose = require("mongoose");
 
+const sku = { type: String, trim: true, maxlength: 64 };
+
 const VariantSchema = new mongoose.Schema(
   {
+    sku,
     color: { type: String, trim: true, lowercase: true },
 
     size: {
@@ -45,6 +48,7 @@ const VariantSchema = new mongoose.Schema(
 
 const ProductSchema = new mongoose.Schema(
   {
+    sku,
     name: {
       type: String,
       required: true,
