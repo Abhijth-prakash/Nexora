@@ -1,6 +1,7 @@
 
 import {
   Search,
+  X,
   User,
   ShoppingBag,
   LogOut,
@@ -10,7 +11,8 @@ import {
 } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
-import { useEffect } from "react"
+import { useEffect, useRef, useState } from "react"
+import CatalogAutocomplete from "./CatalogAutocomplete"
 import { getCart } from "../redux/features/cartSlice"
 import { toast } from "react-toastify"
 import { logout } from "../redux/features/userSlice"
@@ -25,6 +27,8 @@ const Navbar = () => {
   const { logged } = useAppSelector(state => state.userData)
 
   const navigate = useNavigate()
+  const searchDialog = useRef<HTMLDialogElement>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   // Count products instead of total quantities
   const cartCount = logged ? cartItems.length : guestItems.length
@@ -139,7 +143,14 @@ const Navbar = () => {
           <div className="flex items-center gap-5">
 
             <button
+              type="button"
               aria-label="Search"
+              aria-haspopup="dialog"
+              aria-expanded={searchOpen}
+              onClick={() => {
+                searchDialog.current?.showModal()
+                setSearchOpen(true)
+              }}
               className="cursor-pointer text-[#0a0a0a] hover:text-[#ff5a1f] transition-colors"
             >
               <Search size={20} strokeWidth={1.75} />
@@ -279,6 +290,31 @@ const Navbar = () => {
           </div>
         </div>
       </div>
+      <dialog
+        ref={searchDialog}
+        aria-label="Catalog search"
+        onClose={() => setSearchOpen(false)}
+        onKeyDown={event => {
+          if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+            event.preventDefault()
+            searchDialog.current?.close()
+          }
+        }}
+        onClick={event => {
+          if (event.target === event.currentTarget) searchDialog.current?.close()
+        }}
+        className="fixed inset-x-0 top-[20dvh] bottom-auto mx-auto my-0 max-h-[75dvh] w-[calc(100%-1rem)] max-w-[34rem] overflow-y-auto bg-transparent p-2 text-gray-900 backdrop:bg-black/40"
+      >
+        {searchOpen && (
+          <div className="relative pt-10">
+            <CatalogAutocomplete onSelect={() => searchDialog.current?.close()} />
+            <button type="button" aria-label="Close search" onClick={() => searchDialog.current?.close()}
+              className="absolute top-0 right-1 grid size-8 place-items-center rounded-full bg-black/35 text-white transition-colors hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </dialog>
     </div>
   )
 }

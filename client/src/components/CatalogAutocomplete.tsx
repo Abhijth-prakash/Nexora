@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import type { KeyboardEvent } from "react"
 import { Search } from "lucide-react"
 import { useNavigate } from "react-router-dom"
@@ -23,18 +23,21 @@ function destination(suggestion: CatalogSuggestion) {
   return `/category/products/${suggestion.categoryId}${query}`
 }
 
-export default function CatalogAutocomplete() {
+export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void }) {
   const [input, setInput] = useState("")
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const [state, setState] = useState<SearchState | null>(null)
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
+  const inputRef = useRef<HTMLInputElement>(null)
   const id = useId()
   const listId = `${id}-options`
   const query = input.trim()
   const expanded = open && query.length >= 2
   const results = state?.results ?? EMPTY
+
+  useEffect(() => { inputRef.current?.focus() }, [])
 
   useEffect(() => {
     if (!expanded) return
@@ -60,18 +63,14 @@ export default function CatalogAutocomplete() {
   }, [active, expanded, listId])
 
   function select(result: CatalogSuggestion) {
-    setOpen(false)
+    onSelect()
     if (result.kind !== "product") dispatch(resetFilters())
     navigate(destination(result))
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return
-    if (event.key === "Escape" && open) {
-      event.preventDefault()
-      setActive(-1)
-      setOpen(false)
-    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (query.length < 2) return
       event.preventDefault()
       setOpen(true)
@@ -86,14 +85,13 @@ export default function CatalogAutocomplete() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-5">
-      <div className="relative">
-        <label htmlFor={id} className="sr-only">Search products and categories</label>
-        <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-3.5 h-5 w-5 text-gray-500" />
-        <input id={id} role="combobox" type="search" autoComplete="off" maxLength={80}
+    <div className="relative min-w-0 flex-1">
+      <label htmlFor={id} className="sr-only">Search products and categories</label>
+      <div className="flex items-center rounded-full bg-white shadow-lg focus-within:ring-2 focus-within:ring-white/70">
+        <input ref={inputRef} id={id} role="combobox" type="search" autoComplete="off" maxLength={80}
           aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
           aria-activedescendant={expanded && results[active] ? `${listId}-${active}` : undefined}
-          placeholder="Search products and categories" value={input}
+          placeholder="Search…" value={input}
           onChange={event => {
             if (event.target.value.trim() !== query) {
               setState(null)
@@ -105,40 +103,52 @@ export default function CatalogAutocomplete() {
           onFocus={() => setOpen(true)}
           onBlur={() => { setOpen(false); setActive(-1) }}
           onKeyDown={handleKeyDown}
-          className="h-12 w-full rounded-xl border border-gray-300 bg-white pl-12 pr-4 text-sm text-gray-900 focus:border-orange-500 focus:outline-2 focus:outline-orange-500"
+          className="h-14 min-w-0 flex-1 rounded-full bg-transparent pl-6 pr-3 text-lg text-gray-900 outline-none placeholder:text-gray-500 sm:h-16 sm:pl-7"
         />
-        {expanded && (
-          <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
-            <ul id={listId} role="listbox" aria-label="Catalog suggestions" aria-busy={!state}
-              className="max-h-80 overflow-y-auto overscroll-contain">
-              {results.map((result, index) => (
-                <li id={`${listId}-${index}`} key={destination(result)} role="option"
-                  aria-selected={active === index}
-                  onMouseDown={event => event.preventDefault()}
-                  onMouseMove={() => setActive(index)}
-                  onClick={() => select(result)}
-                  className={`flex cursor-pointer items-center gap-3 px-4 py-3 ${active === index ? "bg-orange-50" : ""}`}>
-                  {"thumbnail" in result && result.thumbnail &&
-                    <img src={result.thumbnail} alt="" onError={event => { event.currentTarget.hidden = true }}
-                      className="h-9 w-9 shrink-0 rounded object-cover" />}
-                  <div className="min-w-0 flex-1">
-                    <div className="break-words text-sm font-semibold text-gray-900">{result.name}</div>
-                    <div className="text-xs text-gray-600">
-                      {kindLabels[result.kind]}{"detail" in result && result.detail ? ` · ${result.detail}` : ""}
-                    </div>
-                  </div>
-                  {result.kind === "product" &&
-                    <span className="shrink-0 text-xs text-gray-700">₹{result.price.toLocaleString("en-IN")}</span>}
-                </li>
-              ))}
-            </ul>
-            <div role="status" className={results.length ? "sr-only" : "px-4 py-3 text-sm text-gray-600"}>
-              {!state ? "Searching…" : state.error ? "Search is temporarily unavailable. Try again shortly."
-                : !results.length ? "No products or categories found." : `${results.length} suggestions available.`}
-            </div>
-          </div>
-        )}
+        <button
+          type="button"
+          aria-label="Search catalog"
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => {
+            if (results.length) select(results[active] ?? results[0])
+            else inputRef.current?.focus()
+          }}
+          className="grid size-14 shrink-0 place-items-center rounded-full bg-[#292623] text-white shadow-md transition-colors hover:bg-black focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white sm:size-16"
+        >
+          <Search size={24} strokeWidth={1.75} aria-hidden="true" />
+        </button>
       </div>
+      {expanded && (
+        <div className="mt-3 overflow-hidden rounded-2xl bg-white shadow-lg">
+          <ul id={listId} role="listbox" aria-label="Catalog suggestions" aria-busy={!state}
+            className="max-h-80 overflow-y-auto overscroll-contain">
+            {results.map((result, index) => (
+              <li id={`${listId}-${index}`} key={destination(result)} role="option"
+                aria-selected={active === index}
+                onMouseDown={event => event.preventDefault()}
+                onMouseMove={() => setActive(index)}
+                onClick={() => select(result)}
+                className={`flex cursor-pointer items-center gap-3 px-4 py-3 ${active === index ? "bg-orange-50" : ""}`}>
+                {"thumbnail" in result && result.thumbnail &&
+                  <img src={result.thumbnail} alt="" onError={event => { event.currentTarget.hidden = true }}
+                    className="h-9 w-9 shrink-0 rounded object-cover" />}
+                <div className="min-w-0 flex-1">
+                  <div className="break-words text-sm font-semibold text-gray-900">{result.name}</div>
+                  <div className="text-xs text-gray-600">
+                    {kindLabels[result.kind]}{"detail" in result && result.detail ? ` · ${result.detail}` : ""}
+                  </div>
+                </div>
+                {result.kind === "product" &&
+                  <span className="shrink-0 text-xs text-gray-700">₹{result.price.toLocaleString("en-IN")}</span>}
+              </li>
+            ))}
+          </ul>
+          <div role="status" className={results.length ? "sr-only" : "px-4 py-3 text-sm text-gray-600"}>
+            {!state ? "Searching…" : state.error ? "Search is temporarily unavailable. Try again shortly."
+              : !results.length ? "No products or categories found." : `${results.length} suggestions available.`}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

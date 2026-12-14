@@ -1,4 +1,3 @@
-import CatalogAutocomplete from "../components/CatalogAutocomplete";
 import HomeBanner from "../components/HomeBanner";
 import { Link } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
@@ -104,7 +103,6 @@ const Home = () => {
 
   return (
     <div className="min-h-screen w-full bg-[#f7f6f5]">
-      <CatalogAutocomplete />
       <HomeBanner />
       {/* FEATURES */}
       <section className="w-full border-t border-gray-100 bg-white">
