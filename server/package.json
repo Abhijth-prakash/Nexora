@@ -4,10 +4,14 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "test": "node --test",
+    "test": "jest --runInBand",
     "start": "node server.js",
     "dev": "nodemon server.js",
-    "catalog:backfill": "node scripts/backfillCatalog.js"
+    "catalog:backfill": "node scripts/backfillCatalog.js",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --runInBand --coverage",
+    "test:unit": "NEXORA_TEST_SUITE=unit jest --runInBand",
+    "test:integration": "NEXORA_TEST_SUITE=integration jest --runInBand"
   },
   "keywords": [],
   "author": "",
@@ -39,5 +43,10 @@
     "socket.io": "^4.8.4",
     "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0"
+  },
+  "devDependencies": {
+    "jest": "^30.2.0",
+    "mongodb-memory-server": "^10.2.3",
+    "supertest": "^7.1.4"
   }
 }
