@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -26,11 +27,12 @@ const Cancelled = () => {
 
   const { isStale } = useAppSelector((state) => state.userData);
 
+  const [ready, setReady] = useState(false);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      dispatch(getOrders({ page, search }));
+      void dispatch(getOrders({ page, search })).finally(() => setReady(true));
     }, 300);
 
     return () => clearTimeout(timer);
@@ -184,16 +186,8 @@ const Cancelled = () => {
               </div>
 
               {/* LOADING */}
-              {loading && (
-                <div className="mt-6 flex flex-1 flex-col items-center justify-center gap-3 py-20">
-                  <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-red-100 border-t-red-500" />
-                  <p className="text-sm text-gray-400">
-                    Loading cancelled orders...
-                  </p>
-                </div>
-              )}
+              {(!ready || loading) && !cancelledOrders.length && <ListSkeleton label="Loading cancelled orders" image />}
 
-              {/* ERROR */}
               {!loading && ordererrors && (
                 <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-xl border border-red-100 px-6 py-16 text-center">
                   <XCircle size={30} className="text-red-500" />
@@ -219,7 +213,7 @@ const Cancelled = () => {
               )}
 
               {/* EMPTY STATE */}
-              {!loading && !ordererrors && cancelledOrders.length === 0 && (
+              {ready && !loading && !ordererrors && cancelledOrders.length === 0 && (
                 <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 px-6 py-20 text-center">
                   <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50">
                     <Ban size={28} className="text-red-500" />
@@ -245,7 +239,7 @@ const Cancelled = () => {
               )}
 
               {/* CANCELLED ORDERS */}
-              {!loading && !ordererrors && cancelledOrders.length > 0 && (
+              {!ordererrors && cancelledOrders.length > 0 && (
                 <>
                   <div className="mt-6 space-y-4">
                     {cancelledOrders.map((order) => {

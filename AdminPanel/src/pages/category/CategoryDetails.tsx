@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import { useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { useEffect, useState } from "react";
@@ -13,6 +14,8 @@ const CategoryDetails = () => {
 
   const {
     category,
+    loading,
+    error,
     subCategories,
     fetchByid,
     Catid,
@@ -136,6 +139,12 @@ const CategoryDetails = () => {
       }
     }
   }, [id, dispatch]);
+
+  if (id && category?._id !== id && (loading || !error)) {
+    return <main className="min-h-screen bg-[#faf7f5] px-4 py-6 sm:px-6 lg:px-8">
+      <DetailSkeleton label="Loading category details" />
+    </main>;
+  }
 
   return (
     <div className="min-h-screen w-full bg-[#faf7f5] px-4 py-6 sm:px-6 lg:px-8">

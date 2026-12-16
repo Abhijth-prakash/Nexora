@@ -1,4 +1,5 @@
-import React, { useEffect } from "react";
+import { DetailSkeleton } from "../../loading/skeleton"
+import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { getCouponById } from "../../redux/features/CouponSlice";
@@ -53,14 +54,9 @@ const CouponDetails = () => {
 
   if (loading && !Coupon) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[#f8f9fc]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-100 border-t-orange-500" />
-          <p className="text-sm font-medium text-slate-500">
-            Loading coupon details...
-          </p>
-        </div>
-      </div>
+      <main className="min-h-screen w-full bg-[#f8f9fc] px-4 py-5 sm:px-6 lg:px-10">
+        <DetailSkeleton label="Loading coupon details" />
+      </main>
     );
   }
 

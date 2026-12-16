@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react"
 import { addPage, getUser, minusPage } from "../../redux/features/userSlice"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
@@ -66,10 +67,11 @@ const filters = [
 const ViewUsers = () => {
   const dispatch = useAppDispatch()
 
-  const { user, page, pages, loading, lastQuery } = useAppSelector(
+  const { user, page, pages, loading, lastQuery, error } = useAppSelector(
     (state) => state.UsersData
   )
 
+  const busy = loading || (!lastQuery && !error)
   const [showBlockuser, setShowBlockuser] = useState(false)
   const [banned, setBanned] = useState(false)
   const [search, setSearch] = useState("")
@@ -247,23 +249,10 @@ const ViewUsers = () => {
 
             <div className="flex min-h-[280px] flex-col">
               {/* Loading */}
-              {loading && (
-                <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-24">
-                  <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-orange-100 border-t-orange-500" />
-
-                  <div className="text-center">
-                    <p className="text-sm font-semibold text-slate-700">
-                      Loading users
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Please wait while accounts are fetched.
-                    </p>
-                  </div>
-                </div>
-              )}
+              {busy && !user.length && <ListSkeleton label="Loading users" columns={{ count: 4, className: `md:grid ${columns}` }} image />}
 
               {/* Empty state */}
-              {!loading && user.length === 0 && (
+              {!busy && user.length === 0 && (
                 <div className="flex flex-1 flex-col items-center justify-center px-5 py-20 text-center">
                   <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 text-orange-400 ring-8 ring-orange-50/60">
                     <Icon className="h-7 w-7" strokeWidth={1.7}>
@@ -282,7 +271,7 @@ const ViewUsers = () => {
               )}
 
               {/* Users */}
-              {!loading && user.length > 0 && (
+              {user.length > 0 && (
                 <div className="flex flex-col divide-y divide-slate-100">
                   {user
                     .filter((item) =>

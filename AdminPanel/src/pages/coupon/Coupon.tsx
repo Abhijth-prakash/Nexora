@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 import React, { useEffect, useState } from "react";
 import CouponForm from "./CouponForm";
 import {
@@ -13,6 +14,7 @@ import CouponDelete from "./CouponDelete";
 import { Link } from "react-router-dom";
 
 const Coupon = () => {
+  const [fetched, setFetched] = useState(false);
   const [form, setForm] = useState(false);
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -45,7 +47,7 @@ const Coupon = () => {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      dispatch(getCoupons({ page, search, filter, limit }));
+      void dispatch(getCoupons({ page, search, filter, limit })).finally(() => setFetched(true));
     }, 300);
 
     return () => clearTimeout(timer);
@@ -236,18 +238,8 @@ const Coupon = () => {
             </div>
 
             <div className="flex min-h-[260px] flex-col">
-              {loading ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-20">
-                  <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-orange-100 border-t-orange-500" />
-                  <div className="text-center">
-                    <p className="text-sm font-semibold text-slate-700">
-                      Loading coupons
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Please wait while coupons are fetched.
-                    </p>
-                  </div>
-                </div>
+              {(!fetched || loading) && !Coupons?.length ? (
+                <ListSkeleton label="Loading coupons" columns={{ count: 8, className: "xl:grid-cols-[1.5fr_1fr_1.2fr_1.3fr_0.6fr_0.9fr_0.8fr_1.2fr]" }} />
               ) : error ? (
                 <div className="flex flex-1 items-center justify-center px-5 py-16 text-center">
                   <p className="text-sm font-medium text-red-600">

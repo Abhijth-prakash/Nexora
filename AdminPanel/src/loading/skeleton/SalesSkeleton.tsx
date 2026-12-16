@@ -1,13 +1,10 @@
-const Skeleton = ({ className = "" }: { className?: string }) => (
-  <div className={`rounded-md bg-gray-200 ${className}`} />
-);
-
+import { Skeleton } from "./Skeleton"
+import { StatSkeleton } from "./DashboardSkeletons"
 const SalesSkeleton = () => {
   const barHeights = [35, 60, 45, 80, 55, 90, 40, 70, 50, 85, 65, 45];
 
   return (
     <div
-      className="motion-safe:animate-pulse"
       role="status"
       aria-label="Loading sales report"
       aria-busy="true"
@@ -20,8 +17,7 @@ const SalesSkeleton = () => {
             className="rounded-2xl border border-gray-200 bg-white px-5 py-4"
           >
             <Skeleton className="h-3 w-24 max-w-full" />
-            <Skeleton className="mt-3 h-8 w-28 max-w-full" />
-            <Skeleton className="mt-3 h-3 w-20 max-w-full" />
+            <StatSkeleton />
           </div>
         ))}
       </div>

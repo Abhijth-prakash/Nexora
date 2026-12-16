@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { CategorySchema, type categoryData } from "../../utils/validation"
@@ -22,7 +23,7 @@ export type props = {
 const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
     const dispatch = useAppDispatch()
 
-    const { categories } = useAppSelector(
+    const { categories, error } = useAppSelector(
         state => state.categoryData
     )
 
@@ -30,12 +31,13 @@ const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
         editid &&
         categories.find(item => item._id === editid)
 
+    const [ready, setReady] = useState(false)
     const [image, setImage] = useState<File | null>(null)
     const [preview, setPreview] = useState<string>("")
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     useEffect(() => {
-        dispatch(getCategories({ page, search, filter }))
+        void dispatch(getCategories({ page, search, filter })).finally(() => setReady(true))
     }, [])
 
     const {
@@ -176,7 +178,12 @@ const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
                     </div>
 
                     {/* Form */}
-                    <form
+                    {editid && !category ? (
+                        <div className="p-6">
+                            {ready ? <p role="alert" className="text-red-700">{error || "Category unavailable."}</p>
+                                : <DetailSkeleton label="Loading category form" layout="form" />}
+                        </div>
+                    ) : <form
                         onSubmit={handleSubmit(handleData)}
                         className="px-6 py-6 sm:px-8"
                     >
@@ -329,7 +336,7 @@ const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
                             </button>
 
                         </div>
-                    </form>
+                    </form>}
                 </div>
             </div>
         </div>

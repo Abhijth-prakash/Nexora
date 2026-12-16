@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import React, { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -170,11 +171,13 @@ const Order = () => {
   // items for which a return was sent in this session
   const [returnSentIds, setReturnSentIds] = useState<string[]>([]);
 
+  const [detailRequested, setDetailRequested] = useState(false);
+  const hasCachedList = Boolean(orders?.length);
   useEffect(() => {
-    if (!orders || orders.length === 0) {
-      dispatch(getOrders({ page: 1, search: "" }));
+    if (!hasCachedList) {
+      void dispatch(getOrders({ page: 1, search: "" })).finally(() => setDetailRequested(true));
     }
-  }, [dispatch, orders]);
+  }, [dispatch, hasCachedList]);
 
   useEffect(() => {
     if (isStale) {
@@ -304,14 +307,9 @@ const Order = () => {
   };
 
   // Loading state
-  if (loading && (!orders || orders.length === 0)) {
+  if ((loading || !detailRequested) && !hasCachedList) {
     return (
-      <div className="min-h-screen w-full flex items-center justify-center bg-gray-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-9 h-9 border-4 border-orange-500 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-gray-500">Loading order details...</p>
-        </div>
-      </div>
+      <main className="mx-auto max-w-7xl px-4 py-8"><DetailSkeleton label="Loading order details" /></main>
     );
   }
 

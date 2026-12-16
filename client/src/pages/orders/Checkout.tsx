@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -349,8 +350,8 @@ const Checkout = () => {
                     );
                   })}
                 </div>
-              ) : addressLoading ? (
-                <p className="mt-6 text-sm text-gray-500" role="status">Loading addresses…</p>
+              ) : (addressLoading || (!addressesFetched && !addressError)) ? (
+                <ListSkeleton label="Loading checkout addresses" count={2} />
               ) : addressesFetched ? (
                 <div className="mt-6 rounded-xl border border-dashed border-gray-300 px-5 py-10 text-center">
                   <div className="text-3xl">🏠</div>

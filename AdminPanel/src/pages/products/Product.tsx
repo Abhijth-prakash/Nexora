@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import ProductForm from "./ProductForm";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -16,7 +17,7 @@ const Product = () => {
   // Hooks
   const dispatch = useAppDispatch();
 
-  const { products, page, totalPages, lastQuery } = useAppSelector(
+  const { products, page, totalPages, lastQuery, loading, error } = useAppSelector(
     (state) => state.productData
   );
   const { categories } = useAppSelector((state) => state.categoryData);
@@ -87,6 +88,7 @@ const Product = () => {
     }
   }, [page, search, sort, filter]);
 
+  const loadingProducts = !products?.length && (loading || (!lastQuery && !error));
   const listItems = products?.map((item) => (
     <tr
       key={item._id}
@@ -362,10 +364,11 @@ const Product = () => {
                   </tr>
                 </thead>
 
-                <tbody>
+                <tbody aria-busy={loadingProducts}>
+                  {loadingProducts && <TableRowsSkeleton columns={7} image />}
                   {listItems}
 
-                  {products?.length === 0 && (
+                  {!loadingProducts && products?.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-5 py-16 text-center">
                         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400">

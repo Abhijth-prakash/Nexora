@@ -1,13 +1,14 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import { Link, useParams } from "react-router-dom";
 import { useAppSelector } from "../../redux/hooks";
 import AdminSidebar from "../../components/Adminsidebar";
 import {
   ArrowLeft,
-  RefreshCw,
   Package,
   CalendarDays,
   CheckCircle2,
   Clock,
+  RefreshCw,
   XCircle,
   Wallet,
   User,
@@ -85,16 +86,11 @@ const RetunDetails = () => {
 
   if (loading && !returnRequest) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f8f8f8]">
-        <div className="text-center">
-          <RefreshCw
-            size={30}
-            className="mx-auto animate-spin text-[#ff5a1f]"
-          />
-          <p className="mt-3 text-sm font-medium text-gray-500">
-            Loading return details...
-          </p>
-        </div>
+      <div className="flex min-h-screen bg-[#f8f9fc]">
+        <AdminSidebar />
+        <main className="min-w-0 flex-1 p-5 sm:p-8">
+          <DetailSkeleton label="Loading return details" layout="record" />
+        </main>
       </div>
     );
   }

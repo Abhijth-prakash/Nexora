@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -52,7 +53,7 @@ const ProductForm = ({ onClose, editId }: props) => {
     (state) => state.categoryData
   );
 
-  const { product } = useAppSelector((state) => state.productData);
+  const { product, loading: productLoading, error: productError } = useAppSelector((state) => state.productData);
 
   const [category, setCategory] = useState("");
   const [subcategory, setSubCategory] = useState("");
@@ -375,7 +376,12 @@ const ProductForm = ({ onClose, editId }: props) => {
         </header>
 
         {/* Scrollable form area */}
-        <form
+        {editId && product?._id !== editId ? (
+          <div className="p-5 sm:p-8">
+            {productLoading || !productError ? <DetailSkeleton label="Loading product form" layout="form" />
+              : <p role="alert" className="text-red-700">{productError}</p>}
+          </div>
+        ) : <form
           onSubmit={handleSubmit(dataHandle)}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8"
         >
@@ -765,7 +771,7 @@ const ProductForm = ({ onClose, editId }: props) => {
               />
             </div>
           </footer>
-        </form>
+        </form>}
       </div>
     </div>
   );

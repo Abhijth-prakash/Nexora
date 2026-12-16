@@ -10,7 +10,7 @@ const Login = () => {
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(LoginSchema),
   });
@@ -488,9 +488,11 @@ const Login = () => {
                   {/* Sign In Button */}
                   <button
                     type="submit"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
                     className="w-full h-11 bg-[#ff634d] hover:bg-[#e84d38] hover:shadow-lg hover:shadow-[#ff634d]/20 hover:-translate-y-0.5 active:translate-y-0 text-white text-xs font-semibold rounded-md transition-all duration-200"
                   >
-                    Sign In →
+                    {isSubmitting ? "Signing in…" : "Sign In →"}
                   </button>
 
                 </form>

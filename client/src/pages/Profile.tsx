@@ -1,3 +1,4 @@
+import { Skeleton } from "../loading/skeleton"
 import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { resendOtp, UserProfile } from "../redux/features/userSlice";
@@ -29,7 +30,7 @@ const Profile = () => {
     (state) => state.userData
   );
 
-  const isLoading = !user && !error;
+  const isLoading = isStale && !user && !error;
 
   useEffect(() => {
     if (isStale) {
@@ -153,7 +154,7 @@ const Profile = () => {
 
                     <div className="min-w-0">
                       {isLoading ? (
-                        <div className="h-7 w-48 animate-pulse rounded bg-gray-200" />
+                        <div role="status" aria-busy="true" aria-label="Loading profile"><Skeleton className="h-7 w-48" /></div>
                       ) : (
                         <h2 className="truncate text-2xl font-bold text-gray-900">
                           {user?.name || "Welcome back"}
@@ -323,17 +324,15 @@ const Profile = () => {
                           Full Name
                         </p>
 
-                        <p
+                        {isLoading ? <Skeleton variant="text" className="mt-3 w-32" /> : <p
                           className={`mt-2 break-words text-lg font-semibold ${
                             !user?.name
                               ? "font-normal italic text-gray-400"
                               : "text-gray-900"
                           }`}
                         >
-                          {isLoading
-                            ? "Loading…"
-                            : user?.name || "Not set"}
-                        </p>
+                          {user?.name || "Not set"}
+                        </p>}
                       </div>
 
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100">
@@ -363,17 +362,15 @@ const Profile = () => {
                           Email Address
                         </p>
 
-                        <p
+                        {isLoading ? <Skeleton variant="text" className="mt-3 w-32" /> : <p
                           className={`mt-2 break-words text-lg font-semibold ${
                             !user?.email
                               ? "font-normal italic text-gray-400"
                               : "text-gray-900"
                           }`}
                         >
-                          {isLoading
-                            ? "Loading…"
-                            : user?.email || "Not set"}
-                        </p>
+                          {user?.email || "Not set"}
+                        </p>}
                       </div>
 
                       <div className="ml-4 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100">

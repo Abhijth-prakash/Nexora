@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -24,6 +25,7 @@ const Cart = () => {
 
   const {
     cartItems,
+    loading,
     subtotal,
     totalItems,
     guestItems,
@@ -312,7 +314,9 @@ const Cart = () => {
           </p>
         </div>
 
-        {!items || items.length === 0 ? (
+        {(isStale || (logged && loading)) && !items?.length ? (
+          <DetailSkeleton label="Loading cart" layout="checkout" />
+        ) : !items || items.length === 0 ? (
           <div className="rounded-2xl border border-gray-200 bg-white px-6 py-16 text-center shadow-sm">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-gray-100 text-4xl">
               🛍️

@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "../../loading/skeleton"
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -15,6 +16,7 @@ import {
 import type {
   AdminBanner,
   AdminBannerQuery,
+  AdminBannerList,
 } from "../../utils/apiTypes";
 import BannerForm from "./BannerForm";
 
@@ -31,14 +33,15 @@ const initialQuery: AdminBannerQuery = {
 const Banners = () => {
   const dispatch = useAppDispatch();
 
-  const { result: listResult, error: listError } =
+  const { error: listError, requestId } =
     useAppSelector((state) => state.banners);
 
   const [query, setQuery] = useState(initialQuery);
   const [search, setSearch] = useState("");
   const [revision, reload] = useState(0);
 
-  const [allowed, setAllowed] = useState(false);
+  const [lastSuccess, setLastSuccess] = useState<{ query: AdminBannerQuery; result: AdminBannerList }>();
+  const allowed = Boolean(lastSuccess);
   const [denied, setDenied] = useState(false);
 
   const [dialog, setDialog] =
@@ -55,11 +58,13 @@ const Banners = () => {
 
   // Fetch banners
   useEffect(() => {
+    let current = true;
     const request = dispatch(getBanners(query));
 
     void request.then((action) => {
+      if (!current) return;
       if (getBanners.fulfilled.match(action)) {
-        setAllowed(true);
+        setLastSuccess({ query, result: action.payload });
 
         const lastPage = Math.max(
           1,
@@ -83,7 +88,10 @@ const Banners = () => {
       }
     });
 
-    return () => request.abort();
+    return () => {
+      current = false;
+      request.abort();
+    };
   }, [dispatch, query, revision]);
 
   // Dialog management
@@ -173,7 +181,10 @@ const Banners = () => {
     }
   };
 
-  const result = allowed ? listResult : null;
+  const previousQuery = lastSuccess?.query;
+  const matchesQuery = previousQuery?.page === query.page &&
+    previousQuery.search === query.search && previousQuery.filter === query.filter;
+  const result = matchesQuery ? lastSuccess?.result ?? null : null;
 
   const visibilityAction =
     dialog?.type === "visibility" &&
@@ -377,25 +388,9 @@ const Banners = () => {
                   </tr>
                 </thead>
 
-                <tbody>
+                <tbody aria-busy={Boolean(requestId) || (!result && !listError)}>
 
-                  {/* Loading state - only inside table */}
-                  {!result && !listError && (
-                    <tr>
-                      <td colSpan={4} className="px-5 py-16">
-                        <div
-                          role="status"
-                          className="flex flex-col items-center justify-center"
-                        >
-                          <div className="mb-4 h-8 w-8 animate-spin rounded-full border-4 border-orange-100 border-t-orange-500" />
-
-                          <p className="text-sm font-medium text-slate-500">
-                            Loading banners...
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
+                  {!result && !listError && <TableRowsSkeleton columns={4} image />}
 
                   {/* Error state */}
                   {listError && (

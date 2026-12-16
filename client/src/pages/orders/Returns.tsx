@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -202,20 +203,6 @@ const ProgressBar = ({ status }: { status?: string }) => {
   );
 };
 
-const SkeletonCard = () => (
-  <div className="flex animate-pulse gap-5 rounded-2xl border border-gray-100 bg-white p-5">
-    <div className="h-28 w-28 shrink-0 rounded-xl bg-gray-100 sm:h-32 sm:w-32" />
-    <div className="flex-1 space-y-3 py-1">
-      <div className="h-4 w-1/3 rounded bg-gray-100" />
-      <div className="h-3 w-1/4 rounded bg-gray-100" />
-      <div className="h-3 w-2/3 rounded bg-gray-100" />
-      <div className="h-3 w-1/2 rounded bg-gray-100" />
-    </div>
-  </div>
-);
-
-/* ---------- page ---------- */
-
 const Returns = () => {
   const dispatch = useAppDispatch();
   const { returns, loading, ordererrors } = useAppSelector(
@@ -223,10 +210,11 @@ const Returns = () => {
   );
   const { isStale } = useAppSelector((state) => state.userData);
 
+  const [ready, setReady] = useState(false);
   const [filter, setFilter] = useState("all");
 
   useEffect(() => {
-    dispatch(getUserReturns());
+    void dispatch(getUserReturns()).finally(() => setReady(true));
   }, [dispatch]);
 
   useEffect(() => {
@@ -255,7 +243,7 @@ const Returns = () => {
     return list.filter((r) => active.statuses.includes(r.status));
   }, [list, filter]);
 
-  const showList = !loading && !ordererrors && list.length > 0;
+  const showList = !ordererrors && list.length > 0;
 
   return (
     <div className="min-h-screen bg-[#f6f6f6] text-[#111111]">
@@ -332,15 +320,8 @@ const Returns = () => {
               )}
 
               {/* LOADING */}
-              {loading && (
-                <div className="mt-6 space-y-4">
-                  <SkeletonCard />
-                  <SkeletonCard />
-                  <SkeletonCard />
-                </div>
-              )}
+              {(!ready || loading) && !list.length && <ListSkeleton label="Loading returns" image />}
 
-              {/* ERROR */}
               {!loading && ordererrors && (
                 <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-red-100 bg-white px-6 py-16 text-center">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
@@ -363,7 +344,7 @@ const Returns = () => {
               )}
 
               {/* EMPTY */}
-              {!loading && !ordererrors && list.length === 0 && (
+              {ready && !loading && !ordererrors && list.length === 0 && (
                 <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-24 text-center">
                   <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-[#fff1eb]">
                     <Undo2 size={34} className="text-[#ff5a1f]" />

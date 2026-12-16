@@ -1,3 +1,4 @@
+import { Skeleton, ChartSkeleton, StatSkeleton } from "../loading/skeleton"
 import { useEffect, useMemo } from "react"
 import { Link } from "react-router-dom"
 import { useDispatch } from "react-redux"
@@ -67,9 +68,6 @@ const LOW_STOCK = 10
 /* Small pieces                                                        */
 /* ------------------------------------------------------------------ */
 
-const Skeleton = ({ className = "" }: { className?: string }) => (
-  <div className={`animate-pulse rounded-md bg-gray-100 ${className}`} />
-)
 
 const iconProps = {
   className: "h-5 w-5",
@@ -99,10 +97,7 @@ const StatCard = ({
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{label}</p>
         {loading ? (
-          <>
-            <Skeleton className="mt-3 h-8 w-24" />
-            <Skeleton className="mt-3 h-3 w-28" />
-          </>
+          <StatSkeleton />
         ) : (
           <>
             <h2 className="mt-2 text-3xl font-bold text-gray-900">{value}</h2>
@@ -138,16 +133,18 @@ const Dashboard = () => {
 
   const {
     orders: ordersList,
-    loading: ordersLoading,
+    loading: ordersPending,
+    lastQuery: ordersQuery,
+    error: ordersError,
     totalOrders: ordersTotal,
     stats,
   } = useAppSelector((state) => state.orderData)
 
-  const { products: productsList, lastQuery: productsLastQuery } = useAppSelector(
+  const { products: productsList, lastQuery: productsLastQuery, loading: productsPending, error: productsError } = useAppSelector(
     (state) => state.productData
   )
 
-  const { user: usersList, loading: usersLoading } = useAppSelector(
+  const { user: usersList, loading: usersPending, lastQuery: usersQuery, error: usersError } = useAppSelector(
     (state) => state.UsersData
   )
 
@@ -161,8 +158,9 @@ const Dashboard = () => {
   const users = useMemo(() => toArray<BaseUser>(usersList), [usersList])
   const products = useMemo(() => toArray<BaseProduct>(productsList), [productsList])
 
-  // The products slice has no `loading`, so treat "nothing fetched yet" as loading
-  const productsLoading = !productsLastQuery && products.length === 0
+  const ordersLoading = !orders.length && (ordersPending || (!ordersQuery && !ordersError))
+  const usersLoading = !users.length && (usersPending || (!usersQuery && !usersError))
+  const productsLoading = !products.length && (productsPending || (!productsLastQuery && !productsError))
 
   /* ---------- derived numbers ---------- */
 
@@ -375,7 +373,7 @@ const Dashboard = () => {
               <CardHeader title="Order Status" sub="Breakdown of loaded orders" />
               <div className="space-y-4 p-6">
                 {ordersLoading &&
-                  Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-6 w-full" />)}
+                  <ChartSkeleton label="Loading order status chart" />}
 
                 {!ordersLoading && statusBreakdown.length === 0 && (
                   <p className="py-4 text-center text-sm text-gray-400">No data yet.</p>

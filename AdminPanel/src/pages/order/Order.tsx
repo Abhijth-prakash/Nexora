@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -365,15 +366,7 @@ const Order = () => {
 
   const renderBody = () => {
     if (loading && !order) {
-      return (
-        <div className="rounded-3xl border border-gray-100 bg-white px-6 py-24 text-center shadow-sm">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff1eb]">
-            <Package size={25} className="animate-pulse text-[#ff5a1f]" />
-          </div>
-          <p className="mt-5 text-sm font-semibold text-gray-800">Loading order</p>
-          <p className="mt-1 text-xs text-gray-400">Please wait a moment...</p>
-        </div>
-      );
+      return <DetailSkeleton label="Loading order details" />;
     }
 
     if (error && !order) {

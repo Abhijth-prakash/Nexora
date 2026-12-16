@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
@@ -15,6 +16,8 @@ import AdminSidebar from "../../components/Adminsidebar"
 const Category = () => {
   const {
     categories,
+    loading,
+    error,
     lastQuery,
     page,
     totalPages,
@@ -390,7 +393,9 @@ const Category = () => {
                 </div>
 
                 {/* Categories */}
-                {categories.length > 0 ? (
+                {!categories.length && (loading || (!lastQuery && !error)) ? (
+                  <ListSkeleton label="Loading categories" columns={{ count: 5, className: "md:grid-cols-5" }} image />
+                ) : categories.length > 0 ? (
                   <ul>{listItems}</ul>
                 ) : (
                   <div className="flex min-h-[320px] flex-col items-center justify-center px-6 text-center">

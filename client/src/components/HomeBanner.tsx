@@ -1,3 +1,4 @@
+import { BannerSkeleton } from "../loading/skeleton"
 
 import { useEffect, useState } from "react";
 import {
@@ -95,15 +96,7 @@ const HomeBanner = () => {
 
   // Loading skeleton
   if (status === "idle" || status === "loading") {
-    return (
-      <section
-        aria-busy="true"
-        aria-label="Loading banners"
-        className="w-full bg-white"
-      >
-        <div className="aspect-[3/1] w-full animate-pulse bg-gray-100" />
-      </section>
-    );
+    return <BannerSkeleton />;
   }
 
   // Do not show static content if banners are unavailable

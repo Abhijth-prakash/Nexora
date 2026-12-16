@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../loading/skeleton"
 import { useParams, useSearchParams } from "react-router-dom"
 import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../redux/hooks'
@@ -9,10 +10,11 @@ const CategorySidebar = () => {
   const { slug } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
   const routeSubCategory = searchParams.get("subCategory")
+  const [categoriesReady, setCategoriesReady] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
 
   useEffect(() => {
-    dispatch(getCategoryTree())
+    void dispatch(getCategoryTree()).finally(() => setCategoriesReady(true))
   }, [dispatch])
 
   // only set after the user clicks a category
@@ -22,6 +24,7 @@ const CategorySidebar = () => {
     <div className="w-full rounded-lg border border-gray-200 bg-white p-4">
       <h2 className="mb-3 px-1 text-sm font-semibold text-gray-900">Categories</h2>
 
+      {!categoriesReady && !categoryTree.length && <ListSkeleton label="Loading category filters" count={3} />}
       <ul className="space-y-1">
         {categoryTree.map(c => {
           const isActive = active?._id === c._id

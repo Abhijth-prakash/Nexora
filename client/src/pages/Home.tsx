@@ -1,7 +1,8 @@
+import { ProductCardsSkeleton } from "../loading/skeleton"
 import HomeBanner from "../components/HomeBanner";
 import { Link } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UserProfile } from "../redux/features/userSlice";
 import { getCategories, getProducts } from "../redux/features/productSlice";
 import { getCart, mergeGuestCart, setGuestItems } from "../redux/features/cartSlice";
@@ -20,6 +21,8 @@ const Home = () => {
   const { products, page, brand, category, subCategory, categories } =
     useAppSelector((state) => state.productData);
   const dispatch = useAppDispatch();
+  const [categoriesReady, setCategoriesReady] = useState(false);
+  const [productsReady, setProductsReady] = useState(false);
   const mergeStarted = useRef(false);
 
   useEffect(() => {
@@ -48,9 +51,9 @@ const Home = () => {
 
   useEffect(() => {
     const limit = 6;
-    dispatch(getCategories(limit));
+    void dispatch(getCategories(limit)).finally(() => setCategoriesReady(true));
     dispatch(getProducts({ limit, slug: "", page, brand, category, subCategory,
-      minprice: 0, maxprice: 0, sort: "" }));
+      minprice: 0, maxprice: 0, sort: "" })).finally(() => setProductsReady(true));
   }, [dispatch]);
 
   const renderStars = (rating: number) => {
@@ -116,7 +119,8 @@ const Home = () => {
           <h2 className="text-lg font-bold text-gray-900">Shop by Categories</h2>
           <Link to="/" className="text-[11px] text-gray-400 hover:text-[#ff624d]">View All Categories →</Link>
         </div>
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">{categoryList}</ul>
+        {!categoriesReady && !categories?.length ? <ProductCardsSkeleton category /> :
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">{categoryList}</ul>}
       </section>
       {/* NEW ARRIVALS */}
       <section className="w-full bg-white px-6 pb-12 lg:px-16">
@@ -124,7 +128,8 @@ const Home = () => {
           <h2 className="text-lg font-bold text-gray-900">New Arrivals</h2>
           <Link to="/" className="text-[11px] text-gray-400 hover:text-[#ff624d]">View All New Arrivals →</Link>
         </div>
-        <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{productList}</ul>
+        {!productsReady && !products?.length ? <ProductCardsSkeleton className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6" /> :
+          <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{productList}</ul>}
       </section>
     </div>
   );

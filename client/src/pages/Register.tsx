@@ -9,7 +9,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import { toast } from 'react-toastify'
 
 const Register = () => {
-  const { register, handleSubmit, formState: { errors } } = useForm<RegisterData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<RegisterData>({
     resolver: zodResolver(registerSchema)
   })
 
@@ -434,7 +434,9 @@ const Register = () => {
             {/* ================= SUBMIT ================= */}
             <input
               type="submit"
-              value="Create Account"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+              value={isSubmitting ? "Creating account…" : "Create Account"}
               className="
                 w-full
                 h-13

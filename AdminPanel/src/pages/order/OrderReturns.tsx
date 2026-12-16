@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "../../loading/skeleton"
 
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -60,7 +61,7 @@ const OrderReturns = () => {
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [returnUpdatingId, setReturnUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -331,15 +332,6 @@ const OrderReturns = () => {
           </div>
 
           {/* LOADING */}
-          {loading && (
-            <div className="flex flex-col items-center justify-center gap-3 py-20">
-              <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-orange-100 border-t-[#ff5a1f]" />
-
-              <p className="text-sm text-gray-400">
-                Loading return requests...
-              </p>
-            </div>
-          )}
 
           {/* EMPTY STATE */}
           {!loading && filteredReturns.length === 0 && (
@@ -359,7 +351,7 @@ const OrderReturns = () => {
           )}
 
           {/* RETURNS TABLE */}
-          {!loading && filteredReturns.length > 0 && (
+          {(loading || filteredReturns.length > 0) && (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[900px] text-left">
 
@@ -390,7 +382,8 @@ const OrderReturns = () => {
                   </tr>
                 </thead>
 
-                <tbody>
+                <tbody aria-busy={loading && !filteredReturns.length}>
+                  {loading && !filteredReturns.length && <TableRowsSkeleton columns={7} />}
                   {filteredReturns.map((item: any) => {
                     const order =
                       typeof item.order === "object"
@@ -546,7 +539,7 @@ const OrderReturns = () => {
           )}
 
           {/* FOOTER */}
-          {!loading && filteredReturns.length > 0 && (
+          {filteredReturns.length > 0 && (
             <div className="mt-4 border-t border-gray-100 pt-4">
               <p className="text-[11px] text-[#8a7568]">
                 Showing {filteredReturns.length} of {totalReturns} return requests

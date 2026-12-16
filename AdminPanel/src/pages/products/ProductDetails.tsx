@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getProductbyid } from "../../redux/features/ProductSlice";
@@ -55,7 +56,7 @@ const ProductDetails = () => {
   const navigate = useNavigate();
   const { id } = useParams();
 
-  const { product, productId } = useAppSelector((state) => state.productData);
+  const { product, productId, loading, error } = useAppSelector((state) => state.productData);
   const [form, setForm] = useState(false);
   const [category, setCategory] = useState("");
   const [remove, setRemove] = useState(false);
@@ -93,13 +94,12 @@ const ProductDetails = () => {
     setVariantId("");
   };
 
-  if (!product) {
+  if (!product || product._id !== id) {
     return (
-      <div className="flex min-h-[60vh] w-full items-center justify-center bg-gray-50">
-        <p className="text-sm font-medium text-gray-500">
-          Loading product details...
-        </p>
-      </div>
+      <main className="min-h-screen bg-[#f8f9fb] px-4 py-6 sm:px-6 lg:px-8">
+        {loading || !error ? <DetailSkeleton label="Loading product details" layout="product" />
+          : <p role="alert" className="rounded-xl bg-white p-6 text-red-700">{error}</p>}
+      </main>
     );
   }
 

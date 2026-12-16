@@ -1,3 +1,4 @@
+import { TableRowsSkeleton } from "../../loading/skeleton"
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -192,6 +193,7 @@ const Orders = () => {
   };
 
   const totalPages = pages ?? 1;
+  const initialLoading = loading || (!lastQuery && !error);
   const list = (orders || []) as Baseorder[];
   const from = totalOrders === 0 ? 0 : (page - 1) * PAGE_LIMIT + 1;
   const to = Math.min(page * PAGE_LIMIT, totalOrders);
@@ -321,12 +323,6 @@ const Orders = () => {
             </p>
           </div>
 
-          {loading && (
-            <div className="flex flex-col items-center justify-center gap-3 py-20">
-              <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-orange-100 border-t-[#ff5a1f]" />
-              <p className="text-sm text-gray-400">Loading orders...</p>
-            </div>
-          )}
 
           {!loading && error && (
             <div className="py-16 text-center">
@@ -344,7 +340,7 @@ const Orders = () => {
             </div>
           )}
 
-          {!loading && !error && list.length === 0 && (
+          {!initialLoading && !error && list.length === 0 && (
             <div className="py-20 text-center text-sm text-gray-400">
               {hasFilters
                 ? "No orders match your search or filters."
@@ -352,7 +348,7 @@ const Orders = () => {
             </div>
           )}
 
-          {!loading && !error && list.length > 0 && (
+          {((initialLoading && !list.length) || (!error && list.length > 0)) && (
             <>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[920px] text-left">
@@ -369,7 +365,8 @@ const Orders = () => {
                     </tr>
                   </thead>
 
-                  <tbody>
+                  <tbody aria-busy={initialLoading && !list.length}>
+                  {initialLoading && !list.length && <TableRowsSkeleton columns={8} />}
                     {list.map((order) => {
                       const badge = paymentBadge(order.paymentStatus);
                       const orderStatus = order.orderStatus || "confirmed";

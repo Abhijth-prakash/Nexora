@@ -1,3 +1,4 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect } from "react"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
 import { editProfile, UserProfile } from "../../redux/features/userSlice"
@@ -70,7 +71,7 @@ const EditProfile = () => {
             </div>
 
             {/* Form card */}
-            <form
+            {isStale && !user ? <DetailSkeleton label="Loading profile form" layout="form" /> : <form
                 onSubmit={handleSubmit(dataHandle)}
                 className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8"
             >
@@ -167,7 +168,7 @@ const EditProfile = () => {
                         {isSubmitting ? "Saving..." : "Save changes"}
                     </button>
                 </div>
-            </form>
+            </form>}
         </div>
     </div>
   )

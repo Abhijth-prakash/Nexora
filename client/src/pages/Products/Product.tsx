@@ -1,3 +1,4 @@
+import { DetailSkeleton, ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from "react-toastify"
@@ -65,15 +66,20 @@ const ReviewItem = ({ r }: { r: BaseReview }) => {
 const Product = () => {
   const { id } = useParams()
   const dispatch = useAppDispatch()
-  const { product, reviews } = useAppSelector(state => state.productData)
+  const { product: storeProduct, reviews } = useAppSelector(state => state.productData)
   const { logged, user, isStale } = useAppSelector(state => state.userData)
   const navigate = useNavigate()
+
+  const [cachedProduct, setCachedProduct] = useState(() => storeProduct?._id === id ? storeProduct : null)
+  const product = storeProduct?._id === id ? storeProduct : cachedProduct?._id === id ? cachedProduct : null
 
   const [searchParams, setSearchParams] = useSearchParams()
   const variantId = searchParams.get("variant")
   const selectedVariant = product?._id === id
     ? product?.variants?.find(variant => variant._id === variantId) ?? null
     : null
+  const [reviewsRequest, setReviewsRequest] = useState<{ key: string; failed: boolean }>()
+  const [settledProduct, setSettledProduct] = useState<string>()
   const [size, setSize] = useState<string | null>(null)
   const [activeImage, setActiveImage] = useState(0)
   const [quantity, setQuantiy] = useState(1)
@@ -123,9 +129,14 @@ const Product = () => {
   }, [dispatch, id, reviewVariantId, eligibilityKey])
 
   useEffect(() => {
-    if (id) {
-      dispatch(getProductbyID(id))
-    }
+    if (!id) return
+    let current = true
+    void dispatch(getProductbyID(id)).then(result => {
+      if (!current) return
+      setCachedProduct(getProductbyID.fulfilled.match(result) ? result.payload : null)
+      setSettledProduct(id)
+    })
+    return () => { current = false }
   }, [dispatch, id])
 
   // load the profile when it is stale
@@ -135,19 +146,16 @@ const Product = () => {
     }
   }, [dispatch, isStale])
 
-  // fetch reviews (refetches when the selected variant changes)
+  const reviewsKey = `${id}:${reviewVariantId ?? ""}`
   useEffect(() => {
     if (!id) return
-
-    dispatch(
-      getReviews({
-        productId: id,
-        variantId: reviewVariantId,
-        page: 1,
-        limit: 10,
+    let current = true
+    void dispatch(getReviews({ productId: id, variantId: reviewVariantId, page: 1, limit: 10 }))
+      .then(result => {
+        if (current) setReviewsRequest({ key: reviewsKey, failed: getReviews.rejected.match(result) })
       })
-    )
-  }, [dispatch, id, reviewVariantId])
+    return () => { current = false }
+  }, [dispatch, id, reviewVariantId, reviewsKey])
 
   // lock page scroll while the review modal is open
   useEffect(() => {
@@ -159,71 +167,10 @@ const Product = () => {
 
   if (!product || product._id !== id) {
     return (
-      <main className="w-full px-4 py-6 sm:px-6 lg:px-16" aria-busy="true">
-        <div className="grid grid-cols-1 gap-6 animate-pulse lg:grid-cols-2 lg:gap-8">
-          {/* Gallery skeleton */}
-          <div className="flex min-w-0 flex-col-reverse gap-4 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:p-4">
-            <div className="h-[300px] min-w-0 flex-1 rounded-lg bg-gray-200 sm:h-[420px]" />
-
-            <div className="flex flex-row gap-3 overflow-hidden sm:flex-col">
-              {[1, 2, 3, 4].map(item => (
-                <div
-                  key={item}
-                  className="h-14 w-14 shrink-0 rounded bg-gray-200 sm:h-16 sm:w-16"
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Product details skeleton */}
-          <div className="min-w-0 space-y-6">
-            <div className="space-y-3">
-              <div className="h-7 w-3/4 rounded bg-gray-200" />
-              <div className="h-3 w-1/4 rounded bg-gray-200" />
-              <div className="h-3 w-1/3 rounded bg-gray-200" />
-            </div>
-
-            <div className="space-y-3 border-t border-gray-200 pt-4">
-              <div className="h-8 w-1/3 rounded bg-gray-200" />
-              <div className="h-3 w-1/4 rounded bg-gray-200" />
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              {[1, 2, 3].map(item => (
-                <div
-                  key={item}
-                  className="h-16 w-24 rounded-lg bg-gray-200"
-                />
-              ))}
-            </div>
-
-            <div className="space-y-3">
-              <div className="h-4 w-16 rounded bg-gray-200" />
-              <div className="flex flex-wrap gap-2">
-                {[1, 2, 3, 4].map(item => (
-                  <div
-                    key={item}
-                    className="h-10 w-12 rounded-lg bg-gray-200"
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="h-10 w-32 rounded-lg bg-gray-200" />
-
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="h-12 flex-1 rounded-lg bg-gray-200" />
-              <div className="h-12 flex-1 rounded-lg bg-gray-200" />
-            </div>
-          </div>
-        </div>
-
-        {/* Tabs skeleton */}
-        <div className="mt-8 space-y-5 rounded-lg border border-gray-200 bg-white p-4 animate-pulse sm:p-6">
-          <div className="h-5 w-64 max-w-full rounded bg-gray-200" />
-          <div className="h-3 w-full rounded bg-gray-200" />
-          <div className="h-3 w-4/5 rounded bg-gray-200" />
-        </div>
+      <main className="w-full px-4 py-6 sm:px-6 lg:px-16">
+        {settledProduct === id
+          ? <p role="status" className="rounded-xl border border-slate-200 bg-white p-6">Product unavailable.</p>
+          : <DetailSkeleton label="Loading product details" layout="product" />}
       </main>
     )
   }
@@ -568,7 +515,11 @@ const Product = () => {
               <span className="text-xs text-gray-500">{product.numReviews} total</span>
             </div>
 
-            {myReview || otherReviews.length > 0 ? (
+            {reviewsRequest?.key !== reviewsKey ? (
+              <ListSkeleton label="Loading product reviews" count={2} image />
+            ) : reviewsRequest.failed ? (
+              <p role="status" className="mt-4 text-sm text-gray-600">Reviews could not be loaded.</p>
+            ) : myReview || otherReviews.length > 0 ? (
               <div className="mt-4 space-y-4">
                 {myReview && (
                   <div className="rounded-lg border border-red-200 bg-red-50/40 p-4">

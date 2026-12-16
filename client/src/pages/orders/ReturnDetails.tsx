@@ -1,5 +1,6 @@
+import { DetailSkeleton } from "../../loading/skeleton"
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { getUserReturns } from "../../redux/features/orderSlice";
@@ -15,10 +16,10 @@ import {
   MapPin,
   Mail,
   Phone,
-  RefreshCw,
   FileText,
   Wallet,
   ShieldCheck,
+  RefreshCw,
   Clock3,
   ChevronRight,
 } from "lucide-react";
@@ -76,11 +77,13 @@ const ReturnDetails = () => {
 
 //this is  get returns hook
 
+  const [detailRequested, setDetailRequested] = useState(false);
+  const hasCachedList = Boolean(returns?.length);
   useEffect(() => {
-    if (!returns || returns.length === 0) {
-      dispatch(getUserReturns());
+    if (!hasCachedList) {
+      void dispatch(getUserReturns()).finally(() => setDetailRequested(true));
     }
-  }, [dispatch, returns]);
+  }, [dispatch, hasCachedList]);
 
 
       useEffect(() => {
@@ -208,24 +211,14 @@ const ReturnDetails = () => {
       ? "bg-red-50 text-red-600"
       : "bg-amber-50 text-amber-700";
 
-  if (loading && !ret) {
+  if ((loading || (!detailRequested && !hasCachedList)) && !ret) {
     return (
       <div className="min-h-screen bg-[#f7f7f8]">
         <div className="w-full px-3 py-4 sm:px-4 lg:px-5">
           <div className="grid min-h-[calc(100vh-105px)] grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
             <ProfileSidebar />
 
-            <main className="flex min-h-[500px] items-center justify-center rounded-2xl border border-gray-200 bg-white">
-              <div className="text-center">
-                <RefreshCw
-                  size={30}
-                  className="mx-auto animate-spin text-[#ff5a1f]"
-                />
-                <p className="mt-3 text-sm font-medium text-gray-500">
-                  Loading return details...
-                </p>
-              </div>
-            </main>
+            <main className="min-w-0 p-5"><DetailSkeleton label="Loading return details" /></main>
           </div>
         </div>
       </div>

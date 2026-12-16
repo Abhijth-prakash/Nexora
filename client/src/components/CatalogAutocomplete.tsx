@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../loading/skeleton"
 import { useEffect, useId, useRef, useState } from "react"
 import type { KeyboardEvent } from "react"
 import { Search } from "lucide-react"
@@ -143,10 +144,10 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
               </li>
             ))}
           </ul>
-          <div role="status" className={results.length ? "sr-only" : "px-4 py-3 text-sm text-gray-600"}>
-            {!state ? "Searching…" : state.error ? "Search is temporarily unavailable. Try again shortly."
+          {!state ? <ListSkeleton label="Searching catalog" count={2} /> : <div role="status" className={results.length ? "sr-only" : "px-4 py-3 text-sm text-gray-600"}>
+            {state.error ? "Search is temporarily unavailable. Try again shortly."
               : !results.length ? "No products or categories found." : `${results.length} suggestions available.`}
-          </div>
+          </div>}
         </div>
       )}
     </div>

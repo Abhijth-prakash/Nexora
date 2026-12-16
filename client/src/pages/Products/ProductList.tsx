@@ -1,3 +1,4 @@
+import { ProductCardsSkeleton } from "../../loading/skeleton"
 
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
@@ -82,7 +83,7 @@ const ProductList = () => {
     const title = currentCategory?.name ?? 'Products'
 
     const isEmpty = fetched && !loading && products.length === 0
-    const isLoadingFirst = !fetched || (loading && products.length === 0)
+    const isLoadingFirst = products.length === 0 && (!fetched || loading)
     const isLastPage = products.length < LIMIT
 
     const renderStars = (rating: number) => {
@@ -225,30 +226,7 @@ const ProductList = () => {
                 {/* Products */}
                 <main className="min-w-0 flex-1">
                     {isLoadingFirst ? (
-                        <ul
-                            aria-label="Loading products"
-                            aria-busy="true"
-                            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-                        >
-                            {Array.from({ length: 8 }).map((_, i) => (
-                                <li
-                                    key={i}
-                                    className="overflow-hidden rounded-lg border border-gray-200 bg-white"
-                                >
-                                    <div className="animate-pulse">
-                                        {/* Image placeholder */}
-                                        <div className="m-2 h-56 rounded-md bg-gray-200" />
-
-                                        {/* Product details placeholders */}
-                                        <div className="space-y-3 px-3 pb-4 pt-1">
-                                            <div className="h-3 w-3/4 rounded bg-gray-200" />
-                                            <div className="h-4 w-1/3 rounded bg-gray-200" />
-                                            <div className="h-3 w-1/2 rounded bg-gray-200" />
-                                        </div>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                        <ProductCardsSkeleton count={8} imageClassName="h-56 w-full" className="grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" />
                     ) : isEmpty ? (
                         <div className="flex flex-col items-center justify-center rounded-lg border border-gray-200 bg-white px-6 py-20 text-center">
                             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-50">

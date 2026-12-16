@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
 import { useEffect, useState } from "react"
 import { deleteAddress, getAddress } from "../../redux/features/addressSlice"
@@ -328,7 +329,9 @@ const Address = () => {
 
                   {/* ================= EMPTY STATE ================= */}
 
-                  {address.length === 0 ? (
+                  {!fetched && !error && address.length === 0 ? (
+                    <ListSkeleton label="Loading addresses" count={2} />
+                  ) : address.length === 0 ? (
 
                     <div className="mt-6 flex flex-1 items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
 

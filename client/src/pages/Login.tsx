@@ -12,7 +12,7 @@ import { clearGuestCart } from '../utils/guestCart'
 
 
 const Login = () => {
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginData>({
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginData>({
     resolver: zodResolver(LoginSchema)
   })
   const {error} = useAppSelector(state=> state.userData)
@@ -238,7 +238,9 @@ const datahandle = async (data: LoginData) => {
             {/* Submit */}
             <input
               type="submit"
-              value="Sign In"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+              value={isSubmitting ? "Signing in…" : "Sign In"}
               className="w-full h-12 mt-1 bg-[#C1583C] text-[#FAF9F6] text-[13px] tracking-[0.1em] font-medium cursor-pointer transition-all duration-300 hover:bg-[#14110F]"
             />
 

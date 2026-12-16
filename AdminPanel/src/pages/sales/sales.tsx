@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppDispatch } from "../../redux/hooks";
 import { getOrders } from "../../redux/features/orderSlice";
-import SalesSkeleton from "../../components/SalesSkeleton";
+import { SalesSkeleton } from "../../loading/skeleton";
 import AdminSidebar from "../../components/Adminsidebar";
 import type { Baseorder } from "../../utils/BaseType";
 import { Download, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
@@ -518,7 +518,7 @@ const Sales = () => {
           </button>
         </div>
 
-        {loading && <SalesSkeleton />}
+        {loading && !orders.length && <SalesSkeleton />}
 
         {!loading && error && (
           <div className="rounded-2xl border border-gray-200 py-16 text-center">
@@ -536,7 +536,7 @@ const Sales = () => {
           </div>
         )}
 
-        {!loading && !error && (
+        {(!loading || orders.length > 0) && !error && (
           <>
             {/* KPI CARDS */}
             <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">

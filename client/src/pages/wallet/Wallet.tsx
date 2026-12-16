@@ -1,3 +1,4 @@
+import { Skeleton, ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { getWallet } from "../../redux/features/walletSlice";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -123,7 +124,7 @@ const Wallet = () => {
                   </p>
 
                   <p className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
-                    {loading && !wallet ? "..." : formatINR(wallet?.balance ?? 0)}
+                    {loading && !wallet ? <span className="block" role="status" aria-busy="true" aria-label="Loading balance"><Skeleton className="h-8 w-32" /></span> : formatINR(wallet?.balance ?? 0)}
                   </p>
                 </div>
 
@@ -181,7 +182,9 @@ const Wallet = () => {
                     <span className="text-right">Amount</span>
                   </div>
 
-                  {txns.length === 0 ? (
+                  {loading && !wallet ? (
+                    <ListSkeleton label="Loading wallet transactions" count={3} />
+                  ) : txns.length === 0 ? (
                     <p className="border-t border-gray-100 py-14 text-center text-sm text-gray-400">
                       No transactions yet.
                     </p>

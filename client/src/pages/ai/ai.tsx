@@ -1,3 +1,4 @@
+import { ListSkeleton } from "../../loading/skeleton"
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Send, Plus, MessageSquare, Search, Bot, Pencil, Trash2, X, ShoppingBag, Package, ShoppingCart, Wallet } from 'lucide-react';
@@ -410,7 +411,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
                       <button type="button" disabled={blocked} onClick={() => void handleDelete(item._id)} aria-label={`Delete ${item.title}`} className="p-2 text-gray-500 hover:text-red-600 disabled:opacity-40"><Trash2 size={14} /></button>
                     </div>
                   ))}
-                  {!conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).length && <p className="p-3 text-xs text-gray-500">{isLoading ? 'Loading chats…' : 'No matching chats.'}</p>}
+                  {!conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).length && (isLoading ? <ListSkeleton label="Loading chats" count={2} /> : <p className="p-3 text-xs text-gray-500">No matching chats.</p>)}
                 </div>
               </> : <p className="text-sm text-gray-500">Sign in to save and reopen your conversations.</p>}
             </section>
@@ -418,7 +419,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-4" role="log" aria-label="Conversation">
             {chatError && <p role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{chatError}</p>}
             {messages.length === 0 && (isLoading || authLoading) ? (
-              <p role="status" className="py-8 text-center text-sm text-gray-500">Loading your chat…</p>
+              <ListSkeleton label="Loading chat messages" count={3} />
             ) : (
               <div className="space-y-5">
                 {messages.length === 0 && (
