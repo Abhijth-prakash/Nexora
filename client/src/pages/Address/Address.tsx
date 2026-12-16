@@ -1,19 +1,21 @@
 import { ListSkeleton } from "../../loading/skeleton"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
 import { useEffect, useState } from "react"
-import { deleteAddress, getAddress } from "../../redux/features/addressSlice"
+import { ADDRESS_LIMIT, deleteAddress, getAddress } from "../../redux/features/addressSlice"
 import AddressForm from "./AddressForm"
 import type { BaseAddress } from "../../utils/baseTypes"
 import DeleteAddress from "./DeleteAddress"
 import type { Addressid } from "../../utils/Validation"
 import ProfileSidebar from "../../components/layouts/Profilesidebar"
 import { UserProfile } from "../../redux/features/userSlice"
+import { useLocation, useNavigate } from "react-router-dom"
+import { CHECKOUT_PATH, deliveryAddressId, readAddressDraft } from "../../utils/checkoutAddressDraft"
 
 const Address = () => {
-  const { address, error,fetched } = useAppSelector(
+  const { address, error, fetched, loading } = useAppSelector(
     (state) => state.addressData
   )
-    const {  isStale } = useAppSelector(
+    const { isStale, user } = useAppSelector(
     (state) => state.userData
   );
 
@@ -34,12 +36,38 @@ const Address = () => {
   const [id, setId] = useState("")
 
 
-  //fetching data from backend
+  const location = useLocation()
+  const navigate = useNavigate()
+  const checkoutKey = location.state?.checkoutKey as string | undefined
+  const [expired, setExpired] = useState(false)
+  const [preferredAddress, setPreferredAddress] = useState<string>()
+  const draft = expired ? null : readAddressDraft(checkoutKey, user?._id)
+  const expiresAt = draft?.expiresAt
+  const selectedAddress = deliveryAddressId(address, preferredAddress ?? draft?.checkout.addressId)
+  const canContinue = Boolean(fetched && selectedAddress && !loading && !showForm && !showDelete)
+
   useEffect(() => {
-    if(!fetched){
-       dispatch(getAddress())
+    if (!fetched || checkoutKey) dispatch(getAddress())
+  }, [dispatch, checkoutKey])
+
+  useEffect(() => {
+    if (!expiresAt) return
+    const timer = window.setTimeout(() => setExpired(true), Math.max(0, expiresAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [expiresAt])
+
+  const returnToCheckout = () => {
+    if (!canContinue) return
+    const currentDraft = readAddressDraft(checkoutKey, user?._id)
+    if (!currentDraft) {
+      setExpired(true)
+      return
     }
-  }, [dispatch])
+    navigate(CHECKOUT_PATH, {
+      replace: true,
+      state: { ...currentDraft.checkout, addressId: selectedAddress },
+    })
+  }
 
   const handleAdd = () => {
     setEditingAddress(null)
@@ -119,7 +147,7 @@ const Address = () => {
                           </h1>
 
                           <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-500">
-                            {address.length}/2
+                            {address.length}/{ADDRESS_LIMIT}
                           </span>
 
                         </div>
@@ -132,7 +160,7 @@ const Address = () => {
 
                     </div>
 
-                    {address.length < 2 && (
+                    {address.length < ADDRESS_LIMIT && (
                       <button
                         onClick={handleAdd}
                         className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff5a1f] px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#e64f19] hover:shadow-lg"
@@ -222,7 +250,7 @@ const Address = () => {
                           </p>
 
                           <p className="mt-1 text-2xl font-bold text-gray-900">
-                            {2 - address.length}
+                            {ADDRESS_LIMIT - address.length}
                           </p>
 
                         </div>
@@ -262,7 +290,7 @@ const Address = () => {
                           </p>
 
                           <p className="mt-1 text-2xl font-bold text-gray-900">
-                            2
+                            {ADDRESS_LIMIT}
                           </p>
 
                         </div>
@@ -309,7 +337,7 @@ const Address = () => {
                       </p>
 
                       <p className="text-xs font-semibold text-gray-400">
-                        {address.length} of 2 used
+                        {address.length} of {ADDRESS_LIMIT} used
                       </p>
 
                     </div>
@@ -319,7 +347,7 @@ const Address = () => {
                       <div
                         className="h-full rounded-full bg-[#ff5a1f] transition-all duration-500"
                         style={{
-                          width: `${(address.length / 2) * 100}%`,
+                          width: `${(address.length / ADDRESS_LIMIT) * 100}%`,
                         }}
                       />
 
@@ -500,7 +528,19 @@ const Address = () => {
                           <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-5">
 
                             <span className="text-xs font-medium text-gray-400">
-                              Saved address
+                              {draft ? (
+                                <label className="flex items-center gap-2 text-gray-700">
+                                  <input
+                                    type="radio"
+                                    name="checkout-delivery-address"
+                                    aria-label={`Deliver to ${item.address}`}
+                                    checked={selectedAddress === item._id}
+                                    disabled={loading}
+                                    onChange={() => setPreferredAddress(item._id)}
+                                  />
+                                  Use for checkout
+                                </label>
+                              ) : "Saved address"}
                             </span>
 
                             <div className="flex items-center gap-2">
@@ -543,6 +583,34 @@ const Address = () => {
 
               )}
 
+              {draft && (
+                <div className="mt-6 flex flex-col gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-end">
+                  {!loading && !showForm && !showDelete && !canContinue && (
+                    error && !fetched ? (
+                      <button type="button" onClick={() => dispatch(getAddress())}
+                        className="text-sm font-semibold text-gray-700 underline">
+                        Retry loading addresses
+                      </button>
+                    ) : fetched && (
+                      <p className="text-sm text-gray-600">Add a delivery address to continue.</p>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    onClick={returnToCheckout}
+                    disabled={!canContinue}
+                    className="rounded-xl bg-[#ff5a1f] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#e64f19] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+              {checkoutKey && user && !draft && (
+                <p className="mt-6 text-sm text-gray-600" role="status">
+                  This checkout link has expired. Reopen checkout to continue.
+                </p>
+              )}
+
               {/* ================= REDUX ERROR ================= */}
 
               {error && (
@@ -567,10 +635,11 @@ const Address = () => {
           onConfirm={async () => {
             try {
               await dispatch(deleteAddress(id)).unwrap()
-              dispatch(getAddress()).unwrap()
+              await dispatch(getAddress()).unwrap()
+            } catch {
+              // The address slice exposes the request error.
+            } finally {
               setShowDelete(false)
-            } catch (error) {
-              console.log("delete address failed", error)
             }
           }}
         />

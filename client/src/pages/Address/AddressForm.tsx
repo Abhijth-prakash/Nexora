@@ -4,7 +4,6 @@ import type { BaseAddress } from "../../utils/baseTypes"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { AddressSchema, type AddressFormData } from "../../utils/Validation"
 import { useAppDispatch } from "../../redux/hooks"
-import { useNavigate } from "react-router-dom"
 import {
   addAddress,
   getAddress,
@@ -20,7 +19,6 @@ type Props = {
 
 const AddressForm = ({ address, onClose, onCreated }: Props) => {
   const dispatch = useAppDispatch()
-  const navigate = useNavigate()
 
   const modal = Boolean(onCreated)
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -83,7 +81,6 @@ const AddressForm = ({ address, onClose, onCreated }: Props) => {
       toast.success(isEditing ? "Address updated successfully!" : "Address added successfully!")
       onCreated?.(addresses, data)
       onClose()
-      if (!modal) navigate("/profile/address")
     } catch (reason) {
       setError(saved
         ? "Address saved, but the list could not be refreshed. Please try again."

@@ -9,10 +9,12 @@ import {
   GenerateOrder,
   clearOrderErrors,
 } from "../../redux/features/orderSlice";
+import { UserProfile } from "../../redux/features/userSlice";
 import { getCart, getCoupons } from "../../redux/features/cartSlice";
 import { ADDRESS_LIMIT, getAddress } from "../../redux/features/addressSlice";
 import AddressForm from "../Address/AddressForm";
 import type { AddressFormData } from "../../utils/Validation";
+import { clearAddressDraft, deliveryAddressId, readAddressDraft, saveAddressDraft, type CheckoutState } from "../../utils/checkoutAddressDraft";
 import type { BaseAddress } from "../../utils/baseTypes";
 
 const Checkout = () => {
@@ -20,15 +22,15 @@ const Checkout = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const isBuyNow = Boolean(location.state?.isBuyNow);
-  const buyNowItem = location.state?.buyNowItem;
-  const initialCouponId: string | undefined =
-    location.state?.couponId ?? undefined;
-
+  const { user, isStale } = useAppSelector((state) => state.userData);
+  const userId = user?._id;
+  const routeState = location.state as CheckoutState | null;
+  const checkout = readAddressDraft(location.key, userId)?.checkout ?? routeState;
+  const isBuyNow = Boolean(checkout?.isBuyNow);
+  const buyNowItem = checkout?.buyNowItem;
   // "" means "no coupon" and is sent to the server explicitly
-  const [appliedCouponId, setAppliedCouponId] = useState<string>(
-    initialCouponId ?? ""
-  );
+  const [couponOverride, setAppliedCouponId] = useState<string>();
+  const appliedCouponId = couponOverride ?? checkout?.couponId ?? "";
 
   const {
     subtotal,
@@ -44,9 +46,10 @@ const Checkout = () => {
   const { address, loading: addressLoading, error: addressError, fetched: addressesFetched } =
     useAppSelector((state) => state.addressData);
   const [previousAddressIds, setPreviousAddressIds] = useState<Set<string> | null>(null);
-  const [selectedAddress, setSelectedAddress] = useState("");
+  const [preferredAddress, setSelectedAddress] = useState<string>();
 
   const addresses: BaseAddress[] = Array.isArray(address) ? address : [];
+  const selectedAddress = deliveryAddressId(addresses, preferredAddress ?? checkout?.addressId);
   const addressLimitReached = addresses.length >= ADDRESS_LIMIT;
 
   const selectNewAddress = (updated: BaseAddress[], submitted: AddressFormData) => {
@@ -103,18 +106,18 @@ const Checkout = () => {
       maximumFractionDigits: 2,
     })}`;
 
+  const productId = buyNowItem?.productId;
+  const variantId = buyNowItem?.variantId;
+  const size = buyNowItem?.size;
+  const quantity = buyNowItem?.quantity;
+
   useEffect(() => {
-    if (isBuyNow && buyNowItem) {
+    if (isBuyNow && productId) {
       dispatch(
         getOrderSummary({
           couponId: appliedCouponId,
           isBuyNow: true,
-          buyNowItem: {
-            productId: buyNowItem.productId,
-            variantId: buyNowItem.variantId,
-            size: buyNowItem.size,
-            quantity: buyNowItem.quantity,
-          },
+          buyNowItem: { productId, variantId, size, quantity },
         })
       );
     } else {
@@ -122,7 +125,11 @@ const Checkout = () => {
       dispatch(getCart());
     }
     dispatch(getCoupons());
-  }, [dispatch, appliedCouponId, isBuyNow]);
+  }, [dispatch, appliedCouponId, isBuyNow, productId, variantId, size, quantity]);
+
+  useEffect(() => {
+    if (isStale) dispatch(UserProfile());
+  }, [dispatch, isStale]);
 
   useEffect(() => {
     dispatch(getAddress());
@@ -136,13 +143,17 @@ const Checkout = () => {
     };
   }, [dispatch]);
 
-  useEffect(() => {
-    if (addresses.length > 0 && !selectedAddress) {
-      const defaultAddress = addresses.find((item) => item.isDefault);
-
-      setSelectedAddress(defaultAddress?._id ?? addresses[0]._id);
+  const manageAddresses = () => {
+    if (!userId) return;
+    try {
+      saveAddressDraft(location.key, userId, {
+        isBuyNow, buyNowItem, couponId: appliedCouponId, addressId: selectedAddress,
+      });
+      navigate("/profile/address", { state: { checkoutKey: location.key } });
+    } catch {
+      toast.error("Allow browser session storage to manage addresses during checkout.");
     }
-  }, [addresses, selectedAddress]);
+  };
 
   // Set to "" (not undefined) so the key is not dropped from the request.
   // This changes appliedCouponId, so the effect above re-fetches the summary
@@ -154,7 +165,7 @@ const Checkout = () => {
   //order placing logic
   const handlePlaceOrder = async () => {
     try {
-      if (!selectedAddress) {
+      if (!addressesFetched || addressLoading || !selectedAddress) {
         toast.error("Please select a delivery address.");
         return;
       }
@@ -176,6 +187,7 @@ const Checkout = () => {
         })
       ).unwrap();
 
+      clearAddressDraft();
       navigate("/users/payment");
     } catch (error) {
       toast.error(
@@ -375,8 +387,9 @@ const Checkout = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate("/profile/address")}
-                  className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                  onClick={manageAddresses}
+                  disabled={!userId || loading}
+                  className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Manage addresses
                 </button>
@@ -481,7 +494,10 @@ const Checkout = () => {
                     </p>
                     <button
                       type="button"
-                      onClick={() => navigate("/")}
+                      onClick={() => {
+                        clearAddressDraft();
+                        navigate("/");
+                      }}
                       className="mt-3 text-sm font-semibold text-red-700 hover:text-red-800"
                     >
                       Continue shopping
@@ -492,13 +508,14 @@ const Checkout = () => {
 
               <button
                 type="button"
-                onClick={() =>
-                  isBuyNow
+                onClick={() => {
+                  clearAddressDraft();
+                  return isBuyNow
                     ? buyNowItem?.productId
                       ? navigate(`/product/${buyNowItem.productId}`)
                       : navigate(-1)
-                    : navigate("/users/cart")
-                }
+                    : navigate("/users/cart");
+                }}
                 className="mt-6 text-sm font-semibold text-red-700 hover:text-red-800"
               >
                 ← {isBuyNow ? "Return to product" : "Return to cart"}
@@ -604,7 +621,7 @@ const Checkout = () => {
 
             <button
               type="button"
-              disabled={loading || !displayItems?.length || !selectedAddress}
+              disabled={loading || addressLoading || !addressesFetched || !displayItems?.length || !selectedAddress}
               onClick={handlePlaceOrder}
               className="mt-6 w-full rounded-xl bg-red-700 px-5 py-4 font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-gray-300"
             >
