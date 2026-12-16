@@ -1,5 +1,5 @@
 import { DetailSkeleton } from "../../loading/skeleton"
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
   getOrders,

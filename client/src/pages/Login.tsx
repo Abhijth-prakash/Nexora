@@ -4,19 +4,15 @@ import { useForm } from "react-hook-form"
 import { LoginSchema } from "../utils/Validation"
 import type { LoginData } from "../utils/Validation"
 import { useNavigate, Link, useSearchParams } from "react-router-dom"
-import { useAppDispatch, useAppSelector } from "../redux/hooks"
+import { useAppDispatch } from "../redux/hooks"
 import { Loginuser } from "../redux/features/userSlice"
 import { toast } from "react-toastify"
-import { mergeGuestCart } from '../redux/features/cartSlice'
-import { clearGuestCart } from '../utils/guestCart'
 
 
 const Login = () => {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginData>({
     resolver: zodResolver(LoginSchema)
   })
-  const {error} = useAppSelector(state=> state.userData)
-  const {guestItems} = useAppSelector(state=> state.cartData)
 
   const navigate = useNavigate()
   const dispatch = useAppDispatch()

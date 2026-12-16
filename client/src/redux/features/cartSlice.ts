@@ -213,7 +213,7 @@ export const CartSlice = createSlice({
         state.loading = true
         state.errors = null
       })
-      .addCase(addToCart.fulfilled, (state, action) => {
+      .addCase(addToCart.fulfilled, (state) => {
         state.loading = false
         
       })
@@ -245,7 +245,7 @@ export const CartSlice = createSlice({
         state.loading = true
         state.errors = null
       })
-      .addCase(deleteCart.fulfilled, (state, action) => {
+      .addCase(deleteCart.fulfilled, (state) => {
         state.loading = false
         state.cartItems = []
         state.subtotal = 0
@@ -263,7 +263,7 @@ export const CartSlice = createSlice({
         state.loading = true
         state.errors = null
       })
-      .addCase(mergeGuestCart.fulfilled, (state, action) => {
+      .addCase(mergeGuestCart.fulfilled, (state) => {
         state.loading = false
         
       })

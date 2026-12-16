@@ -20,8 +20,6 @@ import {
   Wallet,
   ShieldCheck,
   RefreshCw,
-  Clock3,
-  ChevronRight,
 } from "lucide-react";
 import ProfileSidebar from "../../components/layouts/Profilesidebar";
 import { UserProfile } from "../../redux/features/userSlice";

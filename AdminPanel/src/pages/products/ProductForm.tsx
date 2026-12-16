@@ -49,7 +49,7 @@ const imageUrlToFile = async (
 const ProductForm = ({ onClose, editId }: props) => {
   const dispatch = useAppDispatch();
 
-  const { fetched, categories, subCategories, error } = useAppSelector(
+  const { fetched, categories, subCategories } = useAppSelector(
     (state) => state.categoryData
   );
 

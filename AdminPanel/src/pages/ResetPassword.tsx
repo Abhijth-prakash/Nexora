@@ -23,7 +23,7 @@ const ResetPassword = () => {
 
     const dataHandle = async (data:passwordData) =>{
         try{
-            const {confirmpassword,password} = data
+            const {password} = data
             const adminData = {
                 token,password
             }

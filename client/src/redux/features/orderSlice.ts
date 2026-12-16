@@ -670,6 +670,7 @@ const orderSlice = createSlice({
         //get orders
         .addCase(getOrders.pending,(state)=>{
             state.loading = true
+            state.ordererrors = null
         })
         .addCase(getOrders.fulfilled,(state,action)=>{
             state.loading = false

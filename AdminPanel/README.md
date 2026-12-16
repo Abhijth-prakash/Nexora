@@ -30,3 +30,25 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Frontend tests
+
+Run these commands from this app's directory.
+
+```sh
+npm test
+npm run test:watch
+npm run test:ci
+npm run test:coverage
+npm run typecheck:test
+```
+
+Jest uses jsdom and a test-only Babel config for TypeScript, JSX, and a fixed
+`import.meta.env` fixture. Each test gets a fresh Redux store and memory router
+through `src/tests/render.tsx`. Use the Axios adapter in `src/tests/mocks/api.ts`
+to supply endpoint responses. Unmatched requests fail the test and never reach
+a backend. Keep test fixtures inside this app and use dummy data.
+
+Put tests under `src/tests`. The app TypeScript configuration excludes these
+files, and `tsconfig.test.json` checks them separately. Coverage is reported in
+the terminal and written to `coverage/lcov-report/index.html`.

@@ -1,5 +1,5 @@
 import { ListSkeleton } from "../../loading/skeleton"
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import CouponForm from "./CouponForm";
 import {
   activeToggle,

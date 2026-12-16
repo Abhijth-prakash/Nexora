@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import ProfileSidebar from "../../components/layouts/Profilesidebar";
 import { UserProfile } from "../../redux/features/userSlice";
-import type { Baseorder } from "../../utils/baseTypes";
 
 const Cancelled = () => {
   const dispatch = useAppDispatch();

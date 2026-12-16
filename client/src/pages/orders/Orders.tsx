@@ -13,7 +13,6 @@ import {
   XCircle,
   ArrowUpRight,
   RefreshCw,
-  Search,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -32,7 +31,7 @@ const Orders = () => {
     (state) => state.userData
   );
   const [ready, setReady] = useState(false);
-  const [search, setSearch] = useState("");
+  const search = "";
 
   // Fetch from backend whenever page / search changes (debounced)
   useEffect(() => {
@@ -50,12 +49,6 @@ const Orders = () => {
           dispatch(UserProfile());
         }
       }, [dispatch, isStale]);
-
-  // Any change to search goes back to page 1
-  const onSearchChange = (value: string) => {
-    setSearch(value);
-    dispatch(setPage(1));
-  };
 
   const formatDate = (date: string) => {
     return new Date(date).toLocaleDateString("en-IN", {

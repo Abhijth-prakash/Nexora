@@ -26,3 +26,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# Generated test artifacts
+coverage/
+test-reports/
+.test-tmp/

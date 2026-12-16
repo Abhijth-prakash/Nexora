@@ -64,7 +64,7 @@ const CodOtpModal = ({ orderId, email, onClose }: Props) => {
   // Verify OTP
   const onVerify = async (otp: string) => {
     try {
-      const result = await dispatch(
+      await dispatch(
         verifyCodOtp({
           otp,
           orderId,

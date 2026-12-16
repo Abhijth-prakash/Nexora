@@ -22,7 +22,7 @@ const Resetpass = () => {
   //handle
 const handleData = async (data: passwordData) => {
   try {
-    const { confirmpassword, password } = data;
+    const { password } = data;
 
     const resetData = {
       token,
