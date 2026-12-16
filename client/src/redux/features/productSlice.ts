@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit"
 import type { Basecategory, BaseProduct, BaseReview } from "../../utils/baseTypes"
 import axios from "axios"
-import { CartApi, ProductApi } from "../../utils/api"
+import { ProductApi } from "../../utils/api"
 import type { CategoryTreeItem, GetReviewParams } from "../../utils/apiTypes"
 import type { PayloadAction } from "@reduxjs/toolkit"
 import type { CreateReviewPayload, UpdateReviewPayload } from "../../components/ReviewForm"
@@ -27,6 +27,8 @@ type ProductState = {
   maxPrice: number
   categoriesLimit: number | null
   productsKey: string | null
+  productsRequest: { id: string; key: string } | null
+  productsFailure: { key: string; message: string } | null
   review:BaseReview | null
   reviews:BaseReview[]
   hasPurchased:boolean
@@ -52,6 +54,8 @@ const initialState: ProductState = {
   maxPrice: 10000,
   categoriesLimit: null,
   productsKey: null,
+  productsRequest: null,
+  productsFailure: null,
   review:null,
   reviews:[],
   hasPurchased:false,
@@ -70,6 +74,13 @@ type GetProductsArgs = {
   maxprice: number
   sort: string
 }
+
+export const productRequestKey = (args: GetProductsArgs) => JSON.stringify(args)
+
+const pendingProductReads = new WeakMap<
+  () => unknown,
+  Map<string, ReturnType<typeof ProductApi.getProducts>>
+>()
 
 const getProductState = (getState: () => unknown) =>
   (getState() as { productData: ProductState }).productData
@@ -102,12 +113,20 @@ export const getCategories = createAsyncThunk(
 // get products
 export const getProducts = createAsyncThunk(
   'users/products',
-  async (
-    { limit, slug, page, subCategory, category, brand, minprice, maxprice, sort }: GetProductsArgs,
-    { rejectWithValue }
-  ) => {
+  async (args: GetProductsArgs, { getState, rejectWithValue }) => {
+    const { limit, slug, page, subCategory, category, brand, minprice, maxprice, sort } = args
+    const key = productRequestKey(args)
+    const reads = pendingProductReads.get(getState) ??
+      new Map<string, ReturnType<typeof ProductApi.getProducts>>()
+    pendingProductReads.set(getState, reads)
     try {
-      const response = await ProductApi.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort)
+      let request = reads.get(key)
+      if (!request) {
+        request = ProductApi.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort)
+          .finally(() => { reads.delete(key) })
+        reads.set(key, request)
+      }
+      const response = await request
       return response.data
     } catch (error) {
       if (axios.isAxiosError(error)) {
@@ -122,7 +141,9 @@ export const getProducts = createAsyncThunk(
   {
     condition: (args, { getState }) => {
       const s = getProductState(getState)
-      if (s.products.length > 0 && s.productsKey === JSON.stringify(args)) return false
+      const key = productRequestKey(args)
+      if (s.productsRequest?.key === key) return false
+      return Boolean(s.productsRequest) || s.productsKey !== key
     }
   }
 )
@@ -302,17 +323,27 @@ export const ProductSlice = createSlice({
       })
 
       // get products
-      .addCase(getProducts.pending, (state) => {
+      .addCase(getProducts.pending, (state, action) => {
         state.loading = true
+        state.productsRequest = { id: action.meta.requestId, key: productRequestKey(action.meta.arg) }
+        state.productsFailure = null
       })
       .addCase(getProducts.fulfilled, (state, action) => {
+        if (state.productsRequest?.id !== action.meta.requestId) return
         state.loading = false
+        state.productsRequest = null
         state.products = action.payload
         state.brands = [...new Set(action.payload.map(product => product.brand))]
-        state.productsKey = JSON.stringify(action.meta.arg)
+        state.productsKey = productRequestKey(action.meta.arg)
       })
-      .addCase(getProducts.rejected, (state) => {
+      .addCase(getProducts.rejected, (state, action) => {
+        if (state.productsRequest?.id !== action.meta.requestId) return
         state.loading = false
+        state.productsRequest = null
+        state.productsFailure = {
+          key: productRequestKey(action.meta.arg),
+          message: typeof action.payload === "string" ? action.payload : "Could not load products.",
+        }
       })
 
       // get product by id

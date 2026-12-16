@@ -102,12 +102,12 @@ const Navbar = () => {
                 Home
               </Link>
 
-              <a
-                href="#"
+              <Link
+                to="/products"
                 className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
               >
                 Shop
-              </a>
+              </Link>
 
               <a
                 href="#"

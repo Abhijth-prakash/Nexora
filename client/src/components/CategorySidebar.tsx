@@ -1,24 +1,22 @@
 import { ListSkeleton } from "../loading/skeleton"
-import { useParams, useSearchParams } from "react-router-dom"
 import { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../redux/hooks'
-import { getCategoryTree, setCategory, setSubCategory } from '../redux/features/productSlice'
+import { getCategoryTree } from '../redux/features/productSlice'
 
-const CategorySidebar = () => {
+type CategorySidebarProps = {
+  category: string
+  subCategory: string
+  onSelect: (category: string, subCategory?: string) => void
+}
+
+const CategorySidebar = ({ category, subCategory, onSelect }: CategorySidebarProps) => {
   const dispatch = useAppDispatch()
-  const { categoryTree, subCategory } = useAppSelector(state => state.productData)
-  const { slug } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const routeSubCategory = searchParams.get("subCategory")
+  const categoryTree = useAppSelector(state => state.productData.categoryTree)
   const [categoriesReady, setCategoriesReady] = useState(false)
-  const [activeId, setActiveId] = useState<string | null>(null)
 
   useEffect(() => {
     void dispatch(getCategoryTree()).finally(() => setCategoriesReady(true))
   }, [dispatch])
-
-  // only set after the user clicks a category
-  const active = categoryTree.find(c => c._id === (routeSubCategory ? slug : activeId))
 
   return (
     <div className="w-full rounded-lg border border-gray-200 bg-white p-4">
@@ -26,18 +24,21 @@ const CategorySidebar = () => {
 
       {!categoriesReady && !categoryTree.length && <ListSkeleton label="Loading category filters" count={3} />}
       <ul className="space-y-1">
+        <li>
+          <button type="button" aria-pressed={!category} onClick={() => onSelect("")}
+            className="w-full rounded-md px-3 py-2 text-left text-xs text-gray-700 hover:bg-gray-50">
+            All products
+          </button>
+        </li>
         {categoryTree.map(c => {
-          const isActive = active?._id === c._id
+          const isActive = category === c._id
 
           return (
             <li key={c._id}>
               <button
                 type="button"
-                onClick={() => {
-                  if (routeSubCategory) setSearchParams({})
-                  setActiveId(c._id)
-                  dispatch(setCategory(c._id))
-                }}
+                onClick={() => onSelect(c._id)}
+                aria-expanded={c.subCategories.length ? isActive : undefined}
                 className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition-colors ${
                   isActive
                     ? 'bg-red-50 font-semibold text-red-600'
@@ -61,14 +62,10 @@ const CategorySidebar = () => {
                     <li key={s._id}>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (routeSubCategory) setSearchParams({})
-                          setActiveId(c._id)
-                          dispatch(setCategory(c._id))
-                          dispatch(setSubCategory(s._id))
-                        }}
+                        onClick={() => onSelect(c._id, s._id)}
+                        aria-pressed={subCategory === s._id}
                         className={`w-full rounded px-2 py-1.5 text-left text-xs transition-colors ${
-                          (routeSubCategory ?? subCategory) === s._id
+                          subCategory === s._id
                             ? 'font-semibold text-red-600'
                             : 'text-gray-600 hover:text-red-600'
                         }`}

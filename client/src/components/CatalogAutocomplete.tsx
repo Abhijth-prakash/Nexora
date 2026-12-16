@@ -3,8 +3,6 @@ import { useEffect, useId, useRef, useState } from "react"
 import type { KeyboardEvent } from "react"
 import { Search } from "lucide-react"
 import { useNavigate } from "react-router-dom"
-import { useAppDispatch } from "../redux/hooks"
-import { resetFilters } from "../redux/features/productSlice"
 import { CatalogSearchApi } from "../utils/api"
 import type { CatalogSuggestion } from "../utils/apiTypes"
 
@@ -30,7 +28,6 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
   const [active, setActive] = useState(-1)
   const [state, setState] = useState<SearchState | null>(null)
   const navigate = useNavigate()
-  const dispatch = useAppDispatch()
   const inputRef = useRef<HTMLInputElement>(null)
   const id = useId()
   const listId = `${id}-options`
@@ -65,7 +62,6 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
 
   function select(result: CatalogSuggestion) {
     onSelect()
-    if (result.kind !== "product") dispatch(resetFilters())
     navigate(destination(result))
   }
 

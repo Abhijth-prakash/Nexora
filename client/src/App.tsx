@@ -56,6 +56,7 @@ function App() {
           <Route path="/profile/editProfile" element={<EditProfile />} />
 
           {/* products */}
+          <Route path="/products" element={<ProductList />} />
           <Route path="/category/products/:slug" element={<ProductList />} />
           <Route path="/product/:id" element={<Product />} />
 

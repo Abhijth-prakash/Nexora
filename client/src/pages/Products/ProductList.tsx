@@ -1,90 +1,72 @@
 import { ProductCardsSkeleton } from "../../loading/skeleton"
 
-import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
-import { addpage, getProducts, minupage } from '../../redux/features/productSlice'
+import { getProducts, productRequestKey } from '../../redux/features/productSlice'
 
 import CategorySidebar from '../../components/CategorySidebar'
 import BrandFilter from '../../components/BrandFilter'
 import PriceRangeFilter from '../../components/PriceRangeFilter'
 
-const LIMIT = 12
+import { MAX_CATALOG_PAGE, readCatalogFilters } from '../../utils/catalogFilters'
 
 const ProductList = () => {
     const { slug } = useParams()
     const dispatch = useAppDispatch()
+    const navigate = useNavigate()
+    const location = useLocation()
     const [searchParams] = useSearchParams()
-    const routeSubCategory = searchParams.get("subCategory")
-    const { products, page, brand, category, subCategory, categoryTree, loading } =
+    const filters = useMemo(() => readCatalogFilters(slug, searchParams), [slug, searchParams])
+    const { page, sort, brand, minprice, maxprice, subCategory } = filters
+    const { products: storedProducts, productsKey, productsFailure, categoryTree, brands } =
         useAppSelector(state => state.productData)
-
-    const [sort, setSort] = useState('')
-    const [fetched, setFetched] = useState(false)
-
-    const [priceRange, setPriceRange] = useState({
-        minPrice: 0,
-        maxPrice: 10000,
-    })
-
-    const [appliedPrice, setAppliedPrice] = useState({
-        minPrice: 0,
-        maxPrice: 0,
-    })
+    const key = productRequestKey(filters)
+    const hasResults = productsKey === key
+    const products = hasResults ? storedProducts : []
+    const failure = productsFailure?.key === key ? productsFailure.message : null
+    const [priceDraft, setPriceDraft] = useState<{ key: string; minPrice: number; maxPrice: number }>()
+    const priceRange = priceDraft?.key === location.key ? priceDraft : {
+        minPrice: minprice,
+        maxPrice: maxprice || Math.max(10000, minprice),
+    }
 
     useEffect(() => {
-        const minprice = appliedPrice.minPrice
-        const maxprice = appliedPrice.maxPrice
+        void dispatch(getProducts(filters))
+    }, [dispatch, filters])
 
-        if (slug) {
-            dispatch(
-                getProducts({
-                    limit: LIMIT,
-                    slug,
-                    page,
-                    subCategory: routeSubCategory ?? subCategory,
-                    category: routeSubCategory ? "" : category,
-                    brand,
-                    minprice,
-                    maxprice,
-                    sort,
-                })
-            ).finally(() => setFetched(true))
+    const navigateFilters = (path: string, changes: Record<string, string>) => {
+        const params = new URLSearchParams(searchParams)
+        for (const [name, value] of Object.entries(changes)) {
+            if (value) params.set(name, value)
+            else params.delete(name)
         }
-    }, [dispatch, slug, page, category, subCategory, routeSubCategory, brand, sort, appliedPrice])
-
-    const handlePriceChange = ({
-        minPrice,
-        maxPrice,
-    }: {
-        minPrice: number
-        maxPrice: number
-    }) => {
-        setPriceRange({ minPrice, maxPrice })
+        if (path !== location.pathname || params.toString() !== searchParams.toString()) {
+            navigate({ pathname: path, search: params.toString() })
+        }
     }
 
-    const handleApplyPrice = () => {
-        setAppliedPrice(priceRange)
+    const updateFilters = (changes: Record<string, string>) =>
+        navigateFilters(location.pathname, { ...changes, page: "" })
+
+    const selectCategory = (category: string, subcategory = "") =>
+        navigateFilters(category ? `/category/products/${category}` : "/products",
+            { category: "", subCategory: subcategory, page: "" })
+
+    const changePage = (next: number) =>
+        navigateFilters(location.pathname, { page: next > 1 ? String(next) : "" })
+
+    const resetPrice = () => {
+        setPriceDraft(undefined)
+        updateFilters({ minprice: "", maxprice: "" })
     }
 
-    const handleResetPrice = () => {
-        setPriceRange({
-            minPrice: 0,
-            maxPrice: 10000,
-        })
-
-        setAppliedPrice({
-            minPrice: 0,
-            maxPrice: 0,
-        })
-    }
-
-    const currentCategory = categoryTree.find(c => c._id === slug)
-    const title = currentCategory?.name ?? 'Products'
-
-    const isEmpty = fetched && !loading && products.length === 0
-    const isLoadingFirst = products.length === 0 && (!fetched || loading)
-    const isLastPage = products.length < LIMIT
+    const currentCategory = categoryTree.find(category => category._id === filters.slug)
+    const title = currentCategory?.subCategories.find(item => item._id === subCategory)?.name
+        ?? currentCategory?.name ?? 'Products'
+    const isEmpty = hasResults && products.length === 0
+    const isLoadingFirst = !hasResults && !failure
+    const isLastPage = products.length < filters.limit || page >= MAX_CATALOG_PAGE
 
     const renderStars = (rating: number) => {
         const filled = Math.round(rating)
@@ -173,7 +155,7 @@ const ProductList = () => {
                     <select
                         id="sort"
                         value={sort}
-                        onChange={e => setSort(e.target.value)}
+                        onChange={e => updateFilters({ sort: e.target.value })}
                         className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-red-500"
                     >
                         <option value="">Default</option>
@@ -188,23 +170,24 @@ const ProductList = () => {
             <div className="flex w-full flex-col gap-6 md:flex-row">
                 {/* Sidebar */}
                 <aside className="w-full shrink-0 space-y-4 md:w-64 xl:w-72">
-                    <CategorySidebar />
+                    <CategorySidebar category={filters.slug} subCategory={subCategory} onSelect={selectCategory} />
 
                     <div className="space-y-5 rounded-lg border border-gray-200 bg-white p-4">
-                        <h2 className="text-sm font-semibold text-gray-900">
-                            Filters
-                        </h2>
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-sm font-semibold text-gray-900">Filters</h2>
+                            <Link to="/products" className="text-xs text-gray-600 hover:text-red-700">Clear all</Link>
+                        </div>
 
                         <PriceRangeFilter
                             minPrice={priceRange.minPrice}
                             maxPrice={priceRange.maxPrice}
-                            onChange={handlePriceChange}
+                            onChange={range => setPriceDraft({ key: location.key, ...range })}
                         />
 
                         <div className="flex gap-2">
                             <button
                                 type="button"
-                                onClick={handleApplyPrice}
+                                onClick={() => updateFilters({ minprice: String(priceRange.minPrice), maxprice: String(priceRange.maxPrice) })}
                                 className="flex-1 rounded-md bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700"
                             >
                                 Apply
@@ -212,14 +195,15 @@ const ProductList = () => {
 
                             <button
                                 type="button"
-                                onClick={handleResetPrice}
+                                onClick={resetPrice}
                                 className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100"
                             >
                                 Reset
                             </button>
                         </div>
 
-                        <BrandFilter />
+                        <BrandFilter brands={[...new Set([...(hasResults ? brands : []), ...brand])]} selected={brand}
+                            onChange={next => updateFilters({ brand: next.join(",") })} />
                     </div>
                 </aside>
 
@@ -227,6 +211,12 @@ const ProductList = () => {
                 <main className="min-w-0 flex-1">
                     {isLoadingFirst ? (
                         <ProductCardsSkeleton count={8} imageClassName="h-56 w-full" className="grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" />
+                    ) : failure && !hasResults ? (
+                        <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
+                            <p role="alert" className="text-sm text-red-700">{failure}</p>
+                            <button type="button" className="mt-3 text-sm font-semibold underline"
+                                onClick={() => dispatch(getProducts(filters))}>Try again</button>
+                        </div>
                     ) : isEmpty ? (
                         <div className="flex flex-col items-center justify-center rounded-lg border border-gray-200 bg-white px-6 py-20 text-center">
                             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-50">
@@ -260,7 +250,7 @@ const ProductList = () => {
                                 {page > 1 && (
                                     <button
                                         type="button"
-                                        onClick={() => dispatch(minupage())}
+                                        onClick={() => changePage(page - 1)}
                                         className="rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100"
                                     >
                                         ← Previous page
@@ -269,7 +259,7 @@ const ProductList = () => {
 
                                 <button
                                     type="button"
-                                    onClick={handleResetPrice}
+                                    onClick={resetPrice}
                                     className="rounded-md bg-red-600 px-4 py-2 text-xs font-medium text-white hover:bg-red-700"
                                 >
                                     Reset price
@@ -286,7 +276,7 @@ const ProductList = () => {
                             <div className="mt-8 flex items-center justify-center gap-3 text-xs">
                                 <button
                                     type="button"
-                                    onClick={() => dispatch(minupage())}
+                                    onClick={() => changePage(page - 1)}
                                     disabled={page === 1}
                                     className="text-gray-600 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
@@ -299,7 +289,7 @@ const ProductList = () => {
 
                                 <button
                                     type="button"
-                                    onClick={() => dispatch(addpage())}
+                                    onClick={() => changePage(page + 1)}
                                     disabled={isLastPage}
                                     className="text-gray-600 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
                                 >

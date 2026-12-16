@@ -1,16 +1,16 @@
-import { useAppDispatch, useAppSelector } from '../redux/hooks'
-import { setBrand } from '../redux/features/productSlice'
+type BrandFilterProps = {
+  brands: string[]
+  selected: string[]
+  onChange: (next: string[]) => void
+}
 
-const BrandFilter = () => {
-  const dispatch = useAppDispatch()
-  const { brands, brand } = useAppSelector(state => state.productData)
-
+const BrandFilter = ({ brands, selected, onChange }: BrandFilterProps) => {
   const handleChange = (item: string, checked: boolean) => {
     const next = checked
-      ? [...brand, item]
-      : brand.filter(b => b !== item)
+      ? [...selected, item]
+      : selected.filter(b => b !== item)
 
-    dispatch(setBrand(next))
+    onChange(next)
   }
 
   return (
@@ -24,7 +24,7 @@ const BrandFilter = () => {
               <input
                 type="checkbox"
                 value={item}
-                checked={brand.includes(item)}
+                checked={selected.includes(item)}
                 onChange={e => handleChange(item, e.target.checked)}
                 className="h-4 w-4 rounded border-gray-300"
               />

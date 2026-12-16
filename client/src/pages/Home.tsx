@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { useEffect, useRef, useState } from "react";
 import { UserProfile } from "../redux/features/userSlice";
-import { getCategories, getProducts } from "../redux/features/productSlice";
+import { getCategories, getProducts, productRequestKey } from "../redux/features/productSlice";
 import { getCart, mergeGuestCart, setGuestItems } from "../redux/features/cartSlice";
 import { clearGuestCart } from "../utils/guestCart";
 
@@ -15,14 +15,21 @@ const features = [
   { title: "24/7 Support", text: "Always here to help" },
 ];
 
+const newArrivalsQuery = {
+  limit: 6, slug: "", page: 1, brand: [], category: "", subCategory: "",
+  minprice: 0, maxprice: 0, sort: "",
+};
+
 const Home = () => {
   const { isStale, logged } = useAppSelector((state) => state.userData);
   const { guestItems } = useAppSelector((state) => state.cartData);
-  const { products, page, brand, category, subCategory, categories } =
+  const { products: storedProducts, productsKey, productsFailure, categories } =
     useAppSelector((state) => state.productData);
   const dispatch = useAppDispatch();
   const [categoriesReady, setCategoriesReady] = useState(false);
-  const [productsReady, setProductsReady] = useState(false);
+  const arrivalsKey = productRequestKey(newArrivalsQuery);
+  const products = productsKey === arrivalsKey ? storedProducts : [];
+  const productsReady = productsKey === arrivalsKey || productsFailure?.key === arrivalsKey;
   const mergeStarted = useRef(false);
 
   useEffect(() => {
@@ -52,8 +59,7 @@ const Home = () => {
   useEffect(() => {
     const limit = 6;
     void dispatch(getCategories(limit)).finally(() => setCategoriesReady(true));
-    dispatch(getProducts({ limit, slug: "", page, brand, category, subCategory,
-      minprice: 0, maxprice: 0, sort: "" })).finally(() => setProductsReady(true));
+    void dispatch(getProducts(newArrivalsQuery));
   }, [dispatch]);
 
   const renderStars = (rating: number) => {
@@ -126,7 +132,7 @@ const Home = () => {
       <section className="w-full bg-white px-6 pb-12 lg:px-16">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900">New Arrivals</h2>
-          <Link to="/" className="text-[11px] text-gray-400 hover:text-[#ff624d]">View All New Arrivals →</Link>
+          <Link to="/products?sort=new" className="text-[11px] text-gray-400 hover:text-[#ff624d]">View All New Arrivals →</Link>
         </div>
         {!productsReady && !products?.length ? <ProductCardsSkeleton className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6" /> :
           <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{productList}</ul>}
