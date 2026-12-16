@@ -97,6 +97,11 @@ The Redis provider tests are documented in [Backend tests](#backend-tests).
 
 The homepage calls `GET /api/users/catalog/suggestions?q=running&limit=8`.
 The endpoint takes a trimmed query of 2–80 characters and a limit of 1–10.
+Optional parameters are `page` (1–6), `category` and `subCategory`
+(MongoDB IDs), and `sort` (`low`, `high`, or `new`). Pagination and
+sorting operate within the 60 best candidates. Sorting changes the order of
+products by current offer price or creation date and leaves taxonomy results
+in their ranked positions.
 Results use the normal success envelope and have a `kind` of `product`,
 `category`, or `subcategory`. Exact SKUs rank ahead of prefix matches.
 A product contributes its base offer and each variant to search. Suggestions
@@ -108,9 +113,23 @@ Search uses Elasticsearch for ranking and MongoDB for public visibility,
 current names and routing relationships, price, stock, and thumbnails. A stale
 Elasticsearch hit is filtered out if the product, variant, or its catalog
 classification has been hidden or removed. Newly published entries become
-discoverable after indexing. If Elasticsearch is unavailable, only suggestions
-return the standard `503 SERVICE_UNAVAILABLE` response. Existing product,
-cart, checkout, and Redis paths continue independently.
+discoverable in Elasticsearch after indexing.
+
+On connection failures, timeouts, selected upstream availability responses,
+or a missing index, suggestions fall back to MongoDB. A successful Elasticsearch
+response with zero hits stays empty. The backend waits five seconds before
+allowing one Elasticsearch recovery probe per process. Elasticsearch requests
+have no retries and a 500 ms deadline. If MongoDB is also unavailable, the
+endpoint returns the standard `503 SERVICE_UNAVAILABLE` response.
+
+MongoDB uses escaped case-insensitive regex for public names, product brands
+and descriptions, category descriptions, and exact product or variant SKUs.
+Matching categories and subcategories also contribute their visible products.
+Taxonomy matches are capped before using their IDs in the product query. Each
+MongoDB operation has a 250 ms budget. Category and subcategory relationship
+indexes help when filters can narrow the query. Unfiltered substring regex can
+scan documents, so fallback is sized for autocomplete rather than full-catalog
+exports or deep pagination.
 
 ### Local setup
 
@@ -173,8 +192,10 @@ Use your configured backend port. Try a partial name and an exact SKU in the
 homepage search box, then use the arrow keys and Enter to select a suggestion.
 Check that selecting a variant opens that option and selecting a subcategory
 applies its filter. Hide a fixture product and repeat its query. Stop only
-your local test Elasticsearch and confirm suggestions return 503 while
-`GET /api/users/products` still serves the storefront.
+your disposable test Elasticsearch and confirm suggestions still return MongoDB
+results with the same response shape. Restart it and verify Elasticsearch
+ranking resumes after the recovery window. The feature does not require new
+index mappings or a backfill for existing Elasticsearch installations.
 
 ## Backend tests
 

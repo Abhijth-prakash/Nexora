@@ -1,4 +1,5 @@
 const Joi = require("joi");
+const { MAX_CANDIDATES, MAX_SUGGESTIONS } = require("./catalogSearchLimits");
 const { commonPatterns, Idvalidation } = require("./validation");
 
 const { objectId, otp } = commonPatterns;
@@ -47,8 +48,12 @@ module.exports = {
   adminProductsQuery: Joi.object({ page, search, sort: Joi.string().valid("", "low", "high"), filter: selectionId }),
   categoriesQuery: Joi.object({ limit: pageSize.default(6) }),
   catalogSuggestionsQuery: Joi.object({
-    q: Joi.string().trim().min(2).max(80).required(),
-    limit: Joi.number().integer().min(1).max(10).default(8),
+    q: Joi.string().trim().min(2).max(80).pattern(/^[^\x00-\x1f\x7f]*$/).required(),
+    limit: Joi.number().integer().min(1).max(MAX_SUGGESTIONS).default(8),
+    page: Joi.number().integer().min(1).max(MAX_CANDIDATES / MAX_SUGGESTIONS).default(1),
+    category: selectionId,
+    subCategory: selectionId,
+    sort: Joi.string().valid("", "low", "high", "new"),
   }),
   productsQuery: Joi.object({
     limit: pageSize.default(12), page, slug: selectionId, subCategory: selectionId, category: selectionId,

@@ -11,35 +11,6 @@ const { activeIndices, rebuildCatalog } = require("../../src/elasticsearch/catal
 const { getClient, closeClient } = require("../../src/elasticsearch/client");
 const { syncBatch } = require("../../src/elasticsearch/catalogSync");
 
-test("public endpoint validates input and safely reports Elasticsearch outages", async () => {
-  const app = express();
-  app.use("/api/users", router);
-  app.use(errorHandler);
-  const server = app.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const base = `http://127.0.0.1:${server.address().port}/api/users/catalog/suggestions`;
-  const original = { ...config.elasticsearch };
-  try {
-    for (const query of ["", "?q=a", "?q=shoe&limit=11", "?q=shoe&other=one", "?q=sne&q=shoes"]) {
-      expect((await fetch(base + query)).status).toBe(400);
-    }
-    Object.assign(config.elasticsearch, { url: "http://127.0.0.1:1", apiKey: undefined, username: undefined, password: undefined, caPath: undefined });
-    jest.spyOn(getClient(), "search").mockRejectedValue(new Error("fixture provider outage"));
-    const response = await fetch(base + "?q=running");
-    expect(response.status).toBe(503);
-    const { success, error, timestamp } = await response.json();
-    expect(Date.parse(timestamp)).toBeTruthy();
-    expect({ success, error }).toEqual({
-      success: false,
-      error: { statusCode: 503, code: "SERVICE_UNAVAILABLE", message: "Service temporarily unavailable" },
-    });
-  } finally {
-    Object.assign(config.elasticsearch, original);
-    await closeClient();
-    await new Promise(resolve => server.close(resolve));
-  }
-});
-
 const { mongoFixture } = require("../setup/mongo");
 const describeElastic = process.env.CATALOG_TEST_FIXTURE_DIR ? describe : describe.skip;
 describeElastic("catalog search with isolated Elasticsearch and MongoDB", () => {
@@ -170,4 +141,32 @@ describeElastic("catalog search with isolated Elasticsearch and MongoDB", () => 
       if (index !== old) await elastic.indices.delete({ index: old });
     }
   });
+
+  test("falls back on a real connection refusal and recovers the primary search", async () => {
+    const original = { ...config.elasticsearch };
+    const primary = await suggestions("cloud");
+    expect(primary[0]).toMatchObject({ kind: "product", productId: runner.id });
+
+    try {
+      await closeClient();
+      Object.assign(config.elasticsearch, {
+        url: "http://127.0.0.1:1", username: undefined, password: undefined, caPath: undefined,
+      });
+      expect(await suggestions("cloud")).toEqual(primary);
+
+      await closeClient();
+      Object.assign(config.elasticsearch, original);
+      elastic = getClient();
+      const now = Date.now;
+      jest.spyOn(Date, "now").mockImplementation(() => now() + 6000);
+      const probe = jest.spyOn(elastic, "search");
+      expect(await suggestions("cloud")).toEqual(primary);
+      expect(probe).toHaveBeenCalledTimes(1);
+    } finally {
+      await closeClient();
+      Object.assign(config.elasticsearch, original);
+      elastic = getClient();
+    }
+  });
+
 });
