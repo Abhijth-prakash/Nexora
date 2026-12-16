@@ -1,5 +1,5 @@
 import { ListSkeleton } from "../loading/skeleton"
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '../redux/hooks'
 import { getCategoryTree } from '../redux/features/productSlice'
 
@@ -11,18 +11,17 @@ type CategorySidebarProps = {
 
 const CategorySidebar = ({ category, subCategory, onSelect }: CategorySidebarProps) => {
   const dispatch = useAppDispatch()
-  const categoryTree = useAppSelector(state => state.productData.categoryTree)
-  const [categoriesReady, setCategoriesReady] = useState(false)
+  const { categoryTree, categoryTreeStatus } = useAppSelector(state => state.productData)
 
   useEffect(() => {
-    void dispatch(getCategoryTree()).finally(() => setCategoriesReady(true))
+    void dispatch(getCategoryTree())
   }, [dispatch])
 
   return (
     <div className="w-full rounded-lg border border-gray-200 bg-white p-4">
       <h2 className="mb-3 px-1 text-sm font-semibold text-gray-900">Categories</h2>
 
-      {!categoriesReady && !categoryTree.length && <ListSkeleton label="Loading category filters" count={3} />}
+      {(categoryTreeStatus === "idle" || categoryTreeStatus === "loading") && <ListSkeleton label="Loading category filters" count={3} />}
       <ul className="space-y-1">
         <li>
           <button type="button" aria-pressed={!category} onClick={() => onSelect("")}

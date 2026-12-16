@@ -57,6 +57,7 @@ const CouponForm = ({ onCLose, editId }: props) => {
       perUserLimit: 1,
       applicableCategories: [],
       isActive: true,
+      isPromoted: false,
     },
   });
 
@@ -78,6 +79,7 @@ const CouponForm = ({ onCLose, editId }: props) => {
         perUserLimit: Coupon.perUserLimit,
         applicableCategories: Coupon.applicableCategories ?? [],
         isActive: Coupon.isActive,
+        isPromoted: Coupon.isPromoted ?? false,
       });
     } else {
       reset({
@@ -92,6 +94,7 @@ const CouponForm = ({ onCLose, editId }: props) => {
         perUserLimit: 1,
         applicableCategories: [],
         isActive: true,
+        isPromoted: false,
       });
     }
   }, [Coupon, reset, editId]);
@@ -490,6 +493,16 @@ const CouponForm = ({ onCLose, editId }: props) => {
               >
                 Activate coupon immediately
               </label>
+            </div>
+            <div className="rounded-xl bg-slate-50 p-4">
+              <label className="flex items-center gap-3 text-sm font-medium text-slate-700">
+                <input type="checkbox" {...register("isPromoted")} aria-describedby="coupon-promotion-help"
+                  className="h-4 w-4 rounded border-slate-300 accent-orange-600" />
+                Promote on the homepage
+              </label>
+              <p id="coupon-promotion-help" className="mt-1 pl-7 text-xs text-slate-500">
+                Publishes the code to all shoppers while this coupon is active and available.
+              </p>
             </div>
           </form>
         </div>

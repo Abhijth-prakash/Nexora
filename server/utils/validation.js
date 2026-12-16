@@ -330,6 +330,8 @@ const couponFields = {
 
   isActive: Joi.boolean()
     .default(true),
+
+  isPromoted: Joi.boolean().default(false),
 };
 
 const couponValidation = Joi.object({

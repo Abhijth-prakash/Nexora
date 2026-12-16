@@ -18,6 +18,7 @@ type ProductState = {
   page: number
   totalpages: number
   categoryTree: CategoryTreeItem[]
+  categoryTreeStatus: "idle" | "loading" | "ready" | "error"
   brand: string[]
   brands: string[]
   category: string
@@ -45,6 +46,7 @@ const initialState: ProductState = {
   page: 1,
   totalpages: 3,
   categoryTree: [],
+  categoryTreeStatus: "idle",
   brand: [],
   brands: [],
   category: '',
@@ -173,14 +175,15 @@ export const getCategoryTree = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await ProductApi.getCategoryTree()
-      return response.data
+      return response.data.filter(category => category.isVisible !== false)
     } catch (error) {
       return rejectWithValue("Failed to load categories")
     }
   },
   {
     condition: (_, { getState }) => {
-      if (getProductState(getState).categoryTree.length > 0) return false
+      const { categoryTreeStatus } = getProductState(getState)
+      return categoryTreeStatus !== "loading" && categoryTreeStatus !== "ready"
     }
   }
 )
@@ -361,14 +364,14 @@ export const ProductSlice = createSlice({
 
       // get category tree
       .addCase(getCategoryTree.pending, (state) => {
-        state.loading = true
+        state.categoryTreeStatus = "loading"
       })
       .addCase(getCategoryTree.fulfilled, (state, action) => {
-        state.loading = false
+        state.categoryTreeStatus = "ready"
         state.categoryTree = action.payload
       })
       .addCase(getCategoryTree.rejected, (state) => {
-        state.loading = false
+        state.categoryTreeStatus = "error"
       })
 
       // get Reviews tree

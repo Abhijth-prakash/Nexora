@@ -31,6 +31,7 @@ export type productResponse = BaseProduct[]
 export type getProductbyID = BaseProduct
 
 export type CategoryTreeItem = {
+  isVisible?: boolean
   _id: string
   name: string
   slug: string
@@ -199,3 +200,14 @@ export type CatalogSuggestion =
       detail: string; thumbnail: string | null; price: number; inStock: boolean }
   | { kind: "category"; categoryId: string; name: string; thumbnail: string | null }
   | { kind: "subcategory"; categoryId: string; subCategoryId: string; name: string; detail: string }
+
+export interface PromotionalCoupon {
+  code: string
+  description?: string
+  discountType: "percentage" | "fixed"
+  discountValue: number
+  maxDiscount?: number | null
+  minOrderAmount: number
+  expiryDate?: string | null
+  categoryRestricted: boolean
+}

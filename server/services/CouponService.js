@@ -7,6 +7,18 @@ const { NotFoundError, ConflictError,ValidationError } = require("../utils/error
 const {Category} = require("../models/Category");
 const mongoose = require('mongoose')
 
+function availableCoupons(now) {
+    return {
+        isActive: true,
+        startDate: { $lte: now },
+        expiryDate: { $gt: now },
+        $or: [
+            { usageLimit: null },
+            { $expr: { $lt: ["$usedCount", "$usageLimit"] } },
+        ],
+    };
+}
+
 class CouponService {
     // add coupon
     static async addCoupon(data) {
@@ -33,6 +45,7 @@ class CouponService {
                 perUserLimit: data.perUserLimit ?? 1,
                 applicableCategories: data.applicableCategories ?? [],
                 isActive: data.isActive ?? true,
+                isPromoted: data.isPromoted ?? false,
             });
 
             await newCoupon.save();
@@ -117,6 +130,7 @@ class CouponService {
                 perUserLimit,
                 applicableCategories,
                 isActive,
+                isPromoted,
             } = data;
 
             if (code && code.toUpperCase() !== coupon.code) {
@@ -164,6 +178,7 @@ class CouponService {
             }
 
             if (isActive !== undefined) coupon.isActive = isActive;
+            if (isPromoted !== undefined) coupon.isPromoted = isPromoted;
 
             await coupon.save();
 
@@ -270,21 +285,23 @@ class CouponService {
 
 
 
+    static async getPromotions() {
+        const coupons = await Coupon.find({ ...availableCoupons(new Date()), isPromoted: true })
+            .sort({ expiryDate: 1, _id: 1 }).limit(2)
+            .select("code description discountType discountValue maxDiscount minOrderAmount expiryDate applicableCategories -_id")
+            .lean();
+
+        return coupons.map(({ applicableCategories, ...coupon }) => ({
+            ...coupon,
+            categoryRestricted: Boolean(applicableCategories?.length),
+        }));
+    }
+
     //get coupons for user
 
 static async getCouponsForUser(user) {
   try {
-    const now = new Date();
-
-    const coupons = await Coupon.find({
-      isActive: true,
-      startDate: { $lte: now },
-      expiryDate: { $gt: now },
-      $or: [
-        { usageLimit: null },
-        { $expr: { $lt: ["$usedCount", "$usageLimit"] } },
-      ],
-    });
+    const coupons = await Coupon.find(availableCoupons(new Date()));
 
     const redemptions = await CouponRedemption.aggregate([
       {

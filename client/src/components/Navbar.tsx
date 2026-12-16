@@ -8,11 +8,13 @@ import {
   LogIn,
   ChevronRight,
   Package,
+  Menu,
 } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
 import { useEffect, useId, useRef, useState } from "react"
 import CatalogAutocomplete from "./CatalogAutocomplete"
+import NavbarCategories from "./NavbarCategories"
 import { getCart } from "../redux/features/cartSlice"
 import { toast } from "react-toastify"
 import { logout } from "../redux/features/userSlice"
@@ -30,6 +32,25 @@ const Navbar = () => {
   const searchButton = useRef<HTMLButtonElement>(null)
   const searchId = useId()
   const [searchOpen, setSearchOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const mobileId = useId()
+  const mobileButton = useRef<HTMLButtonElement>(null)
+  const mobilePanel = useRef<HTMLElement>(null)
+
+  function closeMobile(restoreFocus = false) {
+    setMobileOpen(false)
+    if (restoreFocus) mobileButton.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node
+      if (!mobilePanel.current?.contains(target) && !mobileButton.current?.contains(target)) setMobileOpen(false)
+    }
+    document.addEventListener("pointerdown", closeOutside)
+    return () => document.removeEventListener("pointerdown", closeOutside)
+  }, [mobileOpen])
 
   function closeSearch(restoreFocus = false) {
     setSearchOpen(false)
@@ -77,7 +98,12 @@ const Navbar = () => {
       </div>
 
       {/* Header */}
-      <div className="bg-white border-b border-[#ececec]">
+      <div className="relative bg-white border-b border-[#ececec]" onKeyDown={event => {
+        if (event.key === "Escape" && mobileOpen && !event.defaultPrevented) {
+          event.preventDefault()
+          closeMobile(true)
+        }
+      }}>
         <div
           data-catalog-navbar
           className={`mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center px-6 py-4 md:grid-cols-[auto_1fr_1fr_auto] md:gap-x-3.5 motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-[180ms] motion-safe:lg:ease-out ${
@@ -128,27 +154,7 @@ const Navbar = () => {
               {searchOpen && <CatalogAutocomplete onSelect={() => closeSearch(true)} />}
             </div>
             <div data-catalog-links="right" className="col-start-3 row-start-1 hidden items-center gap-7 whitespace-nowrap md:flex lg:col-start-4">
-              <a
-                href="#"
-                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent flex items-center gap-1"
-              >
-                Categories
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 10 10"
-                  fill="none"
-                  className="mt-0.5"
-                >
-                  <path
-                    d="M2 3.5L5 6.5L8 3.5"
-                    stroke="currentColor"
-                    strokeWidth="1.3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </a>
+              <NavbarCategories />
 
               <Link
                 to="/about"
@@ -168,6 +174,13 @@ const Navbar = () => {
 
           {/* Icons */}
           <div data-catalog-actions className="col-start-2 row-start-1 flex items-center gap-5 justify-self-end md:col-start-4 lg:col-start-5">
+
+            <button ref={mobileButton} type="button" aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
+              aria-expanded={mobileOpen} aria-controls={mobileId}
+              onClick={() => setMobileOpen(open => !open)}
+              className="flex cursor-pointer items-center text-[#0a0a0a] hover:text-[#ff5a1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] md:hidden">
+              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
 
             <button
               ref={searchButton}
@@ -314,6 +327,18 @@ const Navbar = () => {
 
           </div>
         </div>
+        <nav ref={mobilePanel} id={mobileId} aria-label="Mobile navigation" hidden={!mobileOpen}
+          className="absolute inset-x-0 top-full z-50 max-h-[70dvh] overflow-y-auto border-b border-slate-200 bg-white px-3 py-2 text-sm shadow-lg md:hidden">
+          {mobileOpen && (
+            <>
+              <Link to="/" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>Home</Link>
+              <Link to="/products" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>Shop</Link>
+              <NavbarCategories mobile onSelect={() => closeMobile(true)} />
+              <Link to="/about" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>About</Link>
+              <Link to="/contact" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>Contact</Link>
+            </>
+          )}
+        </nav>
       </div>
     </div>
   )

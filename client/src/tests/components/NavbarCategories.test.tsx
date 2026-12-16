@@ -1,0 +1,139 @@
+import { act, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { Route, Routes, useLocation, useNavigate } from "react-router-dom"
+import Navbar from "../../components/Navbar"
+import ProductList from "../../pages/Products/ProductList"
+import { mockApi, unexpectedRequest } from "../mocks/api"
+import { renderApp } from "../render"
+
+const electronics = "111111111111111111111111"
+const footwear = "222222222222222222222222"
+const categories = [
+  { _id: electronics, name: "Electronics", subCategories: [] },
+  { _id: footwear, name: "Footwear", subCategories: [] },
+  { _id: "333333333333333333333333", name: "Hidden category", isVisible: false, subCategories: [] },
+]
+const desktop = () => within(screen.getByRole("navigation", { name: "Main navigation" }))
+const requestsFor = (api: ReturnType<typeof mockApi>, path = "/users/category-tree") =>
+  api.mock.calls.map(([request]) => request).filter(request => request.url === path)
+
+function CatalogLocation() {
+  const location = useLocation()
+  return <h1>{location.pathname}{location.search}</h1>
+}
+
+test("opens on hover, remains open over its links, and reuses cached visible categories", async () => {
+  const api = mockApi((method, url) => url === "/users/category-tree" ? { data: categories } : unexpectedRequest(method, url))
+  const user = userEvent.setup()
+  renderApp(<><Navbar /><main>Outside navigation</main></>)
+
+  const trigger = desktop().getByRole("button", { name: "Categories" })
+  expect(trigger).toHaveAttribute("aria-expanded", "false")
+  expect(requestsFor(api)).toHaveLength(0)
+  await user.hover(trigger)
+  const link = await desktop().findByRole("link", { name: "Electronics" })
+  expect(desktop().queryByRole("link", { name: "Hidden category" })).not.toBeInTheDocument()
+  await user.hover(link)
+  expect(trigger).toHaveAttribute("aria-expanded", "true")
+  await user.hover(screen.getByText("Outside navigation"))
+  expect(trigger).toHaveAttribute("aria-expanded", "false")
+  await user.hover(trigger)
+  expect(desktop().getByRole("link", { name: "Footwear" })).toBeVisible()
+  expect(requestsFor(api)).toHaveLength(1)
+})
+
+test("supports Enter, Tab, Escape, and Space on the desktop disclosure", async () => {
+  mockApi((method, url) => url === "/users/category-tree" ? { data: categories } : unexpectedRequest(method, url))
+  const user = userEvent.setup()
+  renderApp(<Navbar />)
+  const trigger = desktop().getByRole("button", { name: "Categories" })
+
+  trigger.focus()
+  await user.keyboard("{Enter}")
+  const first = await desktop().findByRole("link", { name: "Electronics" })
+  await user.tab()
+  expect(first).toHaveFocus()
+  await user.keyboard("{Escape}")
+  expect(trigger).toHaveFocus()
+  expect(trigger).toHaveAttribute("aria-expanded", "false")
+  await user.keyboard(" ")
+  expect(trigger).toHaveAttribute("aria-expanded", "true")
+})
+
+test("opens categories from the mobile menu and closes navigation after selection", async () => {
+  mockApi((method, url) => url === "/users/category-tree" ? { data: categories } : unexpectedRequest(method, url))
+  const user = userEvent.setup()
+  renderApp(<><Navbar /><Routes><Route path="/category/products/:slug" element={<CatalogLocation />} /></Routes></>)
+  const menuButton = screen.getByRole("button", { name: "Open navigation" })
+  await user.click(menuButton)
+  const mobile = within(screen.getByRole("navigation", { name: "Mobile navigation" }))
+  const trigger = mobile.getByRole("button", { name: "Categories" })
+  expect(trigger).toHaveAttribute("aria-expanded", "false")
+  await user.click(trigger)
+  await user.click(await mobile.findByRole("link", { name: "Footwear" }))
+  expect(screen.getByRole("heading")).toHaveTextContent(`/category/products/${footwear}`)
+  expect(screen.queryByRole("navigation", { name: "Mobile navigation" })).not.toBeInTheDocument()
+  expect(menuButton).toHaveFocus()
+})
+
+test("resets category and page filters, preserves sorting, and restores the prior category on Back", async () => {
+  const api = mockApi((method, url) => {
+    if (url === "/users/category-tree") return { data: categories }
+    if (url === "/users/products") return { data: [] }
+    return unexpectedRequest(method, url)
+  })
+  function History() {
+    const navigate = useNavigate()
+    return <><button onClick={() => navigate(-1)}>Back</button><button onClick={() => navigate(1)}>Forward</button></>
+  }
+  const user = userEvent.setup()
+  const original = `/category/products/${footwear}?page=3&sort=high&subCategory=444444444444444444444444`
+  renderApp(<><Navbar /><History /><CatalogLocation /><Routes>
+    <Route path="/category/products/:slug" element={<ProductList />} />
+  </Routes></>, { initialEntries: [original] })
+
+  expect(await screen.findByRole("heading", { name: "No products found" })).toBeVisible()
+  const trigger = desktop().getByRole("button", { name: "Categories" })
+  await user.hover(trigger)
+  await user.click(await desktop().findByRole("link", { name: "Electronics" }))
+  expect(screen.getByRole("heading", { name: `/category/products/${electronics}?sort=high` })).toBeVisible()
+  expect(trigger).toHaveAttribute("aria-expanded", "false")
+  expect(requestsFor(api, "/users/products").at(-1)?.params).toMatchObject({
+    slug: electronics, page: 1, sort: "high", subCategory: "",
+  })
+  await user.click(screen.getByRole("button", { name: "Back" }))
+  expect(screen.getByRole("heading", { name: original })).toBeVisible()
+  expect(requestsFor(api, "/users/products").at(-1)?.params).toMatchObject({
+    slug: footwear, page: 3, sort: "high", subCategory: "444444444444444444444444",
+  })
+  await user.click(screen.getByRole("button", { name: "Forward" }))
+  expect(screen.getByRole("heading", { name: `/category/products/${electronics}?sort=high` })).toBeVisible()
+  expect(requestsFor(api)).toHaveLength(1)
+})
+
+test("shows loading, retries a failure, and caches an empty category list", async () => {
+  let finish!: (response: unknown) => void
+  const initial = new Promise(resolve => { finish = resolve })
+  let attempts = 0
+  const api = mockApi((method, url) => {
+    if (url !== "/users/category-tree") return unexpectedRequest(method, url)
+    return ++attempts === 1 ? initial : { data: [] }
+  })
+  const user = userEvent.setup()
+  renderApp(<><Navbar /><main>Outside navigation</main></>)
+
+  const trigger = desktop().getByRole("button", { name: "Categories" })
+  await user.hover(trigger)
+  expect(desktop().getByRole("status", { name: "Loading categories" })).toBeVisible()
+  const outside = screen.getByText("Outside navigation")
+  await user.hover(outside)
+  await user.hover(trigger)
+  expect(requestsFor(api)).toHaveLength(1)
+  await act(async () => { finish(new Error("Unavailable")) })
+  expect(await desktop().findByText("Couldn’t load categories.")).toBeVisible()
+  await user.click(desktop().getByRole("button", { name: "Try again" }))
+  expect(await desktop().findByText("No categories available.")).toBeVisible()
+  await user.hover(outside)
+  await user.hover(trigger)
+  expect(requestsFor(api)).toHaveLength(2)
+})

@@ -281,3 +281,14 @@ admins. Admins can send a reply with `POST /api/admin/concerns/:id/reply` using
 concern recipient. The API confirms SMTP acceptance and leaves the concern
 status unchanged. Replies use the existing SMTP settings and set
 `nexorastorekerala@gmail.com` as Reply-To.
+
+
+## Homepage coupon promotions
+
+The homepage fetches `GET /api/users/coupons/promotions` without signing in.
+Use **Promote on the homepage** in the existing admin coupon form to opt a
+coupon into public display. Existing coupons are excluded until opted in.
+The endpoint returns up to two active, started, unexpired offers with remaining
+global availability, ordered by expiry. It exposes public discount terms and
+whether the offer is category-restricted. Checkout still validates the cart,
+category, and per-customer eligibility before applying a code.

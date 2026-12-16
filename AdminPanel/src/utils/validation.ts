@@ -204,6 +204,7 @@ export const couponSchema = z
       .default([]),
 
     isActive: z.boolean().default(true),
+    isPromoted: z.boolean().default(false),
   })
   .superRefine((value, ctx) => {
     if (

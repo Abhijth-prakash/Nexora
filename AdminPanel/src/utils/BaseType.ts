@@ -89,6 +89,7 @@ export type BaseCoupon = {
   usedCount: number;
   perUserLimit: number;
   applicableCategories: string[];
+  isPromoted?: boolean;
   isActive: boolean;
 };
 

@@ -76,6 +76,11 @@ const couponSchema = new mongoose.Schema(
       },
     ],
 
+    isPromoted: {
+      type: Boolean,
+      default: false,
+    },
+
     isActive: {
       type: Boolean,
       default: true,

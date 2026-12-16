@@ -1,3 +1,4 @@
+import HomeCoupons from "../components/HomeCoupons";
 import { ProductCardsSkeleton } from "../loading/skeleton"
 import HomeBanner from "../components/HomeBanner";
 import { Link } from "react-router-dom";
@@ -137,6 +138,7 @@ const Home = () => {
         {!productsReady && !products?.length ? <ProductCardsSkeleton className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6" /> :
           <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">{productList}</ul>}
       </section>
+      <HomeCoupons />
     </div>
   );
 };

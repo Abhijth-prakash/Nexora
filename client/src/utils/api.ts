@@ -599,3 +599,10 @@ export const ContactApi = {
     await ClientApi.post<ApiResponse<null>>("/contact", concern)
   },
 }
+
+export const CouponPromotionApi = {
+  async list() {
+    const { data } = await ClientApi.get<ApiResponse<import("./apiTypes").PromotionalCoupon[]>>("/users/coupons/promotions")
+    return data.data
+  },
+}
