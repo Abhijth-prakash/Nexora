@@ -5,6 +5,7 @@ const { chatPayload } = require("../utils/requestValidation");
 const logger = require("../utils/logger");
 const chatRateLimiter = require("../middilewares/chatRateLimiter");
 const { generateResponse } = require("../services/aiService");
+const { handleDecision, requestConfirmation } = require("../ai/orderCancellationFlow");
 const ConversationService = require("../services/conversationService");
 
 const MAX_HISTORY = 10;
@@ -13,6 +14,7 @@ const chatSocket = (socket) => {
 
     let isProcessing = false;
     let conversationHistory = [];
+    let presentedActionId;
 
     socket.on("send-message", async (payload) => {
 
@@ -147,19 +149,38 @@ const chatSocket = (socket) => {
             });
 
 
-            // Generate AI response with authenticated context
-            const { content, products = [] } =
-                await generateResponse(
-                    trimmedMessage,
+            executionContext.conversationId = activeConversationId;
+            executionContext.epoch = socket.nexusCancellationEpoch ?? null;
+            executionContext.userTokenExpiresAt = socket.userTokenExpiresAt;
 
-                    authenticated
-                        ? socket.userName
-                        : null,
-
-                    history,
-
-                    executionContext
-                );
+            const decision = await handleDecision(trimmedMessage, executionContext, presentedActionId);
+            presentedActionId = undefined;
+            let reply = decision;
+            if (!reply) {
+                const proposals = new Map();
+                const selectable = new Set();
+                const references = new Set(trimmedMessage.toUpperCase().match(/#[A-F0-9]{8}\b/g) ?? []);
+                const newest = /\b(?:latest|last|most recent)\b|(?:അവസാന|ഏറ്റവും പുതിയ)/iu.test(trimmedMessage);
+                let needsChoice = false;
+                executionContext.recordOrderLookup = (orders, total, page) => {
+                    for (const order of orders) {
+                        if (total === 1 || references.has(order.reference)) selectable.add(order.orderId);
+                    }
+                    const first = orders[0];
+                    if (page === 1 && newest && first) selectable.add(first.orderId);
+                };
+                executionContext.proposeCancellation = proposal => {
+                    if (selectable.has(proposal.orderId)) proposals.set(proposal.orderId, proposal);
+                    else needsChoice = true;
+                };
+                reply = await generateResponse(trimmedMessage, authenticated ? socket.userName : null, history, executionContext);
+                if (needsChoice) {
+                    reply = { content: "Please specify the exact order reference you want to cancel. No order was cancelled." };
+                } else if (proposals.size) {
+                    reply = await requestConfirmation([...proposals.values()], executionContext) ?? reply;
+                }
+            }
+            const { content, products = [], actionId, orderCancelled } = reply;
 
 
             // Save authenticated customer's AI response
@@ -192,14 +213,16 @@ const chatSocket = (socket) => {
             }
 
 
-            // Send AI response and product cards
+            // Track the exact confirmation prompt emitted on this socket.
+            presentedActionId = actionId;
             socket.emit("receive-message", {
 
                 content,
 
                 conversationId: activeConversationId,
 
-                products
+                products,
+                ...(orderCancelled && { orderCancelled: true })
             });
 
         } catch (error) {
@@ -231,6 +254,7 @@ const chatSocket = (socket) => {
         }
 
         conversationHistory = [];
+        presentedActionId = undefined;
 
         logger.info("AI conversation cleared", {
             socketId: socket.id,

@@ -123,6 +123,17 @@ module.exports = {
     get_product_details: Joi.object({ productId: Idvalidation }).required(),
     get_product_reviews: Joi.object({ productId: Idvalidation }).required(),
     get_categories: Joi.object({}).required(),
+    get_customer_orders: Joi.object({
+      page: Joi.number().integer().min(1).max(100),
+      reference: Joi.string().pattern(/^#?(?:[a-f0-9]{8}|[a-f0-9]{24})$/i),
+      productName: Joi.string().trim().min(2).max(100),
+      status: Joi.string().valid(...orderStatuses),
+      from: Joi.string().isoDate(), to: Joi.string().isoDate(),
+    }).required(),
+    check_order_cancellation_eligibility: Joi.object({
+      orderId: Idvalidation, requestConfirmation: Joi.boolean(), reason: Joi.string().trim().min(1).max(500),
+    }).required(),
+    cancel_order: Joi.object({ orderId: Idvalidation }).required(),
     get_my_orders: Joi.object({ page: page.max(1000) }).required(),
     get_my_cart: Joi.object({}).required(),
     get_wallet_balance: Joi.object({}).required(),

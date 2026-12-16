@@ -8,6 +8,7 @@ import MarkdownMessage from '../../components/ai/MarkdownMessage';
 import AIProductCard from '../../components/ai/AIProductCard';
 import { ConversationApi } from '../../utils/api';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
+import { getOrders } from '../../redux/features/orderSlice';
 import { UserProfile } from '../../redux/features/userSlice';
 import type { BaseConversation, AIProductCardData } from '../../utils/baseTypes';
 import type { SendMessagePayload, ReceiveMessagePayload } from '../../utils/apiTypes';
@@ -249,6 +250,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
         setChatError('Unexpected conversation response. Please reopen your chat.');
         return;
       }
+      if (reply.orderCancelled === true && userId) void dispatch(getOrders({}));
       setChatError('');
       setMessages(prev => [...prev, { role: 'ai', content: reply.content, products: Array.isArray(reply.products) ? reply.products : [] }]);
       if (responseId) {
@@ -330,7 +332,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
       socket.off('conversation-cleared', handleConversationCleared);
       socket.disconnect();
     };
-  }, [authReady, userId]);
+  }, [authReady, dispatch, userId]);
 
   useEffect(() => {
     const messagePane = messagesEndRef.current?.parentElement;

@@ -1,7 +1,7 @@
 const BaseController = require("../baseController");
 const Authservice = require("../../services/Authservice");
 const passport = require('passport')
-const {generateUserToken} = require('../../utils/jwt')
+const {generateUserToken, verifyUserToken} = require('../../utils/jwt')
 const {
   registerValidate,
   OTPValidation,
@@ -164,6 +164,17 @@ static userDetails = BaseController.asyncHandler(
 
 static logout = BaseController.asyncHandler(
   async (req, res) => {
+    let userId;
+    if (req.cookies?.userToken) {
+      try {
+        userId = verifyUserToken(req.cookies.userToken).id;
+      } catch (error) {
+        if (!["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error.name)) throw error;
+      }
+    }
+    if (typeof userId === "string" && /^[a-f\d]{24}$/i.test(userId)) {
+      await Authservice.revokeNexusCancellation(userId);
+    }
     res.clearCookie("userToken", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

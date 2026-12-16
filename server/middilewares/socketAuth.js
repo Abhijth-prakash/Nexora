@@ -26,7 +26,7 @@ const socketAuth = async (socket, next) => {
 
         // Fetch user details
         const user = await User.findById(decoded.id)
-            .select("name banned")
+            .select("name banned +nexusCancellationEpoch")
             .lean();
 
         if (!user || user.banned) {
@@ -37,6 +37,8 @@ const socketAuth = async (socket, next) => {
         socket.userId = user._id.toString();
         socket.userName = user.name;
         socket.isAuthenticated = true;
+        socket.nexusCancellationEpoch = user.nexusCancellationEpoch ?? null;
+        socket.userTokenExpiresAt = typeof decoded.exp === "number" ? decoded.exp * 1000 : null;
 
         next();
 

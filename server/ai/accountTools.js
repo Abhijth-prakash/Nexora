@@ -115,4 +115,4 @@ const accountTools = [
 
 ];
 
-module.exports = accountTools;
+module.exports = [...accountTools, ...require("./orderTools")];

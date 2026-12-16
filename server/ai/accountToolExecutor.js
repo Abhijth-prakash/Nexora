@@ -1,3 +1,6 @@
+const BaseController = require("../controllers/baseController");
+const { aiToolArguments } = require("../utils/requestValidation");
+const OrderTools = require("./orderToolExecutor");
 
 const OrderService = require("../services/Orderservice");
 const CartService = require("../services/cartService");
@@ -77,67 +80,62 @@ class AccountToolExecutor {
     // Execute authenticated AI tool
     static async execute(toolName, args = {}, context = {}) {
 
-        try {
+        // User ID must come from authenticated socket context
+        const userId = this.validateUser(context);
 
-            // User ID must come from authenticated socket context
-            const userId = this.validateUser(context);
+        logger.info("Executing authenticated AI tool", {
+            toolName,
+            userId
+        });
 
-            logger.info("Executing authenticated AI tool", {
-                toolName,
-                userId
-            });
+        switch (toolName) {
 
-            switch (toolName) {
+            case "get_customer_orders":
+            case "check_order_cancellation_eligibility":
+            case "cancel_order":
+                return await OrderTools.execute(toolName,
+                    BaseController.validateRequest(aiToolArguments[toolName].strict(), args),
+                    { ...context, userId });
 
-                case "get_my_orders":
+            case "get_my_orders":
 
-                    this.validateArgs(args, ["page"]);
+                this.validateArgs(args, ["page"]);
 
-                    return await this.getMyOrders(
-                        userId,
-                        args
-                    );
-
-
-                case "get_my_cart":
-
-                    this.validateArgs(args);
-
-                    return await this.getMyCart(userId);
+                return await this.getMyOrders(
+                    userId,
+                    args
+                );
 
 
-                case "get_wallet_balance":
+            case "get_my_cart":
 
-                    this.validateArgs(args);
+                this.validateArgs(args);
 
-                    return await this.getWalletBalance(userId);
-
-
-                case "get_wallet_transactions":
-
-                    this.validateArgs(args, ["page", "limit"]);
-
-                    return await this.getWalletTransactions(
-                        userId,
-                        args
-                    );
+                return await this.getMyCart(userId);
 
 
-                default:
+            case "get_wallet_balance":
 
-                    throw new ValidationError(
-                        "Unknown account tool"
-                    );
-            }
+                this.validateArgs(args);
 
-        } catch (error) {
+                return await this.getWalletBalance(userId);
 
-            logger.error("Account AI tool execution failed", {
-                toolName,
-                error: error.message
-            });
 
-            throw error;
+            case "get_wallet_transactions":
+
+                this.validateArgs(args, ["page", "limit"]);
+
+                return await this.getWalletTransactions(
+                    userId,
+                    args
+                );
+
+
+            default:
+
+                throw new ValidationError(
+                    "Unknown account tool"
+                );
         }
     }
 

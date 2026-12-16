@@ -56,6 +56,7 @@ const UserSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    nexusCancellationEpoch: { type: String, select: false },
     banned:{
       type:Boolean,
       default:false

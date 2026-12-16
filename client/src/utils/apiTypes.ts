@@ -178,6 +178,7 @@ export type SendMessagePayload = {
   conversationId: string | null;
 };
 export type ReceiveMessagePayload = {
+  orderCancelled?: boolean
   content: string;
   conversationId: string | null;
   products?: AIProductCardData[];

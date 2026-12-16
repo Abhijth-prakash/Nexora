@@ -20,6 +20,9 @@ const Mail = require('../utils/mail')
 const Wallet = require('../models/Wallet')
 const WalletService = require('./Walletservice')
 
+const fullOrderRefundsToWallet = order => order.paymentStatus === "paid" &&
+  ["wallet", "razorpay"].includes(order.paymentMethod);
+
 class OrderService{
 
     //stockvalidation
@@ -731,7 +734,7 @@ static async expireReservation(reservationId) {
 
 
 //getorder
-static async getOrders(user, page = 1, search = "") {
+static async getOrders(user, page = 1, search = "", filters) {
   try {
     const limit = 10;
     const currentPage = Math.max(parseInt(page, 10) || 1, 1);
@@ -752,10 +755,38 @@ static async getOrders(user, page = 1, search = "") {
       query.$expr = {
         $regexMatch: {
           input: { $toString: "$_id" },
-          regex: escaped,
+          regex: filters ? (term.length === 24 ? `^${escaped}$` : `${escaped}$`) : escaped,
           options: "i",
         },
       };
+    }
+
+    if (filters) {
+      if (filters.status) query.orderStatus = filters.status;
+      if (filters.from || filters.to) query.createdAt = {
+        ...(filters.from && { $gte: new Date(filters.from) }),
+        ...(filters.to && { $lte: new Date(filters.to) }),
+      };
+      const [result] = await Order.aggregate([
+        { $match: { ...query, user: new mongoose.Types.ObjectId(user) } },
+        ...(filters.productName ? [
+          { $lookup: {
+            from: Product.collection.name, localField: "items.product", foreignField: "_id", as: "productMatches",
+            pipeline: [{ $match: { name: new RegExp(escapeRegex(filters.productName), "i") } }, { $project: { _id: 1 } }],
+          } },
+          { $match: { "productMatches.0": { $exists: true } } },
+        ] : []),
+        { $facet: {
+          orders: [
+            { $sort: { createdAt: -1, _id: -1 } }, { $skip: skip }, { $limit: limit },
+            { $project: { "items.product": 1, orderStatus: 1, paymentStatus: 1, paymentMethod: 1, totalAmount: 1, createdAt: 1 } },
+          ],
+          count: [{ $count: "total" }],
+        } },
+      ]).option({ maxTimeMS: 1500 });
+      const orders = await Order.populate(result.orders, { path: "items.product", select: "name" });
+      const totalOrders = result.count[0]?.total ?? 0;
+      return { orders, currentPage, totalOrders, totalPages: Math.ceil(totalOrders / limit) };
     }
 
     const [orders, totalOrders] = await Promise.all([
@@ -910,7 +941,25 @@ static async updateOrderStatus(orderId, status) {
 
 
 //cancel order 
-static async cancelOrder(user, data) {
+static cancellationEligibility(order) {
+  const eligible = order.orderStatus === "confirmed";
+  return {
+    eligible,
+    reason: eligible ? null : order.orderStatus === "cancelled"
+      ? "Order is already cancelled" : `Order cannot be cancelled once it is ${order.orderStatus}`,
+    refund: eligible && fullOrderRefundsToWallet(order) ? { method: "wallet", amount: order.totalAmount } : null,
+  };
+}
+
+static async cancellationOrder(userId, orderId) {
+  const order = await Order.findOne({ _id: orderId, user: userId })
+    .select("items.product orderStatus paymentStatus paymentMethod totalAmount createdAt")
+    .populate("items.product", "name").lean();
+  if (!order) throw new NotFoundError("Order not found");
+  return order;
+}
+
+static async cancelOrder(user, data, { source, expected } = {}) {
   const session = await mongoose.startSession();
   try {
     const { orderId, cancelReason } = data;
@@ -934,13 +983,10 @@ static async cancelOrder(user, data) {
         throw new AuthenticationError("You are not allowed to cancel this order");
       }
 
-      if (order.orderStatus === "cancelled") {
-        throw new ConflictError("Order is already cancelled");
-      }
-      if (order.orderStatus !== "confirmed") {
-        throw new ConflictError(
-          `Order cannot be cancelled once it is ${order.orderStatus}`
-        );
+      const eligibility = this.cancellationEligibility(order);
+      if (!eligibility.eligible) throw new ConflictError(eligibility.reason);
+      if (expected && (expected.amount !== order.totalAmount || expected.refund?.amount !== eligibility.refund?.amount)) {
+        throw new ConflictError("The order terms changed. Request a new cancellation confirmation.");
       }
 
       // 1. Release stock
@@ -971,11 +1017,7 @@ static async cancelOrder(user, data) {
       }
 
       // 2. Refund to wallet (only if already paid via wallet/razorpay)
-      const needsRefund =
-        order.paymentStatus === "paid" &&
-        ["wallet", "razorpay"].includes(order.paymentMethod);
-
-      if (needsRefund) {
+      if (fullOrderRefundsToWallet(order)) {
         const credited = await WalletService.creditRefund({
           userId: order.user,
           orderId: order._id,
@@ -1013,7 +1055,7 @@ static async cancelOrder(user, data) {
         removeReservationMirror(releasedReservation),
       ]);
     }
-    logger.info("Order cancelled", { orderId, userId: user._id || user });
+    logger.info("Order cancelled", { orderId, userId: user._id || user, ...(source && { source }) });
     return cancelledOrder;
   } catch (error) {
     logger.error("failed to cancel order", {

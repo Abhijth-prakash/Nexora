@@ -292,3 +292,18 @@ The endpoint returns up to two active, started, unexpired offers with remaining
 global availability, ordered by expiry. It exposes public discount terms and
 whether the offer is category-restricted. Checkout still validates the cart,
 category, and per-customer eligibility before applying a code.
+
+## Nexus AI order cancellation
+
+Authenticated customers can ask Nexus AI to find their orders by reference,
+product, status, or date. The assistant presents an eligible order and its
+current refund terms before the customer can cancel. Reply with the exact
+confirmation shown in the chat within five minutes, or reply **Keep order**.
+Confirmations are bound to the user, conversation, and socket that displayed
+the prompt. After reconnecting, request a new confirmation.
+
+Redis stores and atomically consumes pending confirmations. The model can
+request a confirmation but does not have access to the cancellation mutation.
+The backend reuses manual cancellation's MongoDB transaction, stock handling,
+and wallet refund logic. If Redis is unavailable, AI cancellation stays
+disabled while manual cancellation continues through My Orders.

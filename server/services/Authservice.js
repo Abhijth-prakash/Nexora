@@ -1,3 +1,4 @@
+const { randomUUID } = require("node:crypto");
 const Users = require("../models/User");
 const logger = require("../utils/logger");
 const bcrypt = require("bcrypt");
@@ -13,6 +14,10 @@ const {
 const {generateUserToken} = require('../utils/jwt')
 
 class AuthService {
+  static async revokeNexusCancellation(userId) {
+    await Users.updateOne({ _id: userId }, { $set: { nexusCancellationEpoch: randomUUID() } }, { timestamps: false });
+  }
+
   static async register(userData) {
     try {
       const existingUser = await Users.findOne({
