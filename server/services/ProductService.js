@@ -23,7 +23,7 @@ class ProductService {
         const [existingProduct, category, subcategory] = await Promise.all([
             Product.findOne({ name: data.name }).select('_id').lean(),
             Category.findById(data.category).select('_id').lean(),
-            Subcategory.findById(data.subCategory).select('_id').lean(),
+            Subcategory.findById(data.subCategory).select('category').lean(),
         ]);
 
       
@@ -40,6 +40,10 @@ class ProductService {
         }
 
        
+        if (String(subcategory.category) !== String(category._id)) {
+            throw new ValidationError('Subcategory does not belong to the selected category');
+        }
+
         const imageUrls = await Promise.all(
             files.map(async file => {
                 const result = await uploadFile(file.path);
@@ -68,16 +72,6 @@ class ProductService {
         await invalidateProducts([newProduct._id]);
 
       
-        await Promise.all([
-            Category.findByIdAndUpdate(category._id, {
-                $inc: { productCount: 1 },
-            }),
-            Subcategory.updateOne(
-                { _id: subcategory._id, category: category._id },
-                { $inc: { productCount: 1 } }
-            ),
-        ]);
-
         logger.info('new product added successfully');
 
         return null;

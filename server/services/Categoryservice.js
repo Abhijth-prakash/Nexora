@@ -1,6 +1,6 @@
-const { invalidateAllProducts } = require("../src/redis");
+const { invalidateAllProducts, invalidateProducts } = require("../src/redis");
 const escapeRegex = require("../utils/escapeRegex");
-const Admin = require("../models/Admin");
+const Product = require("../models/Product");
 const {Category,Subcategory} = require('../models/Category')
 const logger = require("../utils/logger");
 const {
@@ -15,7 +15,76 @@ const config = require('../config/config');
 const { uploadFile, destroyFile } = require('../config/cloudinary') 
 
 
+async function countProducts(categories, subcategories) {
+    const categoryIds = categories.map(category => category._id);
+    const categoryCounts = new Map(categoryIds.map(id => [String(id), 0]));
+    if (!categoryIds.length) return { categoryCounts, subcategoryCounts: new Map() };
+
+    const children = subcategories ?? await Subcategory.find({ category: { $in: categoryIds } })
+        .select("_id").lean();
+    const childIds = children.map(child => child._id);
+    const subcategoryCounts = new Map(childIds.map(id => [String(id), 0]));
+
+    const groups = await Product.aggregate([
+        { $match: { $or: [{ category: { $in: categoryIds } }, { subCategory: { $in: childIds } }] } },
+        { $group: { _id: { category: "$category", subcategory: "$subCategory" }, count: { $sum: 1 } } },
+        { $lookup: {
+            from: Subcategory.collection.name,
+            localField: "_id.subcategory",
+            foreignField: "_id",
+            pipeline: [{ $project: { category: 1 } }],
+            as: "subcategory",
+        } },
+    ]);
+
+    let inconsistentProducts = 0;
+    for (const { _id, count, subcategory } of groups) {
+        const direct = String(_id.category ?? "");
+        const parent = String(subcategory[0]?.category ?? "");
+        const child = String(_id.subcategory ?? "");
+
+        // A product reached through both references belongs in the category total once.
+        for (const categoryId of new Set([direct, parent])) {
+            if (categoryCounts.has(categoryId)) {
+                categoryCounts.set(categoryId, categoryCounts.get(categoryId) + count);
+            }
+        }
+        if (subcategoryCounts.has(child)) {
+            subcategoryCounts.set(child, subcategoryCounts.get(child) + count);
+        }
+        if (!direct || !parent || direct !== parent) inconsistentProducts += count;
+    }
+    if (inconsistentProducts) {
+        logger.warn("Catalog products have inconsistent category references", { productCount: inconsistentProducts });
+    }
+    return { categoryCounts, subcategoryCounts };
+}
+
+const withProductCount = (document, counts) => ({
+    ...document,
+    productCount: counts.get(String(document._id)) ?? 0,
+});
+
+const matchingSubcategoryName = name => ({ $regex: `^${escapeRegex(name.trim())}$`, $options: "i" });
+
 class CategoryService {
+
+static async addSubcategory(categoryId, name) {
+    if (!await Category.exists({ _id: categoryId })) {
+        throw new NotFoundError("Category not found");
+    }
+    if (await Subcategory.exists({ category: categoryId, name: matchingSubcategoryName(name) })) {
+        throw new ConflictError("Subcategory already exists in this category");
+    }
+    try {
+        const subcategory = await Subcategory.create({ name, category: categoryId });
+        logger.info("Subcategory created", { categoryId, subcategoryId: subcategory.id });
+        return subcategory;
+    } catch (error) {
+        if (error.code === 11000) throw new ConflictError("Subcategory already exists in this category");
+        throw error;
+    }
+}
 
     //addingcategory
 static async addCategory(data, file) {
@@ -28,11 +97,11 @@ static async addCategory(data, file) {
         if (existingCategory) {
 
             const existingSubCategory = await Subcategory.findOne({
-                name: data.subCategory,
+                name: matchingSubcategoryName(data.subCategory || ""),
                 category: existingCategory._id
             });
 
-            if (!existingSubCategory) {
+            if (data.subCategory && !existingSubCategory) {
 
                 const newSubCategory = new Subcategory({
                     name: data.subCategory,
@@ -70,7 +139,7 @@ static async addCategory(data, file) {
 
         await newCat.save();
 
-        if (data.subCategory) {
+        if (data.subCategory && data.subCategory.toLowerCase() !== "general") {
 
             const newSub = new Subcategory({
                 name: data.subCategory,
@@ -142,11 +211,14 @@ static async getcategories(page, search, filter) {
             .find(query)
             .skip(skip)
             .limit(limit)
+            .lean()
+
+        const { categoryCounts } = await countProducts(categories)
 
         logger.info("Successfully fetched all categories")
 
         return {
-            categories,
+            categories: categories.map(category => withProductCount(category, categoryCounts)),
             totalCategries,
             totalPages
         }
@@ -167,7 +239,7 @@ static async getcategories(page, search, filter) {
 
 static async getCategory(id) {
     try {
-        const category = await Category.findById(id);
+        const category = await Category.findById(id).lean();
 
         if (!category) {
             throw new NotFoundError("category not found");
@@ -175,13 +247,14 @@ static async getCategory(id) {
 
         const subCategories = await Subcategory.find({
             category: category._id
-        });
+        }).sort({ name: 1, _id: 1 }).lean();
+        const { categoryCounts, subcategoryCounts } = await countProducts([category], subCategories);
 
         logger.info("successfully fetched category");
 
         return {
-            category,
-            subCategories
+            category: withProductCount(category, categoryCounts),
+            subCategories: subCategories.map(subcategory => withProductCount(subcategory, subcategoryCounts)),
         };
 
     } catch (error) {
@@ -269,7 +342,7 @@ static async UpdateCategory(data, id, file) {
 
     if (data.subCategory) {
       const exists = await Subcategory.exists({
-        name: data.subCategory,
+        name: matchingSubcategoryName(data.subCategory),
         category: id,
       });
 
@@ -354,7 +427,8 @@ static async deleteSubcategory(id, subId) {
             throw new NotFoundError("subcategory not found");
         }
 
-        await invalidateAllProducts();
+        const productIds = await Product.distinct("_id", { subCategory: subId });
+        if (productIds.length) await invalidateProducts(productIds);
         logger.info("subcategory deleted successfully");
 
         return true;
@@ -367,13 +441,14 @@ static async deleteSubcategory(id, subId) {
 
 static async getallcategories(){
     try{
-        const categories = await Category.find()
+        const categories = await Category.find().lean()
         if(categories.length === 0){
             throw new NotFoundError('failed to get categories')
         }
 
         logger.info('succefullu fetched all categories')
-        return categories
+        const { categoryCounts } = await countProducts(categories)
+        return categories.map(category => withProductCount(category, categoryCounts))
     }catch(error){
         logger.error('failed to get all categories')
         throw error

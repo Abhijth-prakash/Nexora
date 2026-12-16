@@ -3,7 +3,7 @@ import type { Basecategory } from "../../utils/BaseType"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { subCategorySchema, type subCategoryData } from "../../utils/validation"
 import { useAppDispatch } from "../../redux/hooks"
-import { addCategory, getCategory } from "../../redux/features/categorySlice"
+import { addSubcategory, getCategory } from "../../redux/features/categorySlice"
 import { toast } from "react-toastify"
 
 export type props = {
@@ -15,26 +15,19 @@ const Subcategory = ({ onClose, category }: props) => {
 
     const dispatch = useAppDispatch()
 
-    const { register, handleSubmit, formState: { errors } } = useForm({
+    const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
         resolver: zodResolver(subCategorySchema)
     })
 
     const dataHandle = async (data: subCategoryData) => {
         try {
-            const modData = {
-                name: category.name,
-                description: category.description,
-                subCategory: data.subCategory.toLowerCase()
-            }
-
-            await dispatch(addCategory(modData)).unwrap()
-            await dispatch(getCategory(category._id))
+            await dispatch(addSubcategory({ categoryId: category._id, name: data.subCategory })).unwrap()
             onClose()
-            toast.success("subCategory added  successfully")
+            toast.success("Subcategory added successfully")
+            void dispatch(getCategory(category._id))
 
         } catch (error) {
-            toast.error(error as string)
-            onClose()
+            toast.error(typeof error === "string" ? error : "Failed to add subcategory")
         }
     }
 
@@ -93,6 +86,7 @@ const Subcategory = ({ onClose, category }: props) => {
                         <button
                             type="button"
                             onClick={onClose}
+                            disabled={isSubmitting}
                             className="rounded-xl border border-[#e3dcd7] px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-[#f8f5f3]"
                         >
                             Cancel
@@ -100,7 +94,8 @@ const Subcategory = ({ onClose, category }: props) => {
 
                         <input
                             type="submit"
-                            value="Add Subcategory"
+                            disabled={isSubmitting}
+                            value={isSubmitting ? "Adding…" : "Add Subcategory"}
                             className="cursor-pointer rounded-xl bg-[#ff624d] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#f4513b] hover:shadow-md"
                         />
 

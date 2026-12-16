@@ -34,6 +34,13 @@ class CategoryController extends BaseController{
     }
 );
 
+    static addSubcategory = BaseController.asyncHandler(async (req, res) => {
+        const id = BaseController.validateRequest(Idvalidation, req.params.id);
+        const { name } = BaseController.validateRequest(schemas.createSubcategoryBody, req.body);
+        const subcategory = await CategoryService.addSubcategory(id, name);
+        BaseController.sendSuccessResponse(res, "Subcategory added successfully", subcategory, 201);
+    });
+
     //get all category
 
     static getCategories = BaseController.asyncHandler(

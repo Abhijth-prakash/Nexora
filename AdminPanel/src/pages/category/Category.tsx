@@ -35,21 +35,8 @@ const Category = () => {
   const [filter, setFilter] = useState("")
 
   useEffect(() => {
-    const sameQuery =
-      lastQuery?.page === page &&
-      lastQuery?.search === search &&
-      lastQuery?.filter === filter
-
-    if (!sameQuery) {
-      dispatch(
-        getCategories({
-          page,
-          search,
-          filter,
-        })
-      )
-    }
-  }, [page, search, filter])
+    void dispatch(getCategories({ page, search, filter }))
+  }, [dispatch, page, search, filter])
 
   const deleteHandle = (id: string) => {
     setShowdelete(true)

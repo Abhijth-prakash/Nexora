@@ -66,7 +66,7 @@ export const CategorySchema = z.object({
 export type categoryData = z.infer<typeof CategorySchema>
 
 export const subCategorySchema = z.object({
-  subCategory: z.string().min(1, "subCategory is required")
+  subCategory: z.string().trim().min(2, "Enter at least 2 characters").max(100, "Use 100 characters or fewer")
 })
 
 export type subCategoryData = z.infer<typeof subCategorySchema>

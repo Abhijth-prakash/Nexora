@@ -40,6 +40,7 @@ const categorySchema = new mongoose.Schema(
 
 
 categorySchema.pre("save", function () {
+    this.$locals.createDefaultSubcategory = this.isNew;
     if (this.isModified("name")) {
         this.slug = this.name
             .toLowerCase()
@@ -50,6 +51,8 @@ categorySchema.pre("save", function () {
 
 
 categorySchema.post("save", async function (doc) {
+  if (!doc.$locals.createDefaultSubcategory) return;
+  doc.$locals.createDefaultSubcategory = false;
   const exists = await mongoose.model("Subcategory").exists({ category: doc._id });
   if (!exists) {
     await mongoose.model("Subcategory").create({ name: "General", category: doc._id });

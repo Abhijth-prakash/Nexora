@@ -17,8 +17,6 @@ const CategoryDetails = () => {
     loading,
     error,
     subCategories,
-    fetchByid,
-    Catid,
   } = useAppSelector((state) => state.categoryData);
 
   const [sub, setSub] = useState(false);
@@ -133,16 +131,22 @@ const CategoryDetails = () => {
   ));
 
   useEffect(() => {
-    if (!fetchByid || Catid !== id) {
-      if (id) {
-        dispatch(getCategory(id));
-      }
-    }
+    if (id) void dispatch(getCategory(id));
   }, [id, dispatch]);
 
   if (id && category?._id !== id && (loading || !error)) {
     return <main className="min-h-screen bg-[#faf7f5] px-4 py-6 sm:px-6 lg:px-8">
       <DetailSkeleton label="Loading category details" />
+    </main>;
+  }
+
+  if (!category || category._id !== id) {
+    return <main className="min-h-screen bg-[#faf7f5] px-4 py-6 sm:px-6 lg:px-8">
+      <p role="alert" className="rounded-xl bg-white p-6 text-red-700">{error || "Category unavailable."}</p>
+      <button type="button" onClick={() => { if (id) void dispatch(getCategory(id)); }}
+        className="mt-3 rounded-xl bg-[#ff624d] px-4 py-2 text-sm font-semibold text-white">
+        Try again
+      </button>
     </main>;
   }
 
@@ -358,38 +362,32 @@ const CategoryDetails = () => {
 
           </div>
 
-          {/* Table Header */}
-          {subCategories.length > 0 && (
-            <div className="grid grid-cols-[minmax(0,1fr)_120px_140px_80px] items-center border-b border-[#eee2dd] bg-[#fffaf8] px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
-
-              <span>
-                Subcategory
-              </span>
-
-              <span>
-                Products
-              </span>
-
-              <span>
-                Status
-              </span>
-
-              <span>
-                Action
-              </span>
-
-            </div>
-          )}
-
-          {/* Subcategory List */}
           {subCategories.length > 0 ? (
+            <div className="overflow-x-auto">
+              <div className="min-w-[35rem]">
+                <div className="grid grid-cols-[minmax(0,1fr)_120px_140px_80px] items-center border-b border-[#eee2dd] bg-[#fffaf8] px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
 
-            <div>
-              {listItems}
+                  <span>
+                    Subcategory
+                  </span>
+
+                  <span>
+                    Products
+                  </span>
+
+                  <span>
+                    Status
+                  </span>
+
+                  <span>
+                    Action
+                  </span>
+
+                </div>
+                {listItems}
+              </div>
             </div>
-
           ) : (
-
             <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-16 text-center">
 
               <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#fff0ed] text-3xl font-light text-[#ff624d]">

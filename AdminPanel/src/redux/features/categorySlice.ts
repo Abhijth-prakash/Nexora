@@ -2,7 +2,6 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import type { Basecategory, BaseSubcategory } from "../../utils/BaseType";
 import { Categroy_APi } from "../../utils/api";
 import axios from "axios";
-import type { categoryData } from "../../utils/validation";
 
 
 export type CategoryState = {
@@ -14,6 +13,7 @@ export type CategoryState = {
   fetched: boolean;
   fetchByid: boolean;
   Catid: string | null;
+  detailRequestId: string | null;
   page:number
   totalPages :number
   totalCategries:number|null
@@ -33,6 +33,7 @@ const initialState: CategoryState = {
   fetched: false,
   fetchByid: false,
   Catid: null,
+  detailRequestId: null,
   page:1,
   totalPages:1,
   totalCategries:null,
@@ -99,6 +100,20 @@ export const addCategory = createAsyncThunk(
       }
 
       return rejectWithValue("Failed to add categories. Please try again.");
+    }
+  },
+);
+
+export const addSubcategory = createAsyncThunk(
+  "admin/addSubcategory",
+  async ({ categoryId, name }: { categoryId: string; name: string }, { rejectWithValue }) => {
+    try {
+      const response = await Categroy_APi.addSubcategory(categoryId, name);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(axios.isAxiosError(error)
+        ? error.response?.data?.error?.message || "Failed to add subcategory"
+        : "Failed to add subcategory");
     }
   },
 );
@@ -350,13 +365,16 @@ const categorySlice = createSlice({
       })
 
       //get category by id
-      .addCase(getCategory.pending, (state) => {
+      .addCase(getCategory.pending, (state, action) => {
+        state.detailRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
         state.category = null;
         state.subCategories = [];
       })
       .addCase(getCategory.fulfilled, (state, action) => {
+        if (state.detailRequestId !== action.meta.requestId) return;
+        state.detailRequestId = null;
         state.loading = false;
         state.category = action.payload.category;
         state.subCategories = action.payload.subCategories;
@@ -365,6 +383,8 @@ const categorySlice = createSlice({
       })
 
       .addCase(getCategory.rejected, (state, action) => {
+        if (state.detailRequestId !== action.meta.requestId) return;
+        state.detailRequestId = null;
         state.loading = false;
         state.error = action.payload as string;
       })

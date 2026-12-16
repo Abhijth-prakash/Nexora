@@ -1,4 +1,5 @@
 import type { AdminBanner, AdminBannerList, AdminBannerQuery } from "./apiTypes";
+import type { BaseSubcategory } from "./BaseType";
 import axios from "axios";
 import { BASE_URL } from '../config'
 import type { CouponFormData, Email, LoginData,  Resetpassdata } from "./validation";
@@ -64,6 +65,10 @@ export const Categroy_APi = {
   },
   addCategory: async (data:FormData): Promise<ApiResponse<AddCategoryResponse>> =>{
     const response = await ClientApi.post<ApiResponse<AddCategoryResponse>>("/admin/category",data, { headers: { "Content-Type": "multipart/form-data" } })
+    return response.data
+  },
+  addSubcategory: async (categoryId: string, name: string): Promise<ApiResponse<BaseSubcategory>> => {
+    const response = await ClientApi.post<ApiResponse<BaseSubcategory>>(`/admin/category/${categoryId}/subcategories`, { name })
     return response.data
   },
     deleteCategory: async (id:string): Promise<ApiResponse<deleteCategoryResponse>> =>{

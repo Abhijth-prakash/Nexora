@@ -33,6 +33,7 @@ module.exports = {
   idQuery: Joi.object({ id: Idvalidation }),
   idBody: Joi.object({ id: Idvalidation }).required(),
   userIdBody: Joi.object({ userId: Idvalidation }).required(),
+  createSubcategoryBody: Joi.object({ name: commonPatterns.name.required() }).required(),
   subcategoryParams: Joi.object({ id: Idvalidation, subId: Idvalidation }).required(),
   variantParams: Joi.object({ id: Idvalidation, variantId: Idvalidation }).required(),
   orderItemParams: Joi.object({ orderId: Idvalidation, itemId: Idvalidation }).required(),
