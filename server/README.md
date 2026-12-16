@@ -4,6 +4,7 @@ Limits count requests per client IP. Sensitive routes also have an independent a
 
 | Policy | Requests per window | Routes |
 | --- | --- | --- |
+| `CONCERN_REPLY` | 10 per 15 minutes per admin | `POST /api/admin/concerns/:id/reply` |
 | `CONTACT` | 5 per 15 minutes | `POST /api/contact` |
 | `GENERAL` | 200 per minute | `/api/auth`, `/api/profile`, `/api/users`, and `/api/admin` |
 | `USER_LOGIN` | 10 per 15 minutes | `POST /api/auth/login` |
@@ -23,7 +24,7 @@ Express uses the nearest untrusted address when walking `X-Forwarded-For` from a
 
 ## Store
 
-The contact endpoint uses an atomic Redis counter when the shared Redis client is available. During a Redis outage, each process enforces the same cap using its local counter.
+Contact submissions and admin concern replies use separate atomic Redis counters when the shared Redis client is available. During a Redis outage, each process enforces the same cap using its local counter.
 
 The default in-memory store resets when the server process restarts. Counters are local to each process and are not shared across workers, containers, or backend instances. For a shared store, supply a separate store instance and namespace per policy through the `createStore` argument of `createRateLimiters`.
 
@@ -275,4 +276,8 @@ The admin concern inbox uses `GET /api/admin/concerns`,
 `PATCH /api/admin/concerns/:id/status`. Lists accept `page`, `limit`,
 `search`, `concernType`, `status`, `read`, and `sort`. Summary counts
 cover the entire concern collection. The message preview is returned only to
-admins. Reply links open the admin's mail client.
+admins. Admins can send a reply with `POST /api/admin/concerns/:id/reply` using
+`email`, `subject`, and `message`. The request email must match the saved
+concern recipient. The API confirms SMTP acceptance and leaves the concern
+status unchanged. Replies use the existing SMTP settings and set
+`nexorastorekerala@gmail.com` as Reply-To.

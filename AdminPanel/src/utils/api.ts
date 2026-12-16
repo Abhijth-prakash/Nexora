@@ -295,6 +295,9 @@ export const ConcernApi = {
     const { data } = await ClientApi.patch<ApiResponse<import("./apiTypes").ConcernDetail>>(`/admin/concerns/${id}/read`, undefined, { signal })
     return data.data
   },
+  async reply(id: string, reply: import("./validation").ConcernReplyInput) {
+    await ClientApi.post<ApiResponse<null>>(`/admin/concerns/${id}/reply`, reply)
+  },
   async updateStatus(id: string, status: import("./apiTypes").ConcernStatus) {
     const { data } = await ClientApi.patch<ApiResponse<import("./apiTypes").ConcernDetail>>(`/admin/concerns/${id}/status`, { status })
     return data.data

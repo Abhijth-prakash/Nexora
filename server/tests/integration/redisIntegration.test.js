@@ -229,8 +229,8 @@ describeRedis("Redis cache and reservation integration", () => {
   });
 
   test("shares contact submission limits across store instances and falls back to local counts", async () => {
-    const ContactRateLimitStore = require("../../src/redis/contactRateLimitStore");
-    const stores = [new ContactRateLimitStore(), new ContactRateLimitStore()];
+    const RedisRateLimitStore = require("../../src/redis/rateLimitStore");
+    const stores = [new RedisRateLimitStore("contact"), new RedisRateLimitStore("contact")];
     const ip = `test:${randomUUID()}`;
     for (const store of stores) store.init({ windowMs: 15 * 60_000 });
     try {

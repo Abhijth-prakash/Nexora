@@ -1,7 +1,8 @@
 const { CustomerConcern } = require("../models/CustomerConcern");
-const { NotFoundError } = require("../utils/errors");
+const { NotFoundError, ValidationError } = require("../utils/errors");
 const escapeRegex = require("../utils/escapeRegex");
 const logger = require("../utils/logger");
+const Mail = require("../utils/mail");
 
 function requireConcern(concern) {
   if (!concern) throw new NotFoundError("Customer concern not found");
@@ -51,6 +52,17 @@ class CustomerConcernService {
 
   static async details(id) {
     return requireConcern(await CustomerConcern.findById(id).lean());
+  }
+
+  static async reply(id, { email, subject, message }, adminId) {
+    logger.info("Customer concern reply requested", { concernId: id, adminId });
+    const concern = requireConcern(await CustomerConcern.findById(id).select("email username concernType").lean());
+    if (email !== concern.email) throw new ValidationError("Recipient does not match this concern");
+
+    await Mail.sendConcernReply({
+      email: concern.email, username: concern.username, concernType: concern.concernType, subject, message,
+    });
+    logger.info("Customer concern reply accepted by mail provider", { concernId: id, adminId });
   }
 
   static async markRead(id) {

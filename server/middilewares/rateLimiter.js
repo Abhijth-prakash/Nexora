@@ -5,7 +5,7 @@ const { rateLimiting } = require("../config/config");
 const { RateLimitError } = require("../utils/errors");
 const { commonPatterns } = require("../utils/validation");
 
-const ContactRateLimitStore = require("../src/redis/contactRateLimitStore");
+const RedisRateLimitStore = require("../src/redis/rateLimitStore");
 
 const productionApiPaths = ["/api/auth", "/api/profile", "/api/users", "/api/admin"];
 
@@ -47,6 +47,7 @@ function createRateLimiters(settings = rateLimiting, createStore = () => undefin
   ];
 
   return {
+    concernReply: limiter("concern-reply", settings.concernReply ?? rateLimiting.concernReply, req => req.AdminId),
     contact: limiter("contact", settings.contact ?? rateLimiting.contact),
     general: limiter("api", settings.general),
     userLogin: protect("user-login", settings.userLogin, emailIdentity),
@@ -63,7 +64,9 @@ function createRateLimiters(settings = rateLimiting, createStore = () => undefin
   };
 }
 
-const rateLimiters = createRateLimiters(rateLimiting, name => name === "contact" ? new ContactRateLimitStore() : undefined);
+const rateLimiters = createRateLimiters(rateLimiting, name =>
+  ["contact", "concern-reply"].includes(name) ? new RedisRateLimitStore(name) : undefined
+);
 
 function mountGeneralRateLimit(app) {
   app.set("trust proxy", rateLimiting.trustedProxies);

@@ -2,6 +2,8 @@ const config = require("../config/config");
 const logger = require("./logger");
 const nodemailer = require("nodemailer");
 const crypto = require("crypto");
+const { ServiceUnavailableError } = require("./errors");
+const { concernReply, supportEmail } = require("./templates/concernReply");
 
 class Mail {
 
@@ -25,6 +27,26 @@ class Mail {
     }
 
     return null;
+  }
+
+  static async sendConcernReply({ email, username, subject, message, concernType }) {
+    const transporter = this.getTransporter();
+    if (!transporter) throw ServiceUnavailableError.fromProvider("SMTP");
+
+    const content = concernReply({ username, message, concernType });
+    let receipt;
+    try {
+      receipt = await transporter.sendMail({
+        from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user,
+        to: email,
+        replyTo: supportEmail,
+        subject,
+        ...content,
+      });
+    } catch (error) {
+      throw ServiceUnavailableError.fromProvider("SMTP", error);
+    }
+    if (!receipt?.accepted?.length) throw ServiceUnavailableError.fromProvider("SMTP");
   }
 
   static generateOTP() {

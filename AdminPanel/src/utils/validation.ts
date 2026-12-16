@@ -242,3 +242,15 @@ export const BannerFormSchema = z.object({
   image: z.file().max(5 * 1024 * 1024, "Use an image no larger than 5 MB")
     .mime(bannerImageTypes, "Choose a JPEG, PNG, GIF, WebP or AVIF image").optional(),
 })
+
+const replyHeader = z.string().refine(
+  value => !/[\x00-\x1f\x7f\u2028\u2029]/.test(value),
+  "Use a single line without control characters",
+).transform(value => value.trim())
+
+export const ConcernReplySchema = z.object({
+  email: replyHeader.pipe(z.email("Enter a valid recipient email").max(254)),
+  subject: replyHeader.pipe(z.string().min(1, "Enter a subject").max(150, "Use 150 characters or fewer")),
+  message: z.string().trim().min(10, "Enter at least 10 characters").max(3000, "Use 3000 characters or fewer"),
+})
+export type ConcernReplyInput = z.infer<typeof ConcernReplySchema>

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import CustomerConcerns from "../../pages/concerns/CustomerConcerns"
 import { mockApi, unexpectedRequest } from "../mocks/api"
@@ -37,13 +37,13 @@ test("opens concern details, marks the concern read and saves the selected statu
   const modal = await screen.findByRole("dialog", { name: "Concern details" })
   expect(await within(modal).findByText(original.message)).toBeVisible()
   expect(modal.querySelector("script")).toBeNull()
-  expect(within(modal).getByRole("link", { name: "Reply via Email" })).toHaveAttribute("href", expect.stringContaining("mailto:shopper@example.test"))
+  expect(within(modal).getByRole("button", { name: "Reply" })).toBeEnabled()
   await user.selectOptions(within(modal).getByLabelText("Current status"), "resolved")
   await user.click(within(modal).getByRole("button", { name: "Save status" }))
   await waitFor(() => expect(within(modal).getByRole("button", { name: "Save status" })).toBeDisabled())
   expect(api.mock.calls.filter(([request]) => request.url?.endsWith("/read"))).toHaveLength(1)
   expect(api.mock.calls.filter(([request]) => request.url?.endsWith("/status"))).toHaveLength(1)
-  await user.click(within(modal).getByRole("button", { name: "Close" }))
+  await user.click(within(modal).getByRole("button", { name: /^Close$/ }))
   expect(await screen.findByRole("cell", { name: "Resolved" })).toBeVisible()
   expect(screen.queryByText("Unread", { selector: "td span" })).not.toBeInTheDocument()
 })
@@ -81,4 +81,77 @@ test("displays a list failure and recovers on retry", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Concerns temporarily unavailable")
   await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }))
   expect(await screen.findByText("No concerns found.")).toBeVisible()
+})
+
+test("validates a reply, disables duplicate sends, and returns to details after acceptance", async () => {
+  let finish!: (value: unknown) => void
+  const response = new Promise(resolve => { finish = resolve })
+  const record = { ...original, isRead: true }
+  const message = "We located your order."
+  const api = mockApi((method, url, config) => {
+    if (url === "/admin/concerns") return { data: { concerns: [record], page: 1, totalPages: 1, summary } }
+    if (method === "get" && url.endsWith("/test-id")) return { data: record }
+    if (method === "post" && url.endsWith("/test-id/reply")) {
+      expect(JSON.parse(config.data)).toEqual({
+        email: record.email, subject: "Order update", message,
+      })
+      return response
+    }
+    return unexpectedRequest(method, url)
+  })
+  const user = userEvent.setup()
+  renderApp(<CustomerConcerns />)
+  await user.click(await screen.findByRole("button", { name: "View concern from Test Customer" }))
+  await user.click(await screen.findByRole("button", { name: "Reply" }))
+  const modal = screen.getByRole("dialog", { name: "Reply to concern" })
+  expect(screen.getAllByRole("dialog")).toHaveLength(1)
+  expect(within(modal).getByLabelText("To")).toHaveValue(record.email)
+  expect(within(modal).getByLabelText("To")).toHaveAttribute("readonly")
+  const subject = within(modal).getByLabelText("Subject")
+  expect(subject).toHaveValue("Nexora Support – Order Related")
+  expect(within(modal).getByText(record.message)).toBeVisible()
+
+  await user.click(within(modal).getByRole("button", { name: "Send Reply" }))
+  expect(await within(modal).findByText("Enter at least 10 characters")).toBeVisible()
+  await user.clear(subject)
+  await user.type(subject, "Order update")
+  await user.type(within(modal).getByLabelText("Reply message"), message)
+  expect(within(modal).getByText(`${message.length} / 3000 characters`)).toBeVisible()
+  await user.click(within(modal).getByRole("button", { name: "Send Reply" }))
+  const busy = await within(modal).findByRole("button", { name: "Sending…" })
+  expect(busy).toBeDisabled()
+  expect(within(modal).getByRole("button", { name: "Cancel" })).toBeDisabled()
+  fireEvent(modal, new Event("cancel", { cancelable: true }))
+  expect(modal).toHaveAttribute("open")
+  await user.click(busy)
+  expect(api.mock.calls.filter(([request]) => request.method === "post")).toHaveLength(1)
+  finish({ data: null })
+  expect(await screen.findByRole("dialog", { name: "Concern details" })).toBe(modal)
+  expect(within(modal).getByLabelText("Current status")).toHaveValue("pending")
+  await user.click(within(modal).getByRole("button", { name: "Reply" }))
+  expect(within(modal).getByLabelText("Reply message")).toHaveValue("")
+})
+
+test("preserves a rejected reply for retry and cancels back to the same dialog", async () => {
+  const record = { ...original, isRead: true }
+  const api = mockApi((method, url) => {
+    if (url === "/admin/concerns") return { data: { concerns: [record], page: 1, totalPages: 1, summary } }
+    if (method === "get" && url.endsWith("/test-id")) return { data: record }
+    if (method === "post" && url.endsWith("/test-id/reply")) return new Error("Reply rejected")
+    return unexpectedRequest(method, url)
+  })
+  const user = userEvent.setup()
+  renderApp(<CustomerConcerns />)
+  await user.click(await screen.findByRole("button", { name: "View concern from Test Customer" }))
+  await user.click(await screen.findByRole("button", { name: "Reply" }))
+  const modal = screen.getByRole("dialog", { name: "Reply to concern" })
+  const message = within(modal).getByLabelText("Reply message")
+  await user.type(message, "We can help with this order.")
+  await user.click(within(modal).getByRole("button", { name: "Send Reply" }))
+  expect(await within(modal).findByRole("alert")).toHaveTextContent("Reply rejected")
+  expect(message).toHaveValue("We can help with this order.")
+  expect(within(modal).getByRole("button", { name: "Send Reply" })).toBeEnabled()
+  await user.click(within(modal).getByRole("button", { name: "Cancel" }))
+  expect(screen.getByRole("dialog", { name: "Concern details" })).toBe(modal)
+  expect(api.mock.calls.filter(([request]) => request.method === "post")).toHaveLength(1)
 })
