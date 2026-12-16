@@ -1,15 +1,12 @@
-const assert = require("node:assert/strict");
-const { once } = require("node:events");
-const { test } = require("node:test");
+const request = require("supertest");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 
-const config = require("../config/config");
-const Order = require("../models/Order");
-const Review = require("../models/Review");
-const router = require("../routes/user/ProductRoutes");
-const { errorHandler } = require("../middilewares/errorHandler");
-const { generateUserToken } = require("../utils/jwt");
+const Order = require("../../models/Order");
+const Review = require("../../models/Review");
+const router = require("../../routes/user/ProductRoutes");
+const { errorHandler } = require("../../middilewares/errorHandler");
+const { generateUserToken } = require("../../utils/jwt");
 
 const buyer = "000000000000000000000001";
 const otherBuyer = "000000000000000000000002";
@@ -37,21 +34,12 @@ function matches(document, filter) {
   });
 }
 
-test("Review eligibility and submission agree on delivered purchases", async (t) => {
-  const oldSecret = config.JWT.USER_SECRET;
-  config.JWT.USER_SECRET = "test-only-secret";
-
+describe("Review eligibility and submission agree on delivered purchases", () => {
+  const root = "/api/users/products";
   const app = express();
   app.use(express.json(), cookieParser());
   app.use("/api/users", router);
   app.use(errorHandler);
-  const server = app.listen(0, "127.0.0.1");
-  t.after(async () => {
-    config.JWT.USER_SECRET = oldSecret;
-    await new Promise((resolve) => server.close(resolve));
-  });
-  await once(server, "listening");
-  const url = `http://127.0.0.1:${server.address().port}/api/users/products`;
   const token = generateUserToken({ id: buyer });
 
   const cases = [
@@ -84,48 +72,40 @@ test("Review eligibility and submission agree on delivered purchases", async (t)
     { name: "rejects an invalid variant ID", orders: [paid], variantId: "invalid", status: 400 },
   ];
 
-  for (const entry of cases) {
-    await t.test(entry.name, async (subtest) => {
-      const lookup = subtest.mock.method(Order.collection, "findOne", async (filter) =>
-        entry.orders.find((order) => matches(order, filter)) ?? null
-      );
-      const existing = { _id: "existing", user: buyer, product, variant: entry.existingVariant };
-      const checkReview = subtest.mock.method(Review.collection, "findOne", async (filter) =>
-        "existingVariant" in entry && matches(existing, filter) ? existing : null
-      );
-      const create = subtest.mock.method(Review, "create", async (data) => ({ _id: "new", ...data }));
+  test.each(cases)("$name", async entry => {
+    const lookup = jest.spyOn(Order.collection, "findOne").mockImplementation(async (filter) =>
+      entry.orders.find((order) => matches(order, filter)) ?? null);
+    const existing = { _id: "existing", user: buyer, product, variant: entry.existingVariant };
+    const checkReview = jest.spyOn(Review.collection, "findOne").mockImplementation(async (filter) =>
+      "existingVariant" in entry && matches(existing, filter) ? existing : null);
+    const create = jest.spyOn(Review, "create").mockImplementation(async (data) => ({ _id: "new", ...data }));
 
-      const headers = { "content-type": "application/json" };
-      if (!entry.guest) headers.cookie = `userToken=${token}`;
-      const productId = entry.productId ?? product;
-      const query = entry.variantId ? `?variantId=${entry.variantId}` : "";
-      const eligibility = await fetch(`${url}/reviews/eligibility/${productId}${query}`, { headers });
-      const eligibilityBody = await eligibility.json();
-      const valid = !entry.guest && entry.status !== 400;
-      assert.equal(eligibility.status, valid ? 200 : entry.status, JSON.stringify(eligibilityBody));
-      if (valid) {
-        assert.deepEqual(eligibilityBody.data, {
-          hasPurchased: [201, 409].includes(entry.status),
-          hasReviewed: entry.status === 409,
-          canReview: entry.status === 201,
-        });
-      }
-
-      const response = await fetch(`${url}/review`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ productId, variantId: entry.variantId, rating: 5 }),
+    const headers = { "content-type": "application/json" };
+    if (!entry.guest) headers.cookie = `userToken=${token}`;
+    const productId = entry.productId ?? product;
+    const query = entry.variantId ? `?variantId=${entry.variantId}` : "";
+    const eligibility = await request(app).get(`${root}/reviews/eligibility/${productId}${query}`).set(headers);
+    const eligibilityBody = eligibility.body;
+    const valid = !entry.guest && entry.status !== 400;
+    expect(eligibility.status).toBe(valid ? 200 : entry.status);
+    if (valid) {
+      expect(eligibilityBody.data).toEqual({
+        hasPurchased: [201, 409].includes(entry.status),
+        hasReviewed: entry.status === 409,
+        canReview: entry.status === 201,
       });
+    }
 
-      const body = await response.json();
-      assert.equal(response.status, entry.status, JSON.stringify(body));
-      assert.equal(lookup.mock.callCount(), valid ? 2 : 0);
-      assert.equal(checkReview.mock.callCount(), valid ? (entry.status === 403 ? 1 : 2) : 0);
-      assert.equal(create.mock.callCount(), entry.status === 201 ? 1 : 0);
-      if (entry.status === 403) {
-        assert.equal(body.error.code, "AUTHORIZATION_ERROR");
-        assert.match(body.error.message, /only review/);
-      }
-    });
-  }
+    const response = await request(app).post(`${root}/review`).set(headers)
+      .send({ productId, variantId: entry.variantId, rating: 5 });
+    const body = response.body;
+    expect(response.status).toBe(entry.status);
+    expect(lookup).toHaveBeenCalledTimes(valid ? 2 : 0);
+    expect(checkReview).toHaveBeenCalledTimes(valid ? (entry.status === 403 ? 1 : 2) : 0);
+    expect(create).toHaveBeenCalledTimes(entry.status === 201 ? 1 : 0);
+    if (entry.status === 403) {
+      expect(body.error.code).toBe("AUTHORIZATION_ERROR");
+      expect(body.error.message).toMatch(/only review/);
+    }
+  });
 });

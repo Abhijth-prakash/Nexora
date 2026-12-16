@@ -1,35 +1,35 @@
-const assert = require("node:assert/strict");
-const { randomUUID } = require("node:crypto");
-const { after, before, describe, test } = require("node:test");
 const mongoose = require("mongoose");
 const { once } = require("node:events");
 const express = require("express");
 const cookieParser = require("cookie-parser");
-const config = require("../config/config");
-const Admin = require("../models/Admin");
-const { generateAdminToken } = require("../utils/jwt");
-const adminRouter = require("../routes/admin/Category");
-const { errorHandler } = require("../middilewares/errorHandler");
-const CategoryService = require("../services/Categoryservice");
-const UserproductService = require("../services/UserproductService");
-const ProductService = require("../services/ProductService");
-const Product = require("../models/Product");
-const { Category, Subcategory } = require("../models/Category");
+const Admin = require("../../models/Admin");
+const { generateAdminToken } = require("../../utils/jwt");
+const adminRouter = require("../../routes/admin/Category");
+const { errorHandler } = require("../../middilewares/errorHandler");
+const CategoryService = require("../../services/Categoryservice");
+const UserproductService = require("../../services/UserproductService");
+const ProductService = require("../../services/ProductService");
+const Product = require("../../models/Product");
+const { Category, Subcategory } = require("../../models/Category");
 
-const mongoPort = process.env.CATEGORY_COUNT_TEST_MONGO_PORT;
-describe("admin category product counts", { skip: !mongoPort }, () => {
+const { mongoFixture } = require("../setup/mongo");
+
+describe("admin category product counts", () => {
+  mongoFixture();
   let categoryA;
   let categoryB;
   let first;
   let second;
   let destination;
 
-  before(async () => {
-    assert.match(mongoPort, /^\d{1,5}$/);
-    await mongoose.connect(`mongodb://127.0.0.1:${mongoPort}`, {
-      dbName: `nexora_count_test_${randomUUID().replaceAll("-", "")}`,
-      serverSelectionTimeoutMS: 5000,
-    });
+  let admin;
+
+  beforeAll(async () => {
+    admin = await Admin.create({ name: "Test Admin", email: "counts@example.com", password: "test-only-password" });
+  });
+
+  beforeEach(async () => {
+    await Promise.all([Product.deleteMany({}), Subcategory.deleteMany({}), Category.deleteMany({})]);
     [categoryA, categoryB] = await Category.insertMany([
       { name: "Footwear", productCount: 999 }, { name: "Accessories", productCount: 888 },
     ]);
@@ -40,23 +40,15 @@ describe("admin category product counts", { skip: !mongoPort }, () => {
     ]);
   });
 
-  after(async () => {
-    try {
-      if (mongoose.connection.readyState === 1) await mongoose.connection.dropDatabase();
-    } finally {
-      await mongoose.disconnect();
-    }
-  });
-
   function input(name, subCategory = first._id, category = categoryA._id) {
     return { name, description: "Fixture", brand: "Fixture", price: 100, category, subCategory };
   }
 
   async function expectCounts(category, total, subCounts) {
     const result = await CategoryService.getCategory(category.id);
-    assert.equal(result.category.productCount, total);
+    expect(result.category.productCount).toBe(total);
     const byName = new Map(result.subCategories.map(sub => [sub.name, sub.productCount]));
-    assert.deepEqual(Object.fromEntries(byName), subCounts);
+    expect(Object.fromEntries(byName)).toEqual(subCounts);
   }
 
   test("reads current products across pages and catalog mutations", async () => {
@@ -94,17 +86,15 @@ describe("admin category product counts", { skip: !mongoPort }, () => {
     await Product.insertMany(Array.from({ length: 20 }, (_, i) => input(`Listing ${i}`)));
     await Category.insertMany(Array.from({ length: 9 }, (_, i) => ({ name: `Fixture empty ${i}` })));
     const page = await CategoryService.getcategories(1, "", "");
-    assert.equal(page.categories.length, 8);
-    assert.equal(page.totalPages, 2);
+    expect(page.categories.length).toBe(8);
+    expect(page.totalPages).toBe(2);
     const search = await CategoryService.getcategories(1, "Footwear", "notvisible");
-    assert.equal(search.categories[0].productCount, 25);
-    assert.equal((await CategoryService.getallcategories()).find(c => c.name === "Footwear").productCount, 25);
+    expect(search.categories[0].productCount).toBe(25);
+    expect((await CategoryService.getallcategories()).find(c => c.name === "Footwear").productCount).toBe(25);
     await expectCounts(categoryA, 25, { Sneakers: 22, Boots: 3 });
   });
 
   test("authenticated category API returns current counts on consecutive requests", async () => {
-    config.JWT.ADMIN_SECRET = "category-count-test-only";
-    const admin = await Admin.create({ name: "Test Admin", email: "counts@example.com", password: "test-only-password" });
     const app = express();
     app.use(cookieParser());
     app.use("/api/admin", adminRouter);
@@ -116,22 +106,20 @@ describe("admin category product counts", { skip: !mongoPort }, () => {
       const headers = { cookie: `adminToken=${generateAdminToken({ id: admin.id, email: admin.email })}` };
       const read = async () => {
         const response = await fetch(path, { headers });
-        assert.equal(response.status, 200);
+        expect(response.status).toBe(200);
         return (await response.json()).data.category.productCount;
       };
-      assert.equal(await read(), 25);
+      expect(await read()).toBe(0);
       const added = await Product.create(input("Temporary API fixture"));
-      assert.equal(await read(), 26);
+      expect(await read()).toBe(1);
       await ProductService.Delete(added.id);
-      assert.equal(await read(), 25);
+      expect(await read()).toBe(0);
     } finally {
       await new Promise(resolve => server.close(resolve));
     }
   });
 
   test("admin creates and refreshes subcategories by parent ID", async () => {
-    config.JWT.ADMIN_SECRET = "category-count-test-only";
-    const admin = await Admin.findOne({ email: "counts@example.com" });
     const app = express();
     app.use(cookieParser(), express.json());
     app.use("/api/admin", adminRouter);
@@ -148,51 +136,50 @@ describe("admin category product counts", { skip: !mongoPort }, () => {
     });
     const list = async parent => {
       const response = await fetch(`${baseUrl}/${parent}`, { headers });
-      assert.equal(response.status, 200);
+      expect(response.status).toBe(200);
       return (await response.json()).data.subCategories;
     };
 
     try {
       const parent = await Category.create({ name: "Category with default" });
-      assert.deepEqual((await list(parent.id)).map(sub => sub.name), ["General"]);
+      expect((await list(parent.id)).map(sub => sub.name)).toEqual(["General"]);
       await CategoryService.deleteSubcategory(parent.id, (await list(parent.id))[0]._id);
       await CategoryService.hideCategory(parent.id);
-      assert.deepEqual(await list(parent.id), []);
+      expect(await list(parent.id)).toEqual([]);
 
       const created = await add(parent.id, "  Trail Gear  ");
-      assert.equal(created.status, 201);
+      expect(created.status).toBe(201);
       const { _id: id } = (await created.json()).data;
-      assert.equal((await add(parent.id, "trail gear")).status, 409);
-      assert.equal((await add(categoryB.id, "Trail Gear")).status, 201);
-      assert.equal((await add(parent.id, " ")).status, 400);
-      assert.equal((await add(new mongoose.Types.ObjectId(), "Valid name")).status, 404);
+      expect((await add(parent.id, "trail gear")).status).toBe(409);
+      expect((await add(categoryB.id, "Trail Gear")).status).toBe(201);
+      expect((await add(parent.id, " ")).status).toBe(400);
+      expect((await add(new mongoose.Types.ObjectId(), "Valid name")).status).toBe(404);
 
       await CategoryService.unHidecategory(parent.id);
       const child = await Subcategory.findById(id);
       child.name = "Renamed Gear";
       child.isVisible = false;
       await child.save();
-      assert.deepEqual((await list(parent.id)).map(sub => [sub.name, sub.isVisible, sub.productCount]),
-        [["Renamed Gear", false, 0]]);
-      assert.equal((await list(categoryB.id)).some(sub => sub._id === id), false);
+      expect((await list(parent.id)).map(sub => [sub.name, sub.isVisible, sub.productCount])).toEqual([["Renamed Gear", false, 0]]);
+      expect((await list(categoryB.id)).some(sub => sub._id === id)).toBe(false);
       const tree = await UserproductService.getCategoryTree();
-      assert.deepEqual(tree.find(cat => String(cat._id) === parent.id).subCategories, []);
+      expect(tree.find(cat => String(cat._id) === parent.id).subCategories).toEqual([]);
       const removed = await fetch(`${baseUrl}/subCategory/${parent.id}/${id}`, { method: "DELETE", headers });
-      assert.equal(removed.status, 200);
-      assert.deepEqual(await list(parent.id), []);
+      expect(removed.status).toBe(200);
+      expect(await list(parent.id)).toEqual([]);
     } finally {
       await new Promise(resolve => server.close(resolve));
     }
   });
 
   test("counts legacy relationships once per category and rejects new mismatches", async () => {
-    await assert.rejects(ProductService.addProduct(input("Mismatch", destination._id)), {
+    await expect(ProductService.addProduct(input("Mismatch", destination._id))).rejects.toMatchObject({
       code: "VALIDATION_ERROR",
     });
     await Product.create(input("Legacy mismatch", destination._id));
     await Product.collection.insertOne({ name: "Legacy subcategory only", subCategory: destination._id });
-    await expectCounts(categoryA, 26, { Sneakers: 22, Boots: 3 });
-    await expectCounts(categoryB, 3, { Other: 3, "Trail Gear": 0 });
-    assert.equal((await Product.findOne({ name: "Legacy mismatch" })).category.toString(), categoryA.id);
+    await expectCounts(categoryA, 1, { Sneakers: 0, Boots: 0 });
+    await expectCounts(categoryB, 2, { Other: 2 });
+    expect((await Product.findOne({ name: "Legacy mismatch" })).category.toString()).toBe(categoryA.id);
   });
 });

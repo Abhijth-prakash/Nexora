@@ -91,13 +91,7 @@ and does not change the Redis server's settings.
    releases an expired unpaid hold on the existing minute schedule. Restart
    Redis and check that later catalog requests can fill the cache again.
 
-The new integration suite can run alongside the regular tests with local ports.
-Use a disposable Redis instance with `Ex` notifications and a disposable
-MongoDB replica set. The suite uses Redis DB 14 and a generated MongoDB database.
-
-```sh
-NEXORA_TEST_REDIS_PORT=6379 NEXORA_TEST_MONGO_PORT=27017 npm test
-```
+The Redis provider tests are documented in [Backend tests](#backend-tests).
 
 ## Catalog search and autocomplete
 
@@ -182,10 +176,64 @@ applies its filter. Hide a fixture product and repeat its query. Stop only
 your local test Elasticsearch and confirm suggestions return 503 while
 `GET /api/users/products` still serves the storefront.
 
-Run the targeted tests from `server` with `node --test test/catalogSearch.test.js`.
-For the opt-in live integration cases, use a disposable Elasticsearch 9.x
-cluster on loopback port 28751 and a disposable MongoDB replica set on port
-28753. Set `CATALOG_TEST_FIXTURE_DIR` to a directory containing the test
-`elastic` password in `password` and the generated CA at `config/ca.crt`.
-The integration suite creates and removes its own database and catalog indices.
-Use an isolated Elasticsearch instance because the tests manage the catalog alias.
+## Backend tests
+
+Run from `server/`:
+
+```sh
+npm ci
+npm test
+npm run test:watch
+npm run test:unit
+npm run test:integration
+npm run test:coverage
+```
+
+Jest runs CommonJS tests in Node. The npm scripts enable VM module support
+because the MongoDB driver imports native Node modules dynamically. Tests live
+under `tests/unit/` and `tests/integration/`. Shared test data goes in
+`tests/fixtures/`, and test environment and resource lifecycle helpers go in
+`tests/setup/`. Coverage is printed in the terminal. The LCOV report is
+written to `coverage/lcov.info`, with a browsable report in
+`coverage/lcov-report/`.
+
+Tests use dummy settings and bypass `server/.env`. The MongoDB fixture starts a
+fresh loopback server with its own data directory. For suites that use
+transactions or change streams, it starts a single-member replica set.
+MongoDB Memory Server downloads a compatible binary on first use. To use a
+compatible installed binary instead, set `MONGOMS_SYSTEM_BINARY` to its
+absolute path and `MONGOMS_VERSION` to that binary's version.
+
+When adding a unit test, exercise a single service, middleware, or utility
+with `expect` and Jest mocks for its dependencies. Fully mock Mongoose query
+chains and assert on the service's return value or error. Use Supertest and
+the actual Express routes for new HTTP tests. For database integration tests,
+register `mongoFixture()` within the integration suite and seed only the data
+each test needs. Await request and teardown promises. Jest clears and
+restores spies between tests. The test setup stubs Cloudinary, Razorpay,
+email, and Groq so provider calls stay local to the test process.
+
+### Optional Redis and Elasticsearch integration tests
+
+The default suite covers Redis-disabled behavior and the Elasticsearch
+unavailable response. To include the Redis cache and stock reservation
+scenarios, start a **dedicated disposable** Redis instance in a separate
+terminal. The suite uses database 14 and requires expiry notifications.
+
+```sh
+redis-server --bind 127.0.0.1 --port 28754 --notify-keyspace-events Ex --save "" --appendonly no
+NEXORA_TEST_REDIS_PORT=28754 npm run test:integration
+```
+
+For the Elasticsearch ranking, visibility, replay, and alias tests, start a
+**dedicated disposable** Elasticsearch 9.x instance with HTTPS on
+`127.0.0.1:28751`. Put only that fixture's `elastic` password in
+`password` and its HTTP CA at `config/ca.crt` under a local fixture
+directory. The tests manage the catalog alias and start their own MongoDB
+replica set. Keep the fixture credentials outside the repo.
+
+```sh
+CATALOG_TEST_FIXTURE_DIR=/absolute/path/to/fixture npm run test:integration
+```
+
+Set both opt-in variables for a complete provider run.

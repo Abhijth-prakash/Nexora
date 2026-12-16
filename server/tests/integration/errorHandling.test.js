@@ -1,26 +1,25 @@
-const assert = require("node:assert/strict");
-const { once } = require("node:events");
-const { test } = require("node:test");
+const { httpFixture } = require("../setup/http");
+const startHttp = httpFixture();
 const express = require("express");
 const Joi = require("joi");
 const mongoose = require("mongoose");
 const multer = require("multer");
 const jwt = require("jsonwebtoken");
 const cloudinary = require("cloudinary").v2;
-const config = require("../config/config");
+const config = require("../../config/config");
 
 config.RazorPay.api_key = "rzp_test_invalid";
 config.RazorPay.api_secret = "test-only";
 
-const { errorHandler, notFound } = require("../middilewares/errorHandler");
-const BaseController = require("../controllers/baseController");
+const { errorHandler, notFound } = require("../../middilewares/errorHandler");
+const BaseController = require("../../controllers/baseController");
 const {
   ErrorUtils, AuthorizationError, ConflictError, RateLimitError, ServiceUnavailableError,
-} = require("../utils/errors");
-const { uploadFile } = require("../config/cloudinary");
-const PaymentService = require("../services/Paymentservice");
-const Order = require("../models/Order");
-const razorpay = require("../config/razorpay");
+} = require("../../utils/errors");
+const { uploadFile } = require("../../config/cloudinary");
+const PaymentService = require("../../services/Paymentservice");
+const Order = require("../../models/Order");
+const razorpay = require("../../config/razorpay");
 
 const secret = "never-display-this-value";
 
@@ -49,13 +48,13 @@ test("normalizes database, authentication and upload errors safely", () => {
   ];
   for (const [error, statusCode, code] of cases) {
     const response = ErrorUtils.formatError(error);
-    assert.equal(response.success, false);
-    assert.equal(response.error.statusCode, statusCode);
-    assert.equal(response.error.code, code);
-    assert.ok(!JSON.stringify(response).includes(secret));
-    assert.ok(!("stack" in response.error));
+    expect(response.success).toBe(false);
+    expect(response.error.statusCode).toBe(statusCode);
+    expect(response.error.code).toBe(code);
+    expect(JSON.stringify(response).includes(secret)).toBeFalsy();
+    expect(("stack" in response.error)).toBeFalsy();
   }
-  assert.equal(ErrorUtils.getMessage(new ConflictError("Order was already cancelled")), "Order was already cancelled");
+  expect(ErrorUtils.getMessage(new ConflictError("Order was already cancelled"))).toBe("Order was already cancelled");
 });
 
 test("central logging omits input values and provider payloads", () => {
@@ -67,18 +66,18 @@ test("central logging omits input values and provider payloads", () => {
   ErrorUtils.logError(ServiceUnavailableError.fromProvider("Razorpay", {
     error: { description: secret }, statusCode: 401,
   }), logger);
-  assert.ok(!JSON.stringify(logged).includes(secret));
-  assert.equal(logged[1][1].provider, "Razorpay");
+  expect(JSON.stringify(logged).includes(secret)).toBeFalsy();
+  expect(logged[1][1].provider).toBe("Razorpay");
 });
 
-test("Cloudinary and Razorpay failures surface as service unavailable", async t => {
-  t.mock.method(cloudinary.uploader, "upload", async () => {
+test("Cloudinary and Razorpay failures surface as service unavailable", async () => {
+  jest.spyOn(cloudinary.uploader, "upload").mockImplementation(async () => {
     throw { http_code: 401, message: secret };
   });
-  t.mock.method(Order, "findOne", async () => ({
+  jest.spyOn(Order, "findOne").mockImplementation(async () => ({
     _id: "000000000000000000000001", razorpayOrderId: "order_Test",
   }));
-  t.mock.method(razorpay.payments, "fetch", async () => {
+  jest.spyOn(razorpay.payments, "fetch").mockImplementation(async () => {
     throw { statusCode: 401, error: { description: secret } };
   });
 
@@ -88,16 +87,15 @@ test("Cloudinary and Razorpay failures surface as service unavailable", async t 
       razorpay_order_id: "order_Test", razorpay_payment_id: "pay_Test",
     }), "Razorpay"],
   ]) {
-    await assert.rejects(call, error => {
-      assert.equal(error.provider, provider);
-      assert.equal(ErrorUtils.getStatusCode(error), 503);
-      assert.ok(!JSON.stringify(ErrorUtils.formatError(error)).includes(secret));
-      return true;
-    });
+    const failure = call();
+    await expect(failure).rejects.toMatchObject({ provider });
+    const error = await failure.catch(reason => reason);
+    expect(ErrorUtils.getStatusCode(error)).toBe(503);
+    expect(JSON.stringify(ErrorUtils.formatError(error))).not.toContain(secret);
   }
 });
 
-test("HTTP middleware handles parser failures, 404s and thrown errors consistently", async t => {
+test("HTTP middleware handles parser failures, 404s and thrown errors consistently", async () => {
   const app = express();
   app.use(express.json({ limit: "100b" }));
   app.post("/parse", (_req, res) => res.sendStatus(204));
@@ -105,10 +103,7 @@ test("HTTP middleware handles parser failures, 404s and thrown errors consistent
   app.get("/async", BaseController.asyncHandler(async () => { throw new Error(secret); }));
   app.use(notFound);
   app.use(errorHandler);
-  const server = app.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const base = await startHttp(app);
   const post = body => fetch(base + "/parse", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -122,13 +117,13 @@ test("HTTP middleware handles parser failures, 404s and thrown errors consistent
     [await fetch(base + "/sync"), 500, "Internal server error"],
     [await fetch(base + "/async"), 500, "Internal server error"],
   ]) {
-    assert.equal(response.status, status);
+    expect(response.status).toBe(status);
     const parsed = await response.json();
-    assert.equal(parsed.error.statusCode, status);
-    assert.equal(parsed.error.message, message);
-    assert.ok(!JSON.stringify(parsed).includes(secret));
-    assert.ok(parsed.timestamp);
-    assert.ok("requestId" in parsed);
+    expect(parsed.error.statusCode).toBe(status);
+    expect(parsed.error.message).toBe(message);
+    expect(JSON.stringify(parsed).includes(secret)).toBeFalsy();
+    expect(parsed.timestamp).toBeTruthy();
+    expect("requestId" in parsed).toBeTruthy();
   }
 });
 
@@ -136,5 +131,5 @@ test("middleware delegates failures when response headers were already sent", ()
   const error = new Error("stream interrupted");
   let forwarded;
   errorHandler(error, {}, { headersSent: true }, value => { forwarded = value; });
-  assert.equal(forwarded, error);
+  expect(forwarded).toBe(error);
 });
