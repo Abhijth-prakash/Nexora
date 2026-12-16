@@ -4,6 +4,7 @@ Limits count requests per client IP. Sensitive routes also have an independent a
 
 | Policy | Requests per window | Routes |
 | --- | --- | --- |
+| `CONTACT` | 5 per 15 minutes | `POST /api/contact` |
 | `GENERAL` | 200 per minute | `/api/auth`, `/api/profile`, `/api/users`, and `/api/admin` |
 | `USER_LOGIN` | 10 per 15 minutes | `POST /api/auth/login` |
 | `ADMIN_LOGIN` | 5 per 15 minutes | `POST /api/admin/login` |
@@ -21,6 +22,8 @@ Leave `TRUST_PROXY_ADDRESSES` unset for direct traffic. Behind a reverse proxy, 
 Express uses the nearest untrusted address when walking `X-Forwarded-For` from a trusted peer. Requests arriving directly from an untrusted peer use the socket address. See [Express behind proxies](https://expressjs.com/en/guide/behind-proxies/).
 
 ## Store
+
+The contact endpoint uses an atomic Redis counter when the shared Redis client is available. During a Redis outage, each process enforces the same cap using its local counter.
 
 The default in-memory store resets when the server process restarts. Counters are local to each process and are not shared across workers, containers, or backend instances. For a shared store, supply a separate store instance and namespace per policy through the `createStore` argument of `createRateLimiters`.
 
@@ -258,3 +261,18 @@ CATALOG_TEST_FIXTURE_DIR=/absolute/path/to/fixture npm run test:integration
 ```
 
 Set both opt-in variables for a complete provider run.
+
+
+## Customer concerns
+
+The storefront sends `POST /api/contact` with `username`, `email`,
+`concernType`, and `message`. Guests can submit. If a user cookie is
+present, it must verify successfully and supplies the saved user ID. The
+success envelope contains no customer data.
+
+The admin concern inbox uses `GET /api/admin/concerns`,
+`GET /api/admin/concerns/:id`, `PATCH /api/admin/concerns/:id/read`, and
+`PATCH /api/admin/concerns/:id/status`. Lists accept `page`, `limit`,
+`search`, `concernType`, `status`, `read`, and `sort`. Summary counts
+cover the entire concern collection. The message preview is returned only to
+admins. Reply links open the admin's mail client.

@@ -41,6 +41,7 @@ function readTrustedProxies(raw) {
 
 module.exports = {
   trustedProxies: readTrustedProxies(process.env.TRUST_PROXY_ADDRESSES),
+  contact: policy("CONTACT", 5, 15),
   general: policy("GENERAL", 200, 1),
   userLogin: policy("USER_LOGIN", 10, 15),
   adminLogin: policy("ADMIN_LOGIN", 5, 15),

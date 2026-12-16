@@ -5,6 +5,8 @@ const { rateLimiting } = require("../config/config");
 const { RateLimitError } = require("../utils/errors");
 const { commonPatterns } = require("../utils/validation");
 
+const ContactRateLimitStore = require("../src/redis/contactRateLimitStore");
+
 const productionApiPaths = ["/api/auth", "/api/profile", "/api/users", "/api/admin"];
 
 function ipKey(req) {
@@ -45,6 +47,7 @@ function createRateLimiters(settings = rateLimiting, createStore = () => undefin
   ];
 
   return {
+    contact: limiter("contact", settings.contact ?? rateLimiting.contact),
     general: limiter("api", settings.general),
     userLogin: protect("user-login", settings.userLogin, emailIdentity),
     adminLogin: protect("admin-login", settings.adminLogin, emailIdentity),
@@ -60,7 +63,7 @@ function createRateLimiters(settings = rateLimiting, createStore = () => undefin
   };
 }
 
-const rateLimiters = createRateLimiters();
+const rateLimiters = createRateLimiters(rateLimiting, name => name === "contact" ? new ContactRateLimitStore() : undefined);
 
 function mountGeneralRateLimit(app) {
   app.set("trust proxy", rateLimiting.trustedProxies);

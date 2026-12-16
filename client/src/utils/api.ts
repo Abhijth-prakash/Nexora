@@ -593,3 +593,9 @@ export const CatalogSearchApi = {
     return data.data
   },
 }
+
+export const ContactApi = {
+  async submit(concern: import("./Validation").ContactFormData) {
+    await ClientApi.post<ApiResponse<null>>("/contact", concern)
+  },
+}

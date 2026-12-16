@@ -15,7 +15,7 @@ const shopLinks = [
 ]
 
 const careLinks = [
-  { label: "Contact Us", to: "/" },
+  { label: "Contact Us", to: "/contact" },
   { label: "FAQ", to: "/" },
   { label: "Shipping & Delivery", to: "/" },
   { label: "Returns & Refunds", to: "/" },
@@ -24,7 +24,7 @@ const careLinks = [
 ]
 
 const aboutLinks = [
-  { label: "About Us", to: "/" },
+  { label: "About Us", to: "/about" },
   { label: "Our Story", to: "/" },
   { label: "Privacy Policy", to: "/" },
   { label: "Terms & Conditions", to: "/" },

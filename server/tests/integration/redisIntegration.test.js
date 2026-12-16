@@ -228,6 +228,23 @@ describeRedis("Redis cache and reservation integration", () => {
     expect(await observer.exists(reservationKey(product.id, old.user))).toBe(0);
   });
 
+  test("shares contact submission limits across store instances and falls back to local counts", async () => {
+    const ContactRateLimitStore = require("../../src/redis/contactRateLimitStore");
+    const stores = [new ContactRateLimitStore(), new ContactRateLimitStore()];
+    const ip = `test:${randomUUID()}`;
+    for (const store of stores) store.init({ windowMs: 15 * 60_000 });
+    try {
+      const hits = await Promise.all(Array.from({ length: 6 }, (_, i) => stores[i % 2].increment(ip)));
+      expect(hits.map(result => result.totalHits).sort()).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(await observer.pTTL(stores[0].key(ip))).toBeGreaterThan(890_000);
+      stopRedis();
+      expect((await stores[0].increment(ip)).totalHits).toBe(4);
+    } finally {
+      await observer.del(stores[0].key(ip));
+      for (const store of stores) store.shutdown();
+    }
+  });
+
   test("Redis outage falls back to Mongo and cache invalidation recovers", async () => {
     await request("/product?id=" + product.id);
     await observer.sendCommand(["CLIENT", "PAUSE", "850", "ALL"]);

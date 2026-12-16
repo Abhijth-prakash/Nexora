@@ -281,3 +281,22 @@ export const BannerApi = {
     return data.data
   },
 }
+
+export const ConcernApi = {
+  async list(params: import("./apiTypes").ConcernQuery, signal: AbortSignal) {
+    const { data } = await ClientApi.get<ApiResponse<import("./apiTypes").ConcernList>>("/admin/concerns", { params, signal })
+    return data.data
+  },
+  async details(id: string, signal: AbortSignal) {
+    const { data } = await ClientApi.get<ApiResponse<import("./apiTypes").ConcernDetail>>(`/admin/concerns/${id}`, { signal })
+    return data.data
+  },
+  async markRead(id: string, signal: AbortSignal) {
+    const { data } = await ClientApi.patch<ApiResponse<import("./apiTypes").ConcernDetail>>(`/admin/concerns/${id}/read`, undefined, { signal })
+    return data.data
+  },
+  async updateStatus(id: string, status: import("./apiTypes").ConcernStatus) {
+    const { data } = await ClientApi.patch<ApiResponse<import("./apiTypes").ConcernDetail>>(`/admin/concerns/${id}/status`, { status })
+    return data.data
+  },
+}

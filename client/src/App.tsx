@@ -1,3 +1,5 @@
+import About from "./pages/About"
+import Contact from "./pages/Contact"
 import { Route, Routes } from "react-router-dom"
 import { ToastContainer } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
@@ -48,6 +50,9 @@ function App() {
         <Route element={<MainLayout />}>
           {/* home */}
           <Route path="/" element={<Home />} />
+
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
 
           {/* profile */}
           <Route path="/myprofile" element={<Profile />} />

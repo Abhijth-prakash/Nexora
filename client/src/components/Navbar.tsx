@@ -150,19 +150,19 @@ const Navbar = () => {
                 </svg>
               </a>
 
-              <a
-                href="#"
+              <Link
+                to="/about"
                 className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
               >
                 About
-              </a>
+              </Link>
 
-              <a
-                href="#"
+              <Link
+                to="/contact"
                 className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
               >
                 Contact
-              </a>
+              </Link>
             </div>
           </nav>
 

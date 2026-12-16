@@ -1,4 +1,4 @@
-import { Image } from "lucide-react"
+import { Image, MessageSquare } from "lucide-react"
 import { NavLink, useNavigate } from "react-router-dom"
 import { useAppDispatch } from "../redux/hooks"
 import { toast } from "react-toastify"
@@ -90,6 +90,13 @@ const AdminSidebar = () => {
               <Image className="h-5 w-5" aria-hidden="true" />
             </div>
             <span>Banner Management</span>
+          </NavLink>
+
+          <NavLink to="/admin/concerns" className={navClass}>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
+              <MessageSquare aria-hidden="true" className="size-5" />
+            </div>
+            <span>Customer Concerns</span>
           </NavLink>
 
           {/* USERS */}

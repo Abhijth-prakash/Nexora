@@ -202,3 +202,16 @@ export const ReviewSchema = z.object({
     .min(1, "Rating must be at least 1")
     .max(5, "Rating cannot exceed 5"),
 })
+export const concernTypes = [
+  "General Inquiry", "Order Related", "Payment Issue", "Delivery Issue",
+  "Return and Refund", "Product Inquiry", "Account Issue", "Technical Issue", "Other",
+] as const
+
+export const ContactSchema = z.object({
+  username: z.string().trim().min(1, "Enter your full name").max(100, "Use 100 characters or fewer"),
+  email: z.string().trim().max(254).email("Enter a valid email address"),
+  concernType: z.string().refine(value => concernTypes.some(type => type === value), "Choose a concern type"),
+  message: z.string().trim().min(10, "Enter at least 10 characters").max(1000, "Use 1000 characters or fewer"),
+})
+
+export type ContactFormData = z.infer<typeof ContactSchema>

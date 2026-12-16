@@ -1,6 +1,8 @@
 
 
 //user Routes
+const contactRoutes = require('./user/ContactRoutes')
+const concernRoutes = require('./admin/Concerns')
 const authRoutes = require('./user/authRoutes')
 const addressRoutes = require('./user/addressRoutes')
 const productRoutes = require('./user/ProductRoutes')
@@ -27,6 +29,7 @@ const test = require('./admin/Test')
 const setupRoutes = (app) => {
   
   //user
+  app.use("/api", contactRoutes);
   app.use("/api/auth", authRoutes);
   app.use('/api/profile',addressRoutes)
   app.use('/api/users',bannerRoutes)
@@ -41,6 +44,7 @@ const setupRoutes = (app) => {
 
 
   //admin 
+  app.use("/api/admin", concernRoutes);
   app.use("/api/admin",adminRoutes)
   app.use("/api/admin",adminUserRoutes)
   app.use("/api/admin",banners)

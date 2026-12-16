@@ -128,3 +128,35 @@ export interface AdminBannerList {
   totalBanners: number
   totalPages: number
 }
+
+export type ConcernStatus = "pending" | "in_progress" | "resolved"
+export interface ConcernRow {
+  _id: string
+  username: string
+  email: string
+  concernType: string
+  status: ConcernStatus
+  isRead: boolean
+  createdAt: string
+  preview: string
+}
+export type ConcernDetail = Omit<ConcernRow, "preview"> & {
+  message: string
+  resolvedAt?: string
+}
+export interface ConcernQuery {
+  page: number
+  search: string
+  concernType?: string
+  status?: ConcernStatus
+  read?: "read" | "unread"
+  sort: "newest" | "oldest"
+}
+export interface ConcernList {
+  concerns: ConcernRow[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+  summary: { total: number; unread: number; pending: number; resolved: number }
+}
