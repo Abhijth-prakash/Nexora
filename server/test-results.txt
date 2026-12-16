@@ -1,0 +1,399 @@
+
+> server@1.0.0 test
+> node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --verbose
+
+(node:45153) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"GET","route":"/banners","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"POST","route":"/banners","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"PATCH","route":"/banners/:id","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"PATCH","route":"/banners/:id/visible","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"GET","route":"/banners","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"POST","route":"/banners","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"PATCH","route":"/banners/:id","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"PATCH","route":"/banners/:id/visible","statusCode":401}
+[32minfo[39m: Banner image uploaded successfully {"duration":0}
+[32minfo[39m: New banner added successfully {"bannerId":"6b2256ac88c247ccd93d0379"}
+[33mwarn[39m: Failed to add banner {"code":"VALIDATION_ERROR","error":"ValidationError","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"PAYLOAD_TOO_LARGE","method":"POST","route":"/banners","statusCode":413}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/banners","statusCode":400}
+[33mwarn[39m: Failed to add banner {"code":"CONFLICT","error":"ConflictError","statusCode":409}
+[33mwarn[39m: Request rejected {"code":"CONFLICT","method":"POST","route":"/banners","statusCode":409}
+[31merror[39m: Failed to add banner {"code":"SERVICE_UNAVAILABLE","error":"ServiceUnavailableError","providerStatus":503,"statusCode":503}
+[31merror[39m: Request failed {"code":"SERVICE_UNAVAILABLE","frames":["    at Function.fromProvider (/home/mysterio/Desktop/Nexora/server/utils/errors.js:83:19)","    at fromProvider (/home/mysterio/Desktop/Nexora/server/config/cloudinary.js:16:39)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)","    at uploadImage (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:22:20)","    at Function.addBanner (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:131:29)","    at /home/mysterio/Desktop/Nexora/server/controllers/Admin/BannerController.js:16:20"],"method":"POST","provider":"Cloudinary","route":"/banners","statusCode":503}
+[32minfo[39m: Banner image uploaded successfully {"duration":0}
+[32minfo[39m: Banner image cleanup completed
+[31merror[39m: Failed to add banner {"error":"Error"}
+[31merror[39m: Request failed {"code":"INTERNAL_ERROR","frames":["    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/bannerManagement.test.js:147:87)","    at /home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:370:39","    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:377:13)","    at NativeCollection.mockConstructor [as insertOne] (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:116:19)","    at model.$__save (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/model.js:437:50)","    at maybeTracedSave (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/model.js:678:7)","    at Function.addBanner (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:139:13)","    at /home/mysterio/Desktop/Nexora/server/controllers/Admin/BannerController.js:16:20"],"method":"POST","route":"/banners","statusCode":500}
+[32minfo[39m: Banner updated successfully {"bannerId":"6b2256ac88c247ccd93d037c","imageReplaced":false}
+[32minfo[39m: Banner image uploaded successfully {"duration":0}
+[32minfo[39m: Banner image cleanup completed
+[32minfo[39m: Banner updated successfully {"bannerId":"6b2256ac88c247ccd93d037c","imageReplaced":true}
+[32minfo[39m: Banner image uploaded successfully {"duration":0}
+[32minfo[39m: Banner image cleanup completed
+[32minfo[39m: Banner updated successfully {"bannerId":"6b2256ac88c247ccd93d037c","imageReplaced":true}
+[33mwarn[39m: Failed to update banner {"code":"VALIDATION_ERROR","error":"ValidationError","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id","statusCode":400}
+[33mwarn[39m: Failed to update banner {"code":"NOT_FOUND","error":"NotFoundError","statusCode":404}
+[33mwarn[39m: Request rejected {"code":"NOT_FOUND","method":"PATCH","route":"/banners/:id","statusCode":404}
+[31merror[39m: Failed to update banner {"code":"SERVICE_UNAVAILABLE","error":"ServiceUnavailableError","providerStatus":503,"statusCode":503}
+[31merror[39m: Request failed {"code":"SERVICE_UNAVAILABLE","frames":["    at Function.fromProvider (/home/mysterio/Desktop/Nexora/server/utils/errors.js:83:19)","    at fromProvider (/home/mysterio/Desktop/Nexora/server/config/cloudinary.js:16:39)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)","    at uploadImage (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:22:20)","    at Function.updateBanner (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:213:33)","    at /home/mysterio/Desktop/Nexora/server/controllers/Admin/BannerController.js:23:20"],"method":"PATCH","provider":"Cloudinary","route":"/banners/:id","statusCode":503}
+[32minfo[39m: Banner image uploaded successfully {"duration":1}
+[32minfo[39m: Banner image cleanup completed
+[31merror[39m: Failed to update banner {"error":"Error"}
+[31merror[39m: Request failed {"code":"INTERNAL_ERROR","frames":["    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/bannerManagement.test.js:198:87)","    at /home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:370:39","    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:377:13)","    at NativeCollection.mockConstructor [as updateOne] (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:116:19)","    at model.$__save (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/model.js:486:52)","    at maybeTracedSave (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/model.js:678:7)","    at Function.updateBanner (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:225:13)","    at /home/mysterio/Desktop/Nexora/server/controllers/Admin/BannerController.js:23:20"],"method":"PATCH","route":"/banners/:id","statusCode":500}
+[32minfo[39m: Banner image uploaded successfully {"duration":1}
+[32minfo[39m: Banner image uploaded successfully {"duration":0}
+[32minfo[39m: Banner image cleanup completed
+[32minfo[39m: Banner updated successfully {"bannerId":"6b2256ac88c247ccd93d037f","imageReplaced":true}
+[32minfo[39m: Banner image cleanup completed
+[33mwarn[39m: Failed to update banner {"code":"CONFLICT","error":"ConflictError","statusCode":409}
+[33mwarn[39m: Request rejected {"code":"CONFLICT","method":"PATCH","route":"/banners/:id","statusCode":409}
+[32minfo[39m: Banner visibility updated successfully {"bannerId":"6b2256ac88c247ccd93d0380","isVisible":false}
+[32minfo[39m: Banner image uploaded successfully {"duration":7}
+[32minfo[39m: Banner image cleanup completed
+[33mwarn[39m: Failed to update banner {"code":"CONFLICT","error":"ConflictError","statusCode":409}
+[33mwarn[39m: Request rejected {"code":"CONFLICT","method":"PATCH","route":"/banners/:id","statusCode":409}
+[32minfo[39m: Banner visibility updated successfully {"bannerId":"6b2256ac88c247ccd93d0381","isVisible":false}
+[32minfo[39m: Banner visibility updated successfully {"bannerId":"6b2256ac88c247ccd93d0381","isVisible":false}
+[32minfo[39m: Banner visibility updated successfully {"bannerId":"6b2256ac88c247ccd93d0381","isVisible":true}
+[32minfo[39m: Banner visibility updated successfully {"bannerId":"6b2256ac88c247ccd93d0381","isVisible":true}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id/visible","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id/visible","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id/visible","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id/visible","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"PATCH","route":"/banners/:id/visible","statusCode":400}
+[33mwarn[39m: Failed to toggle banner visibility {"code":"NOT_FOUND","error":"NotFoundError","statusCode":404}
+[33mwarn[39m: Request rejected {"code":"NOT_FOUND","method":"PATCH","route":"/banners/:id/visible","statusCode":404}
+[31merror[39m: Failed to toggle banner visibility {"error":"Error"}
+[31merror[39m: Request failed {"code":"INTERNAL_ERROR","frames":["    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/bannerManagement.test.js:279:94)","    at /home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:370:39","    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:377:13)","    at NativeCollection.mockConstructor [as findOneAndUpdate] (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:116:19)","    at model.Query._findOneAndUpdate (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/query.js:3631:43)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)","    at maybeTracedQueryExec (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/query.js:4816:65)","    at Function.visibleToggle (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:278:28)","    at /home/mysterio/Desktop/Nexora/server/controllers/Admin/BannerController.js:30:20"],"method":"PATCH","route":"/banners/:id/visible","statusCode":500}
+[32minfo[39m: Fetched banners successfully
+[32minfo[39m: Fetched banners successfully
+[32minfo[39m: Fetched banners successfully
+[32minfo[39m: Fetched banners successfully
+[32minfo[39m: Fetched banners successfully
+[32minfo[39m: Fetched banners successfully
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/banners","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/banners","statusCode":400}
+[32minfo[39m: Fetched visible banners successfully
+[32minfo[39m: Fetched visible banners successfully
+[32minfo[39m: Fetched visible banners successfully
+[31merror[39m: Failed to fetch visible banners {"error":"Error"}
+[31merror[39m: Request failed {"code":"INTERNAL_ERROR","frames":["    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/bannerManagement.test.js:328:76)","    at /home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:370:39","    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:377:13)","    at NativeCollection.mockConstructor [as find] (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:116:19)","    at model.Query._find (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/query.js:2457:48)","    at maybeTracedQueryExec (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/query.js:4816:83)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)","    at Function.getBanners (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:395:29)","    at /home/mysterio/Desktop/Nexora/server/controllers/users/bannerController.js:6:20"],"method":"GET","route":"/banners","statusCode":500}
+[31merror[39m: Failed to fetch banners {"error":"Error"}
+[31merror[39m: Request failed {"code":"INTERNAL_ERROR","frames":["    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/bannerManagement.test.js:328:76)","    at /home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:370:39","    at NativeCollection.<anonymous> (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:377:13)","    at NativeCollection.mockConstructor [as find] (/home/mysterio/Desktop/Nexora/server/node_modules/jest-mock/build/index.js:116:19)","    at model.Query._find (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/query.js:2457:48)","    at maybeTracedQueryExec (/home/mysterio/Desktop/Nexora/server/node_modules/mongoose/lib/query.js:4816:83)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)","    at async Promise.all (index 0)","    at Function.listBanners (/home/mysterio/Desktop/Nexora/server/services/BannerService.js:357:45)","    at /home/mysterio/Desktop/Nexora/server/controllers/Admin/BannerController.js:10:20"],"method":"GET","route":"/banners","statusCode":500}
+PASS tests/integration/bannerManagement.test.js
+  banner HTTP integration with isolated MongoDB
+    ✓ every admin endpoint rejects a guest or user session (40 ms)
+    ✓ creation persists a validated multipart title, image and visibility and removes the temporary file (35 ms)
+    ✓ invalid, malformed and oversized creation requests never reach Cloudinary (77 ms)
+    ✓ rejects a duplicate title before uploading an image (12 ms)
+    ✓ creation upload failure returns 503 and leaves the database unchanged (13 ms)
+    ✓ creation database failure returns 500 and removes the unreferenced upload (11 ms)
+    ✓ supports title-only, image-only and combined updates in sequence (29 ms)
+    ✓ rejects empty updates, unknown fields, invalid IDs and absent banners (18 ms)
+    ✓ upload and database update failures preserve the existing title and image (19 ms)
+    ✓ concurrent replacement requests retain the winner's image and remove the losing upload (16 ms)
+    ✓ an atomic visibility change wins over a replacement based on an older version (16 ms)
+    ✓ sets visibility atomically, including repeated hide and show requests (16 ms)
+    ✓ rejects bad visibility payloads and IDs and handles database failure (23 ms)
+    ✓ admin list returns both visibility states, literal search, pagination and empty results (36 ms)
+    ✓ public list works for guests and users and projects visible banners in stable order (11 ms)
+    ✓ admin and public list database failures return a safe 500 (6 ms)
+
+[32minfo[39m: successfully fetched category
+[32minfo[39m: new product added successfully
+[32minfo[39m: successfully fetched category
+[32minfo[39m: New variant for Runner added successfully
+[32minfo[39m: New variant for Runner added successfully
+[32minfo[39m: New variant for Runner added successfully
+[32minfo[39m: New variant for Runner added successfully
+[32minfo[39m: New variant for Runner added successfully
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: product visibility toggled successfully
+(node:45153) [MONGOOSE] Warning: mongoose: the `new` option for `findOneAndUpdate()` and `findOneAndReplace()` is deprecated. Use `returnDocument: 'after'` instead.
+[32minfo[39m: successfully updated product Runner
+[32minfo[39m: Variant 6b2256ad341f846d411bd1c9 deleted from Runner
+[32minfo[39m: succesfully hide the category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: product deleted succesfully Boot 0
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: Successfully fetched all categories
+[32minfo[39m: Successfully fetched all categories
+[32minfo[39m: succefullu fetched all categories
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: product deleted succesfully Temporary API fixture
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: subcategory deleted successfully
+[32minfo[39m: succesfully hide the category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: Subcategory created {"categoryId":"6b2256ad341f846d411bd21a","subcategoryId":"6b2256ad341f846d411bd21c"}
+[33mwarn[39m: Request rejected {"code":"CONFLICT","method":"POST","route":"/category/:id/subcategories","statusCode":409}
+[32minfo[39m: Subcategory created {"categoryId":"6b2256ad341f846d411bd216","subcategoryId":"6b2256ad341f846d411bd21d"}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/category/:id/subcategories","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"NOT_FOUND","method":"POST","route":"/category/:id/subcategories","statusCode":404}
+[32minfo[39m: succesfully unhide the category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: successfully fetched category
+[32minfo[39m: subcategory deleted successfully
+[32minfo[39m: successfully fetched category
+[31merror[39m: failed to add product Subcategory does not belong to the selected category {"code":"VALIDATION_ERROR","details":[],"isOperational":true,"name":"ValidationError","stack":"ValidationError: Subcategory does not belong to the selected category\n    at Function.addProduct (/home/mysterio/Desktop/Nexora/server/services/ProductService.js:44:19)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at Object.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/categoryProductCount.test.js:176:5)","statusCode":400}
+[33mwarn[39m: Catalog products have inconsistent category references {"productCount":1}
+[32minfo[39m: successfully fetched category
+[33mwarn[39m: Catalog products have inconsistent category references {"productCount":2}
+[32minfo[39m: successfully fetched category
+PASS tests/integration/categoryProductCount.test.js
+  admin category product counts
+    ✓ reads current products across pages and catalog mutations (127 ms)
+    ✓ authenticated category API returns current counts on consecutive requests (26 ms)
+    ✓ admin creates and refreshes subcategories by parent ID (71 ms)
+    ✓ counts legacy relationships once per category and rejects new mismatches (15 ms)
+
+[33mwarn[39m: Request rejected {"code":"RATE_LIMIT_EXCEEDED","method":"GET","route":"/api","statusCode":429}
+[33mwarn[39m: Request rejected {"code":"RATE_LIMIT_EXCEEDED","method":"GET","route":"/api","statusCode":429}
+[33mwarn[39m: Request rejected {"code":"RATE_LIMIT_EXCEEDED","method":"POST","route":"/login","statusCode":429}
+[33mwarn[39m: Request rejected {"code":"RATE_LIMIT_EXCEEDED","method":"POST","route":"/otp","statusCode":429}
+[32minfo[39m: Test Customer logged in successfully, customer@example.com
+[32minfo[39m: Controller Action: user logged in successfully {"action":"user logged in successfully","timestamp":"2026-12-16T09:15:26.431Z","user":{"email":"customer@example.com","id":"000000000000000000000001"}}
+[31merror[39m: Admin Login error: {"email":"customer@example.com","error":"Invalid email or password"}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"POST","route":"/login","statusCode":401}
+[31merror[39m: Admin Login error: {"email":"customer@example.com","error":"Account locked. Try again later"}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"POST","route":"/login","statusCode":401}
+[31merror[39m: OTP verification error: Invalid OTP {"code":"OTP_ERROR","isOperational":true,"name":"OTPError","stack":"OTPError: Invalid OTP\n    at Function.verifyOTP (/home/mysterio/Desktop/Nexora/server/services/Authservice.js:101:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/authController.js:44:20","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"OTP_ERROR","method":"POST","route":"/verify","statusCode":400}
+[32minfo[39m: Email verified for user: customer@example.com
+[32minfo[39m: Controller Action: EMAIL_VERIFIED {"action":"EMAIL_VERIFIED","timestamp":"2026-12-16T09:15:26.447Z","user":{"email":"customer@example.com"}}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"POST","statusCode":401}
+[31merror[39m: COD OTP verification failed {"code":"VALIDATION_ERROR"}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/order/cod/veirfyOtp","statusCode":400}
+PASS tests/integration/rateLimiter.test.js
+  ✓ requests have standard headers and the memory window resets (23 ms)
+  ✓ untrusted peers cannot change their quota with forwarding headers (16 ms)
+  ✓ trusted proxies use the nearest untrusted IP and account caps span IPs (22 ms)
+  ✓ proxy setup rejects blanket trust and accepts explicit proxy addresses (199 ms)
+  ✓ production routes preserve login cookies and account OTP protections (29 ms)
+
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"GET","statusCode":401}
+[33mwarn[39m: Request rejected {"code":"AUTHENTICATION_ERROR","method":"POST","statusCode":401}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.895Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.903Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.909Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.916Z"}
+[31merror[39m: failed to add review You can only review a variant you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a variant you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.922Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.927Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.934Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.939Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.945Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.949Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.954Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.959Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.963Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":false,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.968Z"}
+[31merror[39m: failed to add review You can only review a product you’ve purchased after it has been delivered. {"code":"AUTHORIZATION_ERROR","isOperational":true,"name":"AuthorizationError","stack":"AuthorizationError: You can only review a product you’ve purchased after it has been delivered.\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:179:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":403}
+[33mwarn[39m: Request rejected {"code":"AUTHORIZATION_ERROR","method":"POST","route":"/products/review","statusCode":403}
+[32minfo[39m: Review eligibility checked successfully {"canReview":true,"hasPurchased":true,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.973Z"}
+[32minfo[39m: Controller Action: Review new created by user 000000000000000000000001 for product 000000000000000000000003 {"action":"Review new created by user 000000000000000000000001 for product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.975Z"}
+[32minfo[39m: Review eligibility checked successfully {"canReview":true,"hasPurchased":true,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.977Z"}
+[32minfo[39m: Controller Action: Review new created by user 000000000000000000000001 for product 000000000000000000000003 {"action":"Review new created by user 000000000000000000000001 for product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.979Z"}
+[32minfo[39m: Review eligibility checked successfully {"canReview":true,"hasPurchased":true,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.981Z"}
+[32minfo[39m: Controller Action: Review new created by user 000000000000000000000001 for product 000000000000000000000003 {"action":"Review new created by user 000000000000000000000001 for product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.983Z"}
+[32minfo[39m: Review eligibility checked successfully {"canReview":true,"hasPurchased":true,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.985Z"}
+[32minfo[39m: Controller Action: Review new created by user 000000000000000000000001 for product 000000000000000000000003 {"action":"Review new created by user 000000000000000000000001 for product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.987Z"}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":true,"hasReviewed":true,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.989Z"}
+[31merror[39m: failed to add review You have already reviewed this product {"code":"CONFLICT","isOperational":true,"name":"ConflictError","stack":"ConflictError: You have already reviewed this product\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:189:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":409}
+[33mwarn[39m: Request rejected {"code":"CONFLICT","method":"POST","route":"/products/review","statusCode":409}
+[32minfo[39m: Review eligibility checked successfully {"canReview":false,"hasPurchased":true,"hasReviewed":true,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.994Z"}
+[31merror[39m: failed to add review You have already reviewed this variant {"code":"CONFLICT","isOperational":true,"name":"ConflictError","stack":"ConflictError: You have already reviewed this variant\n    at Function.createReview (/home/mysterio/Desktop/Nexora/server/services/UserproductService.js:189:13)\n    at processTicksAndRejections (node:internal/process/task_queues:103:5)\n    at /home/mysterio/Desktop/Nexora/server/controllers/users/productsController.js:87:21","statusCode":409}
+[33mwarn[39m: Request rejected {"code":"CONFLICT","method":"POST","route":"/products/review","statusCode":409}
+[32minfo[39m: Review eligibility checked successfully {"canReview":true,"hasPurchased":true,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:26.999Z"}
+[32minfo[39m: Controller Action: Review new created by user 000000000000000000000001 for product 000000000000000000000003 {"action":"Review new created by user 000000000000000000000001 for product 000000000000000000000003","timestamp":"2026-12-16T09:15:27.001Z"}
+[32minfo[39m: Review eligibility checked successfully {"canReview":true,"hasPurchased":true,"hasReviewed":false,"productId":"000000000000000000000003","userId":"000000000000000000000001"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000003","timestamp":"2026-12-16T09:15:27.003Z"}
+[32minfo[39m: Controller Action: Review new created by user 000000000000000000000001 for product 000000000000000000000003 {"action":"Review new created by user 000000000000000000000001 for product 000000000000000000000003","timestamp":"2026-12-16T09:15:27.005Z"}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/products/reviews/eligibility/:productId","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/products/review","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/products/reviews/eligibility/:productId","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/products/review","statusCode":400}
+PASS tests/integration/reviewPurchase.test.js
+  Review eligibility and submission agree on delivered purchases
+    ✓ requires sign-in (23 ms)
+    ✓ rejects no purchase (12 ms)
+    ✓ rejects another customer's order (6 ms)
+    ✓ rejects another product (7 ms)
+    ✓ rejects an unpurchased variant (6 ms)
+    ✓ rejects a cancelled item alongside an active line (5 ms)
+    ✓ rejects a pending payment (8 ms)
+    ✓ rejects a confirmed prepaid order (5 ms)
+    ✓ rejects a shipped prepaid order (5 ms)
+    ✓ rejects an order out for delivery (5 ms)
+    ✓ rejects a fully refunded purchase (4 ms)
+    ✓ rejects a failed payment (5 ms)
+    ✓ rejects a cancelled order (4 ms)
+    ✓ rejects a returned order (4 ms)
+    ✓ rejects COD before delivery (4 ms)
+    ✓ allows delivered COD (5 ms)
+    ✓ allows a paid product-level review (3 ms)
+    ✓ allows the exact purchased variant (3 ms)
+    ✓ allows active items in partially refunded orders (4 ms)
+    ✓ blocks a duplicate whole-product review (5 ms)
+    ✓ blocks a duplicate review for the same variant (6 ms)
+    ✓ allows reviews for two separately purchased variants (4 ms)
+    ✓ keeps a whole-product review separate from a variant review (4 ms)
+    ✓ rejects an invalid product ID (5 ms)
+    ✓ rejects an invalid variant ID (3 ms)
+
+[32minfo[39m: Coupon validated successfully {"code":"SAVE","discount":20,"orderAmount":200}
+[31merror[39m: Failed to verify payment Razorpay order does not match the checkout order {"code":"VALIDATION_ERROR","details":[],"isOperational":true,"name":"ValidationError","stack":"ValidationError: Razorpay order does not match the checkout order\n    at Function.verifyPayment (/home/mysterio/Desktop/Nexora/server/services/Paymentservice.js:233:13)\n    at Object.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/inputValidation.test.js:161:3)","statusCode":400}
+[31merror[39m: Failed to record payment failure Razorpay order does not match the checkout order {"code":"VALIDATION_ERROR","details":[],"isOperational":true,"name":"ValidationError","stack":"ValidationError: Razorpay order does not match the checkout order\n    at Function.recordPaymentFailure (/home/mysterio/Desktop/Nexora/server/services/Paymentservice.js:329:13)\n    at Object.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/inputValidation.test.js:164:3)","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/products","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/cart","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/verify","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/otp","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/stock","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/eligibility/:productId","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/eligibility/:productId","statusCode":400}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000002 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000002","timestamp":"2026-12-16T09:15:27.377Z"}
+[32minfo[39m: Controller Action: Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000002 {"action":"Review eligibility checked for user 000000000000000000000001 and product 000000000000000000000002","timestamp":"2026-12-16T09:15:27.378Z"}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/products","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/products","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"PAYLOAD_TOO_LARGE","method":"POST","route":"/products","statusCode":413}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","route":"/products","statusCode":400}
+PASS tests/integration/inputValidation.test.js
+  ✓ normalizes supported auth and address input and bounds credentials (8 ms)
+  ✓ checks IDs, quantities, arrays and checkout fields (11 ms)
+  ✓ bounds and normalizes filters, sorting, search and pagination (5 ms)
+  ✓ validates coupons, payment IDs, OTP strings and return status fields (8 ms)
+  ✓ validates chat messages and emits chat-error for bad socket input (2 ms)
+  ✓ calculates coupon previews from the authenticated cart (3 ms)
+  ✓ rejects mismatched Razorpay references before payment provider calls (3 ms)
+  ✓ returns HTTP 400 before calling services for malformed HTTP inputs (101 ms)
+
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/catalog/suggestions","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/catalog/suggestions","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/catalog/suggestions","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/catalog/suggestions","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"GET","route":"/catalog/suggestions","statusCode":400}
+[31merror[39m: Request failed {"code":"SERVICE_UNAVAILABLE","frames":["    at Function.fromProvider (/home/mysterio/Desktop/Nexora/server/utils/errors.js:83:19)","    at Object.fromProvider [as findCandidates] (/home/mysterio/Desktop/Nexora/server/src/elasticsearch/search.js:36:35)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)","    at Function.suggest (/home/mysterio/Desktop/Nexora/server/services/CatalogSearchService.js:11:18)","    at /home/mysterio/Desktop/Nexora/server/controllers/users/catalogSearchController.js:7:23"],"method":"GET","provider":"Elasticsearch","route":"/catalog/suggestions","statusCode":503}
+PASS tests/integration/catalogSearch.test.js
+  ✓ public endpoint validates input and safely reports Elasticsearch outages (27 ms)
+  catalog search with isolated Elasticsearch and MongoDB
+    ○ skipped partial text and category search return typed, deduplicated routes
+    ○ skipped exact SKU wins, resolves a variant and returns current price and stock
+    ○ skipped stale hits never expose hidden, deleted or orphaned catalog entries
+    ○ skipped a failed index write leaves the checkpoint intact and can replay committed writes
+    ○ skipped repeatable backfill switches the alias to a fresh version
+
+PASS tests/unit/catalogSearch.test.js
+  ✓ catalog documents expose only search fields and use stable base and variant IDs (2 ms)
+  ✓ search config combines exact SKU and prefix ranking with product collapse
+  ✓ catalog sync ignores live stock changes but indexes variant edits and removals (1 ms)
+  ✓ captures the initial change-stream token even without a catalog event (1 ms)
+  ✓ reports missing change-stream permissions without exposing provider details (1 ms)
+
+[31merror[39m: Failed to verify payment Service temporarily unavailable {"cause":{"error":{"description":"never-display-this-value"},"statusCode":401},"code":"SERVICE_UNAVAILABLE","isOperational":true,"name":"ServiceUnavailableError","provider":"Razorpay","stack":"ServiceUnavailableError: Service temporarily unavailable\n    at Function.fromProvider (/home/mysterio/Desktop/Nexora/server/utils/errors.js:83:19)\n    at fromProvider (/home/mysterio/Desktop/Nexora/server/services/Paymentservice.js:30:35)\n    at Function.verifyPayment (/home/mysterio/Desktop/Nexora/server/services/Paymentservice.js:261:21)\n    at Object.<anonymous> (/home/mysterio/Desktop/Nexora/server/tests/integration/errorHandling.test.js:91:5)","statusCode":503}
+[33mwarn[39m: Request rejected {"code":"VALIDATION_ERROR","method":"POST","statusCode":400}
+[33mwarn[39m: Request rejected {"code":"PAYLOAD_TOO_LARGE","method":"POST","statusCode":413}
+[33mwarn[39m: Request rejected {"code":"NOT_FOUND","method":"GET","statusCode":404}
+[31merror[39m: Request failed {"code":"INTERNAL_ERROR","frames":["    at /home/mysterio/Desktop/Nexora/server/tests/integration/errorHandling.test.js:102:62","    at fn (/home/mysterio/Desktop/Nexora/server/controllers/baseController.js:7:19)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)"],"method":"GET","route":"/sync","statusCode":500}
+[31merror[39m: Request failed {"code":"INTERNAL_ERROR","frames":["    at /home/mysterio/Desktop/Nexora/server/tests/integration/errorHandling.test.js:103:69","    at fn (/home/mysterio/Desktop/Nexora/server/controllers/baseController.js:7:19)","    at processTicksAndRejections (node:internal/process/task_queues:103:5)"],"method":"GET","route":"/async","statusCode":500}
+PASS tests/integration/errorHandling.test.js
+  ✓ normalizes database, authentication and upload errors safely (12 ms)
+  ✓ central logging omits input values and provider payloads (2 ms)
+  ✓ Cloudinary and Razorpay failures surface as service unavailable (4 ms)
+  ✓ HTTP middleware handles parser failures, 404s and thrown errors consistently (20 ms)
+  ✓ middleware delegates failures when response headers were already sent (1 ms)
+
+[32minfo[39m: Banner image uploaded successfully {"duration":1}
+[32minfo[39m: Banner image cleanup completed
+[31merror[39m: Failed to add banner {"error":"Error"}
+[32minfo[39m: Banner image uploaded successfully {"duration":1}
+[33mwarn[39m: Banner image retained due to uncertain database write
+[31merror[39m: Failed to update banner {"error":"MongoNetworkError"}
+[32minfo[39m: Banner image uploaded successfully {"duration":0}
+[33mwarn[39m: Failed to delete banner image {"error":"ServiceUnavailableError","providerStatus":503}
+[32minfo[39m: Banner updated successfully {"bannerId":"6b2256b0e16c739963ea434d","imageReplaced":true}
+PASS tests/unit/bannerService.test.js
+  ✓ banner schema requires a title and both image fields (7 ms)
+  ✓ creation failure cleans up the uploaded image and propagates the error (4 ms)
+  ✓ a write with an unknown outcome retains the replacement and original images (3 ms)
+  ✓ post-write Cloudinary cleanup failure preserves the successful update (2 ms)
+
+PASS tests/unit/redisCache.test.js
+  ✓ catalog key includes all query fields in a stable order (2 ms)
+  ✓ product loading works with Redis disabled (1 ms)
+
+Test Suites: 1 skipped, 10 passed, 10 of 11 total
+Tests:       13 skipped, 75 passed, 88 total
+Snapshots:   0 total
+Time:        5.952 s, estimated 10 s
+Ran all test suites.
