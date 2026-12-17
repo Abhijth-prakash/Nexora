@@ -10,13 +10,13 @@ const ConversationService = require("../services/conversationService");
 
 const MAX_HISTORY = 10;
 
-const chatSocket = (socket) => {
+const chatSocket = (socket, { isDraining = () => false, track = work => work } = {}) => {
 
     let isProcessing = false;
     let conversationHistory = [];
     let presentedActionId;
 
-    socket.on("send-message", async (payload) => {
+    async function processMessage(payload) {
 
         let data;
         try {
@@ -243,13 +243,20 @@ const chatSocket = (socket) => {
 
             socket.emit("ai-typing", false);
         }
-    });
+    }
 
+    socket.on("send-message", payload => {
+        if (isDraining()) {
+            socket.emit("chat-error", "Service temporarily unavailable.");
+            return;
+        }
+        return track(processMessage(payload));
+    });
 
     // Clear temporary conversation memory
     socket.on("clear-conversation", () => {
 
-        if (isProcessing) {
+        if (isDraining() || isProcessing) {
             return;
         }
 

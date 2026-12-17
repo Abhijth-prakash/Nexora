@@ -25,9 +25,40 @@ const expireReservations = async (scope) => {
   }
 };
 
+let job;
+let stopping = false;
+const active = new Set();
+
 const startReservationJob = () => {
-  cron.schedule("* * * * *", () => expireReservations());
+  if (job || stopping) return;
+  job = cron.schedule("* * * * *", async () => {
+    if (stopping) return;
+    const work = expireReservations();
+    active.add(work);
+    try {
+      await work;
+    } finally {
+      active.delete(work);
+    }
+  });
   logger.info("Reservation expiry job scheduled");
 };
 
-module.exports = { startReservationJob, expireReservations };
+async function stopReservationJob(report = () => {}) {
+  stopping = true;
+  const activeCount = active.size;
+  if (!job) {
+    report("info", "Reservation expiry cron shutdown skipped. Job was never scheduled.");
+    return;
+  }
+  try {
+    await job.destroy();
+    report("info", "Reservation expiry cron job stopped.", { activeCount });
+  } finally {
+    await Promise.allSettled([...active]);
+    report("info", "All active reservation expiry operations completed.", { activeCount });
+    job = undefined;
+  }
+}
+
+module.exports = { startReservationJob, stopReservationJob, expireReservations };

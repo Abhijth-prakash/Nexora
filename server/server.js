@@ -1,4 +1,5 @@
 const express = require("express");
+const registerGracefulShutdown = require("./shutdown/gracefulShutdown");
 const http = require("node:http");
 const { once } = require("node:events");
 const { mountGeneralRateLimit } = require("./middilewares/rateLimiter");
@@ -70,7 +71,10 @@ initialize() {
 
 const server = new Server();
 
-server.start().catch(error => {
+const startup = server.start();
+registerGracefulShutdown({ app: server.app, server: server.server, io: server.io, startup });
+
+startup.catch(error => {
   ErrorUtils.logError(error, logger, { operation: "startup" });
   process.exit(1);
 });

@@ -31,8 +31,10 @@ function getClient() {
 }
 
 async function closeClient() {
-  if (client) await client.close();
+  if (!client) return false;
+  await client.close();
   client = undefined;
+  return true;
 }
 
 module.exports = { getClient, closeClient };

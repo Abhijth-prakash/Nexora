@@ -12,13 +12,16 @@ class MongoDBConnection {
     }
 
 listeners() {
+    let disconnectRequested = false;
+    mongoose.connection.on("disconnecting", () => { disconnectRequested = true; });
     mongoose.connection.on("error", (err) => {
         logger.error("MongoDB connection error", err);
         this.isConnected = false;
     });
 
     mongoose.connection.on("disconnected", () => {
-        logger.warn("MongoDB disconnected");
+        if (!disconnectRequested) logger.warn("MongoDB disconnected");
+        disconnectRequested = false;
         this.isConnected = false;
     });
 

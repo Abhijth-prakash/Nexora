@@ -7,8 +7,9 @@ function startRedisIntegration(url, expireReservations) {
   startRedis({
     url,
     onReady: productCache.recoverProductCache,
-    onExpiry: (subscriber, database) =>
-      reservationCache.listenForReservationExpiry(subscriber, database, expireReservations),
+    onExpiry: (subscriber, database, admit) =>
+      reservationCache.listenForReservationExpiry(subscriber, database, scope =>
+        admit(() => expireReservations(scope))),
   });
 }
 
