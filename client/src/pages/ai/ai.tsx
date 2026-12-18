@@ -1,3 +1,4 @@
+import { getCheckoutCoupon } from "../../utils/checkoutAddressDraft";
 import { ListSkeleton } from "../../loading/skeleton"
 import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -48,6 +49,13 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
   const [isTyping, setIsTyping] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const pendingRef = useRef(false);
+  const queuedMessage = useRef<SendMessagePayload | null>(null);
+  const connectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearQueuedMessage = () => {
+    queuedMessage.current = null;
+    if (connectTimer.current !== null) clearTimeout(connectTimer.current);
+    connectTimer.current = null;
+  };
   const [isClearing, setIsClearing] = useState(false);
   const clearingRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -150,7 +158,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
 
   const handleSend = (value = message): void => {
     const trimmedMessage = value.trim();
-    if (!trimmedMessage || !socket.connected || authLoading || pendingRef.current || clearingRef.current || busyRef.current) return;
+    if (!trimmedMessage || authLoading || pendingRef.current || clearingRef.current || busyRef.current) return;
     if (trimmedMessage.length > 2000) {
       setChatError('Your message exceeds the maximum character limit.');
       return;
@@ -159,9 +167,28 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     pendingRef.current = true;
     setIsPending(true);
     setMessages(prev => [...prev, { role: 'user', content: trimmedMessage }]);
-    const payload: SendMessagePayload = { message: trimmedMessage, conversationId: activeRef.current };
-    socket.emit('send-message', payload);
+    const cartCouponId = userId ? getCheckoutCoupon('cart') : undefined;
+    const payload: SendMessagePayload = {
+      message: trimmedMessage, conversationId: activeRef.current,
+      ...(/^[a-f0-9]{24}$/i.test(cartCouponId ?? '') ? { cartCouponId } : {}),
+    };
     setMessage('');
+    if (socket.connected) {
+      socket.emit('send-message', payload);
+      return;
+    }
+
+    // Keep one local attempt until connection succeeds. Never put chat messages in Socket.IO's replay buffer.
+    queuedMessage.current = payload;
+    connectTimer.current = setTimeout(() => {
+      clearQueuedMessage();
+      pendingRef.current = false;
+      setIsPending(false);
+      setChatError('Could not connect to Nexus AI. Please send your message again.');
+      setMessages(previous => previous.slice(0, -1));
+      setMessage(payload.message);
+    }, 8000);
+    if (!socket.active) socket.connect();
   };
 
   useEffect(() => {
@@ -191,17 +218,32 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
       setIsPending(false);
       setIsTyping(false);
     };
-    const handleConnect = () => setIsConnected(true);
+    const handleConnect = () => {
+      if (!isCurrent()) return;
+      setIsConnected(true);
+      const payload = queuedMessage.current;
+      clearQueuedMessage();
+      if (payload) socket.emit('send-message', payload);
+    };
     const handleDisconnect = () => {
       setIsConnected(false);
-      if (pendingRef.current) setChatError('Connection lost. Reopen saved chats to check message status.');
+      const queued = queuedMessage.current;
+      clearQueuedMessage();
+      if (queued) {
+        setMessages(previous => previous.slice(0, -1));
+        setMessage(queued.message);
+        setChatError('Could not connect to Nexus AI. Please send your message again.');
+      } else if (pendingRef.current) {
+        setChatError('Connection lost. Reopen saved chats to check message status.');
+      }
       resetProcessing();
       clearingRef.current = false;
       setIsClearing(false);
-      if (!userId) {
-        setMessages([]);
-        selectActive(null);
-      }
+      if (!userId) selectActive(null);
+    };
+    const handleConnectError = () => {
+      handleDisconnect();
+      setChatError('Could not connect to Nexus AI. Please try again.');
     };
     const handleAiTyping = (typing: boolean) => {
       setIsTyping(typing);
@@ -269,12 +311,13 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
 
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
-    socket.on('connect_error', handleDisconnect);
+    socket.on('connect_error', handleConnectError);
     socket.on('receive-message', handleReceiveMessage);
     socket.on('conversation-created', handleConversationCreated);
     socket.on('chat-error', handleChatError);
     socket.on('ai-typing', handleAiTyping);
     socket.on('conversation-cleared', handleConversationCleared);
+    socket.auth = { guest: !userId };
     socket.connect();
     setIsConnected(socket.connected);
 
@@ -316,7 +359,8 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
       sessionRef.current++;
       socket.off('connect', handleConnect);
       socket.off('disconnect', handleDisconnect);
-      socket.off('connect_error', handleDisconnect);
+      socket.off('connect_error', handleConnectError);
+      clearQueuedMessage();
       socket.off('receive-message', handleReceiveMessage);
       socket.off('conversation-created', handleConversationCreated);
       socket.off('chat-error', handleChatError);
@@ -410,7 +454,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
               </> : <p className="text-sm text-gray-500">Sign in to save and reopen your conversations.</p>}
             </section>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-4" role="log" aria-label="Conversation">
+          <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-5 sm:px-4" role="log" aria-label="Conversation">
             {chatError && <p role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{chatError}</p>}
             {messages.length === 0 && (isLoading || authLoading) ? (
               <ListSkeleton label="Loading chat messages" count={3} />
@@ -427,8 +471,8 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
                         {!userId && <p className="mt-2 text-xs leading-5 text-gray-500">Sign in for help with your orders, cart and wallet.</p>}
                       </div>
                       <div className="mt-3 flex flex-wrap gap-2" aria-label="Quick replies">
-                        {suggestions.map(({ icon: Icon, label, prompt }) => (
-                          <button key={label} type="button" disabled={blocked || !isConnected} onClick={() => handleSend(prompt)} className="inline-flex items-center gap-1.5 rounded-full border border-[#f1c3ba] bg-white px-3 py-2 text-xs font-medium text-[#b83b2c] transition hover:bg-[#fff0ed] disabled:opacity-50"><Icon size={15} />{label}</button>
+                        {suggestions.filter(({ label }) => userId || label === 'Find products').map(({ icon: Icon, label, prompt }) => (
+                          <button key={label} type="button" disabled={blocked} onClick={() => handleSend(prompt)} className="inline-flex items-center gap-1.5 rounded-full border border-[#f1c3ba] bg-white px-3 py-2 text-xs font-medium text-[#b83b2c] transition hover:bg-[#fff0ed] disabled:opacity-50"><Icon size={15} />{label}</button>
                         ))}
                       </div>
                     </div>
@@ -438,7 +482,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
                   <div key={index} className="flex justify-end">
                     <div className="min-w-0 max-w-[85%]">
                       <p className="mb-1 mr-1 text-right text-xs font-medium text-gray-500">You</p>
-                      <div className="rounded-2xl rounded-tr-sm border border-[#ffd1c8] bg-[#ffe4de] px-4 py-3 text-sm leading-6 text-gray-900 whitespace-pre-wrap break-words shadow-sm">{msg.content}</div>
+                      <div className="rounded-2xl rounded-tr-sm border border-[#ffd1c8] bg-[#ffe4de] px-4 py-3 text-sm leading-6 text-gray-900 whitespace-pre-wrap [overflow-wrap:anywhere] shadow-sm">{msg.content}</div>
                     </div>
                   </div>
                 ) : (
@@ -446,11 +490,11 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
                     <div className={`min-w-0 max-w-[calc(100%_-_46px)] ${msg.products?.length ? 'w-full' : ''}`}>
                       <p className="mb-1 ml-1 text-xs font-medium text-gray-500">Nexus AI</p>
-                      <div className="w-fit max-w-full rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm"><MarkdownMessage content={msg.content} /></div>
+                      <div className="min-w-0 max-w-full overflow-hidden rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-3 shadow-sm"><MarkdownMessage content={msg.content} /></div>
                       {!!msg.products?.length && (
                         <section className="mt-3 min-w-0" aria-label="Products from Nexora">
                           <p className="mb-2 text-xs font-semibold text-gray-600">Products mentioned</p>
-                          <div className="flex max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2">
+                          <div className="flex min-w-0 max-w-full snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2">
                             {msg.products.map(product => <AIProductCard key={product.productId} product={product} />)}
                           </div>
                           <p className="mt-1 text-[11px] leading-4 text-gray-500">{msg.historical ? 'Cards show refreshed catalogue data. Earlier text may contain old prices.' : 'See the product page for current prices and availability.'}</p>
@@ -460,7 +504,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
                   </div>
                 ))}
                 {(isTyping || isPending) && (
-                  <div className="flex items-center gap-2.5" role="status" aria-label="Nexus is replying">
+                  <div className="flex items-center gap-2.5" role="status" aria-label={isConnected ? "Nexus is replying" : "Connecting to Nexus AI"}>
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white"><Bot size={20} /></div>
                     <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-[#eee7e4] bg-white px-4 py-4 shadow-sm">
                       {[0, 1, 2].map(i => <span key={i} style={{ animationDelay: `${i * 120}ms` }} className="h-2 w-2 animate-bounce rounded-full bg-[#ff624d] motion-reduce:animate-none" />)}
@@ -473,8 +517,8 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
           </div>
           <footer className="shrink-0 border-t border-[#e8dedb] bg-white px-3 pt-3 pb-[max(8px,env(safe-area-inset-bottom))]">
             <form onSubmit={e => { e.preventDefault(); handleSend(); }} className="flex items-end gap-2">
-              <textarea aria-label="Message Nexus AI" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); } }} rows={1} maxLength={2000} disabled={blocked || !isConnected} placeholder={authLoading ? 'Connecting…' : !isConnected ? 'Waiting for connection…' : 'Type a message…'} className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-[#f7f6f5] px-4 py-3 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#ff624d] disabled:opacity-50 sm:text-sm" />
-              <button type="submit" aria-label="Send message" disabled={blocked || !isConnected || !message.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white shadow-sm transition hover:bg-[#ed5744] disabled:opacity-40"><Send size={20} /></button>
+              <textarea aria-label="Message Nexus AI" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); } }} rows={1} maxLength={2000} disabled={blocked} placeholder={authLoading ? 'Connecting…' : !isConnected ? 'Send to reconnect…' : 'Type a message…'} className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-[#f7f6f5] px-4 py-3 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#ff624d] disabled:opacity-50 sm:text-sm" />
+              <button type="submit" aria-label="Send message" disabled={blocked || !message.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white shadow-sm transition hover:bg-[#ed5744] disabled:opacity-40"><Send size={20} /></button>
             </form>
             <p className="mt-2 text-center text-[10px] text-gray-500">Nexus AI · Verify important details.</p>
           </footer>

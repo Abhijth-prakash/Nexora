@@ -324,7 +324,7 @@ static async getCouponsForUser(user) {
 }
 //validateCoupon
 
-static async validateCoupon(user, couponId) {
+static async validateCoupon(user, couponId, cartSnapshot) {
   try {
     const coupon = await Coupon.findById(couponId);
 
@@ -366,7 +366,8 @@ static async validateCoupon(user, couponId) {
       );
     }
 
-    const cart = await CartService.getCart(user);
+    // An optional snapshot is supplied only by server callers that already loaded this customer’s cart.
+    const cart = cartSnapshot ?? await CartService.getCart(user);
     const orderAmount = cart.subtotal;
     const cartCategories = [...new Set(
       cart.items.filter(item => item.available && item.category).map(item => String(item.category))
@@ -428,12 +429,6 @@ if (
     // Round to two decimal places.
     discount = Math.round((discount + Number.EPSILON) * 100) / 100;
 
-    logger.info("Coupon validated successfully", {
-      code: coupon.code,
-      orderAmount,
-      discount,
-    });
-
     return {
       coupon: {
         _id: coupon._id,
@@ -448,10 +443,7 @@ if (
       ) / 100,
     };
   } catch (error) {
-    logger.error(
-      `Failed to validate coupon ${couponId}: ${error.message}`
-    );
-
+    logger.debug("Coupon preview unavailable");
     throw error;
   }
 }

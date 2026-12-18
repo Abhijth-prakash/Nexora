@@ -25,7 +25,7 @@ const chatSocket = (socket, { isDraining = () => false, track = work => work } =
             socket.emit("chat-error", error.details?.[0]?.message || "Invalid message.");
             return;
         }
-        const { message: trimmedMessage, conversationId } = data;
+        const { message: trimmedMessage, conversationId, cartCouponId } = data;
 
         // Prevent simultaneous requests
         if (isProcessing) {
@@ -150,6 +150,7 @@ const chatSocket = (socket, { isDraining = () => false, track = work => work } =
 
 
             executionContext.conversationId = activeConversationId;
+            executionContext.cartCouponId = authenticated ? cartCouponId : undefined;
             executionContext.epoch = socket.nexusCancellationEpoch ?? null;
             executionContext.userTokenExpiresAt = socket.userTokenExpiresAt;
 

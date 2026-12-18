@@ -41,7 +41,7 @@ const accountTools = [
             description:
                 "Retrieve the authenticated customer's shopping " +
                 "cart, product names, quantities, prices, " +
-                "availability and subtotal.",
+                "availability, subtotal, and any server-validated cart coupon and discounted amount before delivery.",
 
             parameters: {
                 type: "object",

@@ -60,6 +60,34 @@ const selectProductCards = (content, candidates) => {
     return cards;
 };
 
+const money = new Intl.NumberFormat("en-IN", {
+    style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2
+});
+
+// Catalog labels are data. Escape Markdown syntax before rendering the server's summary.
+const cartLabel = value => String(value).replace(/\s+/g, " ").replace(/[\\`*_{}\[\]<>()#+.!|~-]/g, "\\$&");
+
+function cartReply(cart) {
+    if (!cart.totalCartEntries) return { content: "Your cart is empty.", products: [] };
+    const lines = cart.items.map(item => {
+        const name = [item.name, item.color, item.size].filter(Boolean).map(cartLabel).join(" · ");
+        const price = item.price == null ? "" : ` at ${money.format(item.price)} each`;
+        return `- ${name} × ${item.quantity}${price}${item.available ? "" : " (unavailable)"}`;
+    });
+    if (cart.itemsTruncated) lines.push("- More items are available in your cart.");
+    lines.push("", `**Cart subtotal (available items): ${money.format(cart.subtotal)}**`);
+    if (cart.couponStatus === "applied") {
+        lines.push("", `Coupon ${cartLabel(cart.coupon.code)}: −${money.format(cart.discount)}`);
+        lines.push("", `**Payable before delivery: ${money.format(cart.payableBeforeDelivery)}**`);
+    } else if (cart.couponStatus === "invalid") {
+        lines.push("", "The selected coupon is no longer valid for these cart items. It was not applied.");
+    } else {
+        lines.push("", "No validated cart coupon was supplied.");
+    }
+    lines.push("", "Delivery charges and the final payable amount are confirmed at checkout.");
+    return { content: lines.join("\n"), products: [] };
+}
+
 const generateResponse = async (message, userName, conversationHistory = [], context = {}) => {
     const isAuthenticated = context?.isAuthenticated === true &&
         typeof context.userId === "string" && /^[a-f0-9]{24}$/i.test(context.userId);
@@ -67,8 +95,14 @@ const generateResponse = async (message, userName, conversationHistory = [], con
         isAuthenticated, userId: isAuthenticated ? context.userId : null,
         conversationId: context.conversationId, epoch: context.epoch,
         userTokenExpiresAt: context.userTokenExpiresAt, proposeCancellation: context.proposeCancellation,
-        recordOrderLookup: context.recordOrderLookup
+        recordOrderLookup: context.recordOrderLookup,
+        cartCouponId: isAuthenticated ? context.cartCouponId : undefined
     };
+    // The cart shortcut is identical when typed or clicked and uses the same read-only tool.
+    if (/^what is in my cart[?!.]*$/i.test(message.trim())) {
+        if (!isAuthenticated) return { content: "Sign in to see your cart information.", products: [] };
+        return cartReply(await AccountToolExecutor.execute("get_my_cart", {}, executionContext));
+    }
     // The mutation tool is dispatched only by the server after confirmation.
     const availableTools = isAuthenticated
         ? [...tools, ...accountTools.filter(tool => tool.function.name !== "cancel_order")]
@@ -166,6 +200,8 @@ const generateResponse = async (message, userName, conversationHistory = [], con
         - Present product names, quantities, prices, colors, sizes and availability when relevant.
         - Clearly identify unavailable cart items.
         - Cart subtotal and totalItems include only available items.
+        - A validated coupon can change the payable amount before delivery. Never infer a coupon or delivery charge.
+        - For current cart contents, discounts or totals, always call get_my_cart.
         - Do not claim that unavailable items are included in the payable subtotal.
         - Never claim that you added, removed or modified cart items.
         - If the cart is empty, explain that clearly.
@@ -332,6 +368,7 @@ const generateResponse = async (message, userName, conversationHistory = [], con
         }
 
         messages.push({ role: "assistant", content: assistantMessage.content || null, tool_calls: toolCalls });
+        let cartResult;
         for (const toolCall of toolCalls) {
             const toolName = toolCall.function.name;
             let toolResult;
@@ -354,6 +391,7 @@ const generateResponse = async (message, userName, conversationHistory = [], con
                     if (ACCOUNT_TOOL_NAMES.has(toolName)) {
                         if (!isAuthenticated) throw new Error("Authentication required");
                         result = await AccountToolExecutor.execute(toolName, args, executionContext);
+                        if (toolName === "get_my_cart") cartResult = result;
                         if (toolName === "get_customer_orders" || toolName === "check_order_cancellation_eligibility") {
                             for (const order of result.orders ?? [result]) {
                                 orderReferences.set(order.orderId.toLowerCase(), order.reference);
@@ -370,6 +408,7 @@ const generateResponse = async (message, userName, conversationHistory = [], con
             }
             messages.push({ role: "tool", tool_call_id: toolCall.id, name: toolName, content: JSON.stringify(toolResult) });
         }
+        if (cartResult) return cartReply(cartResult);
         logger.info("Nexus AI tool round completed", { round: round + 1, toolCount: toolCalls.length, totalToolCalls: toolCallCount });
     }
     return fallback();

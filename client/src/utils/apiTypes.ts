@@ -177,6 +177,7 @@ export type DeleteConversationResponse = null;
 export type SendMessagePayload = {
   message: string;
   conversationId: string | null;
+  cartCouponId?: string;
 };
 export type ReceiveMessagePayload = {
   orderCancelled?: boolean

@@ -17,7 +17,7 @@ const AIProductCard = ({ product }: { product: AIProductCardData }) => {
   const productPath = `/product/${product.productId}`;
 
   return (
-    <article className="flex w-[155px] sm:w-[175px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:border-[#ff624d]">
+    <article className="flex w-[155px] max-w-full sm:w-[175px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:border-[#ff624d]">
       <Link to={productPath} className="block" aria-label={`View ${product.name}`}>
         <div className="aspect-square w-full overflow-hidden bg-white">
           {image && failedImage !== image ? (

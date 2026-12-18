@@ -3,13 +3,16 @@ const { aiToolArguments } = require("../utils/requestValidation");
 const OrderTools = require("./orderToolExecutor");
 
 const OrderService = require("../services/Orderservice");
+const CouponService = require("../services/CouponService");
 const CartService = require("../services/cartService");
 const WalletService = require("../services/Walletservice");
 const logger = require("../utils/logger");
 
 const {
     ValidationError,
-    AuthenticationError
+    AuthenticationError,
+    NotFoundError,
+    ConflictError
 } = require("../utils/errors");
 
 const MAX_CART_ITEMS = 20;
@@ -111,7 +114,7 @@ class AccountToolExecutor {
 
                 this.validateArgs(args);
 
-                return await this.getMyCart(userId);
+                return await this.getMyCart(userId, context.cartCouponId);
 
 
             case "get_wallet_balance":
@@ -250,11 +253,24 @@ class AccountToolExecutor {
 
 
     // Retrieve authenticated customer's cart
-    static async getMyCart(userId) {
+    static async getMyCart(userId, couponId) {
 
         const cart = await CartService.getCart(userId);
 
         const items = cart.items || [];
+
+        let quote = null;
+        let couponStatus = couponId ? "invalid" : "not_selected";
+        if (couponId && items.some(item => item.available)) {
+            try {
+                quote = await CouponService.validateCoupon(userId, couponId, cart);
+                couponStatus = "applied";
+            } catch (error) {
+                if (!(error instanceof NotFoundError || error instanceof ValidationError || error instanceof ConflictError)) {
+                    throw error;
+                }
+            }
+        }
 
         return {
 
@@ -267,6 +283,8 @@ class AccountToolExecutor {
                         "Unavailable product",
 
                     brand: item.brand || null,
+
+                    variantId: item.variantId ? String(item.variantId) : null,
 
                     size: item.size || null,
 
@@ -286,6 +304,11 @@ class AccountToolExecutor {
             totalItems: cart.totalItems,
 
             subtotal: cart.subtotal,
+            coupon: quote ? { code: quote.coupon.code } : null,
+            couponStatus,
+            discount: quote?.discount ?? null,
+            deliveryCharges: null,
+            payableBeforeDelivery: quote?.finalAmount ?? null,
 
             totalCartEntries: items.length,
 

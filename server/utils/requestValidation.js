@@ -120,7 +120,7 @@ module.exports = {
   }).required(),
   createConversation: Joi.object({ firstMessage: chatMessage.allow("").default("") }).default({ firstMessage: "" }),
   renameConversation: Joi.object({ title: Joi.string().trim().max(100).required() }).required(),
-  chatPayload: Joi.object({ message: chatMessage.required(), conversationId: objectId.allow(null).default(null) }).required(),
+  chatPayload: Joi.object({ message: chatMessage.required(), conversationId: objectId.allow(null).default(null), cartCouponId: objectId }).required(),
   aiToolArguments: {
     get_products: Joi.object({
       category: selectionId, subCategory: selectionId, brands: Joi.array().items(Joi.string().max(100)).max(10),

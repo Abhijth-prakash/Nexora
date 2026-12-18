@@ -16,7 +16,7 @@ const socketAuth = async (socket, next) => {
         const token = cookies.userToken;
 
         // Guest user
-        if (!token) {
+        if (!token || socket.handshake.auth?.guest === true) {
             socket.userId = null;
             socket.userName = null;
             socket.isAuthenticated = false;
