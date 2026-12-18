@@ -30,6 +30,7 @@ export type props = {
     productId: string
     variantId?: string | null
     close: () => void
+    onSaved?: () => void
     editId: string
 }
 
@@ -45,6 +46,7 @@ const ReviewForm = ({
     productId,
     variantId = null,
     close,
+    onSaved,
     editId
 }: props) => {
 
@@ -95,6 +97,8 @@ const ReviewForm = ({
                     })
                 ).unwrap()
 
+                onSaved?.()
+
                 // Fetch updated reviews
                 await dispatch(
                     getReviews({
@@ -132,6 +136,8 @@ const ReviewForm = ({
 
         try {
             await dispatch(createReview(payload)).unwrap()
+
+            onSaved?.()
 
             // Fetch reviews after creating a new review
             await dispatch(

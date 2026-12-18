@@ -37,6 +37,32 @@ ReviewSchema.index({ product: 1, variant: 1, user: 1 }, { unique: true });
 ReviewSchema.index({ product: 1, createdAt: -1 });
 ReviewSchema.index({ product: 1, variant: 1, createdAt: -1 });
 
+// Public reads derive both fields together, including when a legacy product has manually seeded ratings.
+ReviewSchema.statics.withRatings = async function (products) {
+  if (!products.length) return products;
+  const groups = await this.aggregate([
+    { $match: { product: { $in: products.map(product => product._id) } } },
+    { $group: { _id: { product: "$product", variant: "$variant" }, total: { $sum: "$rating" }, count: { $sum: 1 } } },
+  ]);
+  const grouped = new Map();
+  for (const group of groups) {
+    const key = String(group._id.product);
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(group);
+  }
+  const ratingOf = (total, count) => count ? Math.round(total / count * 10) / 10 : 0;
+  return products.map(product => {
+    const stats = grouped.get(String(product._id)) ?? [];
+    const numReviews = stats.reduce((count, group) => count + group.count, 0);
+    const total = stats.reduce((sum, group) => sum + group.total, 0);
+    const variants = (product.variants ?? []).map(variant => {
+      const group = stats.find(item => item._id.variant && String(item._id.variant) === String(variant._id));
+      return { ...variant, rating: ratingOf(group?.total, group?.count), numReviews: group?.count ?? 0 };
+    });
+    return { ...product, variants, numReviews, rating: ratingOf(total, numReviews) };
+  });
+};
+
 ReviewSchema.statics.recalculateProductRating = async function (
   productId,
   variantId = null

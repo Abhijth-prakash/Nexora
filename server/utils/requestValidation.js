@@ -55,6 +55,7 @@ module.exports = {
     subCategory: selectionId,
     sort: Joi.string().valid("", "low", "high", "new"),
   }),
+  catalogFacetsQuery: Joi.object({ slug: selectionId, subCategory: selectionId, category: selectionId }),
   productsQuery: Joi.object({
     limit: pageSize.default(12), page, slug: selectionId, subCategory: selectionId, category: selectionId,
     brand: Joi.string().max(2000).allow("").custom((value, helpers) => {
@@ -66,6 +67,11 @@ module.exports = {
     }),
     minprice: money,
     maxprice: maximumPrice("minprice"),
+    freeOnly: Joi.boolean().valid(true).when("minprice", {
+      is: Joi.number().positive().required(), then: Joi.forbidden(),
+    }).when("maxprice", {
+      is: Joi.number().positive().required(), then: Joi.forbidden(),
+    }),
     sort: Joi.string().valid("", "low", "high", "new"),
   }),
   cartItem,

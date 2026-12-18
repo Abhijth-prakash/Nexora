@@ -43,6 +43,9 @@ export type orderType = {
   page:number
   pages:number|null
   totalOrders:number
+  orderListLimit: number
+  orderListRequestId: string | null
+  ordersListKey: string | null
   returns:BaseReturn[]
   buyNowItem: BuyNowPayload | null
   checkoutItems: BaseCartItem[]
@@ -71,6 +74,9 @@ const initialState:orderType = {
   page:1,
   pages:null,
   totalOrders:0,
+  orderListLimit: 10,
+  orderListRequestId: null,
+  ordersListKey: null,
   returns:[],
   buyNowItem: null,
   checkoutItems: [],
@@ -679,19 +685,27 @@ const orderSlice = createSlice({
 
 
         //get orders
-        .addCase(getOrders.pending,(state)=>{
+        .addCase(getOrders.pending,(state,action)=>{
+            state.orderListRequestId = action.meta.requestId
+            state.ordersListKey = null
             state.loading = true
             state.ordererrors = null
         })
         .addCase(getOrders.fulfilled,(state,action)=>{
+            if (state.orderListRequestId !== action.meta.requestId) return
+            state.orderListRequestId = null
+            state.ordersListKey = JSON.stringify([action.meta.arg?.page ?? 1, action.meta.arg?.search ?? ""])
             state.loading = false
             state.orders = action.payload.orders
-            state.page = action.payload.currentPage
+            state.orderListLimit = action.payload.limit ?? state.orderListLimit
             state.pages = action.payload.totalPages
             state.totalOrders = action.payload.totalOrders
 
         })
         .addCase(getOrders.rejected,(state,action)=>{
+            if (state.orderListRequestId !== action.meta.requestId) return
+            state.orderListRequestId = null
+            state.ordersListKey = JSON.stringify([action.meta.arg?.page ?? 1, action.meta.arg?.search ?? ""])
             state.loading = false
             state.ordererrors = action.payload as string
         })

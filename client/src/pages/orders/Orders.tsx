@@ -1,3 +1,4 @@
+import { activeOrderQuantity } from "../../utils/itemQuantity";
 import { ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -20,23 +21,23 @@ import ProfileSidebar from "../../components/layouts/Profilesidebar";
 import { UserProfile } from "../../redux/features/userSlice";
 
 
-const PAGE_LIMIT = 5;
-
 const Orders = () => {
   const dispatch = useAppDispatch();
 
-  const { orders, loading, ordererrors, page, pages, totalOrders } =
+  const { orders, loading, ordererrors, page, pages, totalOrders, orderListLimit, ordersListKey } =
     useAppSelector((state) => state.orderData);
  const {  isStale } = useAppSelector(
     (state) => state.userData
   );
-  const [ready, setReady] = useState(false);
-  const search = "";
+  const [query, setQuery] = useState("");
+  const search = query.trim();
+  const listKey = JSON.stringify([page, search]);
+  const ready = ordersListKey === listKey;
 
   // Fetch from backend whenever page / search changes (debounced)
   useEffect(() => {
     const timer = setTimeout(() => {
-      void dispatch(getOrders({ page, search })).finally(() => setReady(true));
+      void dispatch(getOrders({ page, search }));
     }, 300);
 
     return () => clearTimeout(timer);
@@ -115,10 +116,10 @@ const Orders = () => {
   };
 
   const totalPages = pages ?? 1;
-  const list = orders || [];
+  const list = ready ? orders : [];
 
-  const from = totalOrders === 0 ? 0 : (page - 1) * PAGE_LIMIT + 1;
-  const to = Math.min(page * PAGE_LIMIT, totalOrders);
+  const from = totalOrders === 0 ? 0 : (page - 1) * orderListLimit + 1;
+  const to = Math.min(page * orderListLimit, totalOrders);
 
   const pageNumbers = useMemo(() => {
     const nums: number[] = [];
@@ -182,10 +183,20 @@ const Orders = () => {
                 </div>
               </div>
 
+              <label className="mt-4 block text-sm font-medium">
+                Search by order reference
+                <input type="search" value={query} maxLength={80} placeholder="#ABC12345"
+                  className="mt-1 block w-full max-w-sm rounded-lg border border-gray-200 px-3 py-2"
+                  onChange={event => {
+                    if (event.target.value.trim() !== search) dispatch(setPage(1));
+                    setQuery(event.target.value);
+                  }} />
+              </label>
+
               {/* LOADING */}
               {(!ready || loading) && !list.length && <ListSkeleton label="Loading orders" image />}
 
-              {!loading && ordererrors && (
+              {ready && !loading && ordererrors && (
                 <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-red-100 bg-white px-6 py-16 text-center">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
                     <XCircle size={25} />
@@ -235,6 +246,7 @@ const Orders = () => {
                     {list.map((order) => {
                       const status = getStatusStyle(order.paymentStatus);
                       const isCancelled = order.orderStatus === "cancelled";
+                      const units = isCancelled ? 0 : activeOrderQuantity(order.items);
 
                       return (
                         <Link
@@ -371,8 +383,8 @@ const Orders = () => {
                                 </div>
 
                                 <p className="mt-2 text-sm font-semibold text-gray-800">
-                                  {order.items.length}{" "}
-                                  {order.items.length === 1 ? "Item" : "Items"}
+                                  {units}{" "}
+                                  {units === 1 ? "active item" : "active items"}
                                 </p>
                               </div>
 

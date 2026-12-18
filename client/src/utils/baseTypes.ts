@@ -49,6 +49,8 @@ export type BaseProduct = {
   size: string[];
   rating: number;
   numReviews: number;
+  catalogPrice?: number;
+  catalogVariantId?: string | null;
   images: string[];
   variants: BaseVarient[];
   createdAt: string;
@@ -64,6 +66,7 @@ export type BaseVarient = {
   stock: number;
   images: string[];
   rating: number;
+  numReviews?: number;
 };
 
 export type BaseCartItem = {

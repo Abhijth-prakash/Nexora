@@ -90,7 +90,6 @@ const VariantForm = ({ onClose, id, category }: props) => {
     if (values.sku) formData.append("sku", values.sku)
     formData.append("price", String(values.price))
     formData.append("stock", String(values.stock))
-    formData.append("rating", String(values.rating))
 
     if (isClothing && values.size.length) {
       formData.append("size", JSON.stringify(values.size))
@@ -260,25 +259,6 @@ const VariantForm = ({ onClose, id, category }: props) => {
                   )}
                 </div>
 
-                <div>
-                  <label className={labelClass}>Rating (0–5)</label>
-
-                  <input
-                    type="number"
-                    min={0}
-                    max={5}
-                    step="0.1"
-                    placeholder="e.g. 4.5"
-                    {...register("rating")}
-                    className={inputClass}
-                  />
-
-                  {errors.rating && (
-                    <p className={errorClass}>
-                      {errors.rating.message}
-                    </p>
-                  )}
-                </div>
               </div>
             </section>
 

@@ -1,3 +1,4 @@
+import { itemQuantity } from "../../utils/itemQuantity";
 import { ListSkeleton } from "../../loading/skeleton"
 
 import { useEffect, useMemo, useState } from "react";
@@ -309,7 +310,7 @@ const Cancelled = () => {
                           {/* CANCELLED PRODUCTS */}
                           <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
                             <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">
-                              Cancelled items ({itemsToDisplay.length})
+                              Cancelled items ({itemQuantity(itemsToDisplay)})
                             </p>
 
                             {itemsToDisplay.map((item) => {

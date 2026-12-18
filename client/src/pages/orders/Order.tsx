@@ -1,3 +1,4 @@
+import { activeOrderQuantity } from "../../utils/itemQuantity";
 import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -171,13 +172,14 @@ const Order = () => {
   // items for which a return was sent in this session
   const [returnSentIds, setReturnSentIds] = useState<string[]>([]);
 
-  const [detailRequested, setDetailRequested] = useState(false);
-  const hasCachedList = Boolean(orders?.length);
+  const [requestedOrderId, setRequestedOrderId] = useState<string>();
+  const detailRequested = requestedOrderId === orderId;
+  const hasCachedOrder = orders?.some(item => item._id === orderId);
   useEffect(() => {
-    if (!hasCachedList) {
-      void dispatch(getOrders({ page: 1, search: "" })).finally(() => setDetailRequested(true));
+    if (orderId && !hasCachedOrder && !detailRequested) {
+      void dispatch(getOrders({ page: 1, search: orderId ?? "" })).finally(() => setRequestedOrderId(orderId));
     }
-  }, [dispatch, hasCachedList]);
+  }, [dispatch, orderId, hasCachedOrder, detailRequested]);
 
   useEffect(() => {
     if (isStale) {
@@ -234,7 +236,7 @@ const Order = () => {
       ).unwrap();
 
       // 2. refetch orders so item status, order status and refund are fresh
-      await dispatch(getOrders({ page: 1, search: "" })).unwrap();
+      await dispatch(getOrders({ page: 1, search: orderId ?? "" })).unwrap();
 
       setCancelItemId(null);
       setCancelReason("");
@@ -294,7 +296,7 @@ const Order = () => {
       setReturnSentIds((prev) => [...prev, returnItemId]);
       setReturnItemId(null);
 
-      await dispatch(getOrders({ page: 1, search: "" })).unwrap();
+      await dispatch(getOrders({ page: 1, search: orderId ?? "" })).unwrap();
     } catch (err) {
       setReturnError(
         typeof err === "string"
@@ -307,7 +309,7 @@ const Order = () => {
   };
 
   // Loading state
-  if ((loading || !detailRequested) && !hasCachedList) {
+  if ((loading || !detailRequested) && !hasCachedOrder) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8"><DetailSkeleton label="Loading order details" /></main>
     );
@@ -320,7 +322,7 @@ const Order = () => {
         <p className="text-red-500">{ordererrors}</p>
 
         <button
-          onClick={() => dispatch(getOrders({ page: 1, search: "" }))}
+          onClick={() => dispatch(getOrders({ page: 1, search: orderId ?? "" }))}
           className="px-5 py-2.5 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition"
         >
           Try again
@@ -593,7 +595,7 @@ const Order = () => {
                   <h2 className="font-semibold text-gray-900">Ordered items</h2>
 
                   <p className="text-xs text-gray-500">
-                    {order.items.length} item(s) in this order
+                    {order.orderStatus === "cancelled" ? 0 : activeOrderQuantity(order.items)} active item(s) in this order
                   </p>
                 </div>
               </div>

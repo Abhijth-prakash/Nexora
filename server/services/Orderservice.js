@@ -793,19 +793,22 @@ static async getOrders(user, page = 1, search = "", filters) {
     };
 
     // Search by order ID (partial match, e.g. the last 8 chars shown in the UI)
-    const term = String(search).trim().replace(/^#/, "");
+    const term = String(search).trim().replace(/^#\s*/, "");
 
     if (term) {
-      // escape regex special characters so user input can't break the query
+      if (/^[a-f\d]{24}$/i.test(term)) query._id = new mongoose.Types.ObjectId(term);
+      else {
+      // Partial references match the displayed suffix within this customer's orders.
       const escaped = escapeRegex(term);
 
       query.$expr = {
         $regexMatch: {
           input: { $toString: "$_id" },
-          regex: filters ? (term.length === 24 ? `^${escaped}$` : `${escaped}$`) : escaped,
+          regex: `${escaped}$`,
           options: "i",
         },
       };
+      }
     }
 
     if (filters) {

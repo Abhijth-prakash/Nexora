@@ -7,6 +7,7 @@ const ProductsController = require("../../controllers/users/productsController")
 
 
 router.get('/catalog/suggestions', CatalogSearchController.suggest);
+router.get('/catalog/facets', ProductsController.getCatalogFacets)
 router.get('/products',ProductsController.getProducts)
 router.get('/product',ProductsController.GetProductbyid)
 router.get('/category',ProductsController.getCategories)

@@ -1,3 +1,4 @@
+import { itemQuantity } from "../utils/itemQuantity";
 
 import {
   Search,
@@ -58,7 +59,7 @@ const Navbar = () => {
   }
 
   // Count products instead of total quantities
-  const cartCount = logged ? cartItems.length : guestItems.length
+  const cartCount = itemQuantity(logged ? cartItems : guestItems)
 
   useEffect(() => {
     if (logged) {

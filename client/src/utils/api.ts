@@ -31,7 +31,7 @@ const ClientApi = axios.create({
 // Public reads stay independent of the customer session.
 const publicReads = new Set([
   "/users/category", "/users/category-tree", "/users/products", "/users/product",
-  "/users/products/review", "/users/banners", "/users/catalog/suggestions", "/users/coupons/promotions",
+  "/users/products/review", "/users/banners", "/users/catalog/facets", "/users/catalog/suggestions", "/users/coupons/promotions",
 ])
 const publicAuth = new Set([
   "/auth/login", "/auth/verify", "/auth/register", "/auth/logout",
@@ -144,16 +144,24 @@ export const addressApi = {
 
 
 //productApi
+export type CatalogFacets = { minPrice: number | null; maxPrice: number | null; brands: string[] };
+
 export const ProductApi = {
+  getCatalogFacets: async (slug: string, subCategory: string) => {
+    const { data } = await ClientApi.get<ApiResponse<CatalogFacets>>("/users/catalog/facets", {
+      params: { slug, subCategory },
+    });
+    return data.data;
+  },
   getCategories: async (limit: number): Promise<ApiResponse<categoryresponse>> => {
     const response = await ClientApi.get<ApiResponse<categoryresponse>>('/users/category', {
       params: { limit },
     })
     return response.data
   },
-  getProducts: async (limit: number,slug:string,page:number,subCategory:string,category:string,brand:string[],minprice:number,maxprice:number,sort:string): Promise<ApiResponse<productResponse>> => {
+  getProducts: async (limit: number,slug:string,page:number,subCategory:string,category:string,brand:string[],minprice:number,maxprice:number,sort:string,freeOnly?:boolean): Promise<ApiResponse<productResponse>> => {
     const response = await ClientApi.get<ApiResponse<productResponse>>('/users/products', {
-      params: { limit,slug,page,subCategory,category,brand:brand.join(','),minprice,maxprice,sort },
+      params: { limit,slug,page,subCategory,category,brand:brand.join(','),minprice,maxprice,sort,freeOnly },
     })
     return response.data
   },

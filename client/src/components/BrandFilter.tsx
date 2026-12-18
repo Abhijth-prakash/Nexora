@@ -25,6 +25,7 @@ const BrandFilter = ({ brands, selected, onChange }: BrandFilterProps) => {
                 type="checkbox"
                 value={item}
                 checked={selected.includes(item)}
+                disabled={!selected.includes(item) && selected.length >= 20}
                 onChange={e => handleChange(item, e.target.checked)}
                 className="h-4 w-4 rounded border-gray-300"
               />

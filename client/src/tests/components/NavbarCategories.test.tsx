@@ -80,6 +80,7 @@ test("resets category and page filters, preserves sorting, and restores the prio
   const api = mockApi((method, url) => {
     if (url === "/users/category-tree") return { data: categories }
     if (url === "/users/products") return { data: [] }
+    if (url === "/users/catalog/facets") return { data: { minPrice: null, maxPrice: null, brands: [] } }
     return unexpectedRequest(method, url)
   })
   function History() {

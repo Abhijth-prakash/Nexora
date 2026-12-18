@@ -1,3 +1,4 @@
+const { Types } = require("mongoose");
 const {Category,Subcategory} = require("../models/Category")
 const { AuthorizationError, NotFoundError, ConflictError } = require("../utils/errors")
 const logger = require("../utils/logger")
@@ -26,6 +27,31 @@ const reviewScope = (user, productId, variantId) => ({
   variant: variantId || null,
 });
 
+async function catalogScope(slug, subCategory, category) {
+  const [hiddenCategories, hiddenSubcategories] = await Promise.all([
+    Category.distinct("_id", { isVisible: false }),
+    Subcategory.distinct("_id", { isVisible: false }),
+  ]);
+  if (Types.ObjectId.isValid(config.UncategorisedId)) {
+    hiddenCategories.push(new Types.ObjectId(config.UncategorisedId));
+  }
+  const conditions = [
+    ...(slug ? [{ category: new Types.ObjectId(slug) }] : []),
+    ...(category ? [{ category: new Types.ObjectId(category) }] : []),
+    ...(subCategory ? [{ subCategory: new Types.ObjectId(subCategory) }] : []),
+  ];
+  return {
+    visible: true,
+    category: { $nin: hiddenCategories },
+    subCategory: { $nin: hiddenSubcategories },
+    ...(conditions.length ? { $and: conditions } : {}),
+  };
+}
+
+// The storefront sells the base product as well as separately priced variants.
+// Promotions are calculated at checkout. The catalog uses each offer's listed price.
+const catalogPrices = { $concatArrays: [["$price"], { $ifNull: ["$variants.price", []] }] };
+
 class UserproductService{
 
     //getproducts
@@ -38,74 +64,59 @@ class UserproductService{
     brand,
     minprice,
     maxprice,
-    sort
+    sort,
+    freeOnly = false
 ) {
-    try {
-        const uncategorisedId = config.UncategorisedId;
-        const currentlimit = Number(limit);
-        const currentPage = Number(page);
+    const scope = await catalogScope(slug, subCategory, category);
+    if (brand?.length) scope.brand = { $in: brand };
 
-        const skip = (currentPage - 1) * currentlimit;
+    const priceConditions = [
+      ...(Number(minprice) > 0 ? [{ $gte: ["$$price", Number(minprice)] }] : []),
+      ...(freeOnly ? [{ $eq: ["$$price", 0] }]
+        : Number(maxprice) > 0 ? [{ $lte: ["$$price", Number(maxprice)] }] : []),
+    ];
+    const matchingPrices = priceConditions.length
+      ? { $filter: { input: catalogPrices, as: "price", cond: { $and: priceConditions } } }
+      : catalogPrices;
+    const products = await Product.aggregate([
+      { $match: scope },
+      { $set: { matchingPrices } },
+      { $match: { "matchingPrices.0": { $exists: true } } },
+      { $set: { catalogPrice: sort === "high" ? { $max: "$matchingPrices" } : { $min: "$matchingPrices" } } },
+      { $sort: sort === "low" ? { catalogPrice: 1, _id: 1 }
+        : sort === "high" ? { catalogPrice: -1, _id: 1 } : { createdAt: -1, _id: 1 } },
+      { $skip: (Number(page) - 1) * Number(limit) },
+      { $limit: Number(limit) },
+      { $set: {
+        catalogVariantId: { $cond: [
+          { $eq: ["$catalogPrice", "$price"] }, null,
+          { $first: { $map: {
+            input: { $filter: {
+              input: { $ifNull: ["$variants", []] }, as: "variant",
+              cond: { $eq: ["$$variant.price", "$catalogPrice"] },
+            } },
+            as: "variant", in: "$$variant._id",
+          } } },
+        ] },
+      } },
+      { $unset: "matchingPrices" },
+    ]);
+    await Product.populate(products, [{ path: "category", select: "name" }, { path: "subCategory", select: "name" }]);
+    return Review.withRatings(products);
+ }
 
-        const query = {
-            visible: true,
-            $and: [
-                { category: { $ne: uncategorisedId } }
-            ]
-        };
-
-        if (slug) {
-            query.$and.push({ category: slug });
-        }
-
-        if (category) {
-            query.$and.push({ category: category });
-        }
-
-        if (subCategory) {
-            query.subCategory = subCategory;
-        }
-
-        if (brand && brand.length > 0) {
-            query.brand = { $in: brand };
-        }
-
-        const min = Number(minprice);
-        const max = Number(maxprice);
-
-        if (min > 0 || max > 0) {
-            query.price = {};
-
-            if (min > 0) {
-                query.price.$gte = min;
-            }
-
-            if (max > 0) {
-                query.price.$lte = max;
-            }
-        }
-
-        const sortMap = {
-            low: { price: 1, _id: 1 },
-            high: { price: -1, _id: 1 },
-            new: { createdAt: -1, _id: 1 },
-        };
-
-        const product = await Product.find(query)
-            .sort(sortMap[sort] || { createdAt: -1, _id: 1 })
-            .skip(skip)
-            .limit(currentlimit)
-            .populate("category", "name")
-            .populate("subCategory", "name");
-
-        logger.info("products fetched for userside");
-
-        return product;
-    } catch (error) {
-        logger.error("failed to fetch products", error);
-        throw error;
-    }
-}
+ static async getCatalogFacets(slug, subCategory, category) {
+    const scope = await catalogScope(slug, subCategory, category);
+    const [facets] = await Product.aggregate([
+      { $match: scope },
+      { $project: { brand: 1, minimum: { $min: catalogPrices }, maximum: { $max: catalogPrices } } },
+      { $group: { _id: null, minPrice: { $min: "$minimum" }, maxPrice: { $max: "$maximum" }, brands: { $addToSet: "$brand" } } },
+      { $project: { _id: 0 } },
+    ]);
+    return facets
+      ? { ...facets, brands: facets.brands.filter(brand => typeof brand === "string" && brand.trim()).sort() }
+      : { minPrice: null, maxPrice: null, brands: [] };
+ }
 
 
     //get product by id
@@ -117,7 +128,9 @@ class UserproductService{
           throw new NotFoundError("Product not found");
         }
         logger.info(`fetched product ${product.name} for user`)
-        return await product.populateDetails();
+        const populated = await product.populateDetails();
+        const [result] = await Review.withRatings([populated.toObject()]);
+        return result;
       } catch (error) {
         logger.error('failed to get product',error)
         throw error;

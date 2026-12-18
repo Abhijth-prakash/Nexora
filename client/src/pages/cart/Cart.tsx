@@ -1,3 +1,4 @@
+import { itemQuantity } from "../../utils/itemQuantity";
 import { checkoutHistoryState, getCheckoutCoupon, setCheckoutCoupon, isInvalidCheckoutCoupon } from "../../utils/checkoutAddressDraft"
 import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
@@ -28,7 +29,6 @@ const Cart = () => {
     cartItems,
     loading,
     subtotal,
-    totalItems,
     guestItems,
     coupons,
     finalAmount,
@@ -87,9 +87,7 @@ const Cart = () => {
   // Common cart items
   const items = logged ? cartItems : guestRows;
 
-  const shownTotalItems = logged
-    ? totalItems
-    : guestItems.reduce((sum, item) => sum + item.quantity, 0);
+  const shownTotalItems = itemQuantity(logged ? cartItems : guestItems);
 
   const shownSubtotal = logged
     ? subtotal

@@ -6,7 +6,7 @@ const listVersion = "products:list:version";
 const reservationPrefix = "reservation:";
 
 const normalizeId = id => String(id).toLowerCase();
-const detailKey = id => `products:detail:${normalizeId(id)}`;
+const detailKey = id => `products:detail:v2:${normalizeId(id)}`;
 const detailVersion = id => `${detailKey(id)}:version`;
 
 function listKey(epoch, version, query) {
@@ -14,7 +14,7 @@ function listKey(epoch, version, query) {
   for (const name of Object.keys(query).sort()) {
     if (query[name] !== undefined) params.set(name, query[name]);
   }
-  return `products:list:${epoch}:${version}:${params}`;
+  return `products:list:v2:${epoch}:${version}:${params}`;
 }
 
 const reservationKey = (productId, userId) =>

@@ -12,6 +12,7 @@ config.RazorPay.api_key = "rzp_test_invalid";
 config.RazorPay.api_secret = "test-only";
 
 const Product = require("../../models/Product");
+const Review = require("../../models/Review");
 const Address = require("../../models/Address");
 const Order = require("../../models/Order");
 const StockReservation = require("../../models/StockReservation");
@@ -58,6 +59,7 @@ describeRedis("Redis cache and reservation integration", () => {
     await invalidateAllProducts();
 
     const app = express();
+    app.get("/catalog/facets", ProductsController.getCatalogFacets);
     app.get("/products", ProductsController.getProducts);
     app.get("/product", ProductsController.GetProductbyid);
     app.use(errorHandler);
@@ -131,6 +133,20 @@ describeRedis("Redis cache and reservation integration", () => {
     expect((await request("/product?id=" + product.id)).data.price).toBe(175);
     expect((await request("/products?limit=1")).data[0].price).toBe(175);
     expect((await request("/products?brand=Test&page=1&limit=1")).data[0].price).toBe(175);
+  });
+
+  test("review writes invalidate cached detail and list ratings and catalog facets follow price edits", async () => {
+    expect((await request("/product?id=" + product.id)).data.numReviews).toBe(0);
+    expect((await request("/products?limit=1")).data[0].rating).toBe(0);
+    expect((await request("/catalog/facets")).data.maxPrice).toBe(150);
+    const review = await Review.create({ product: product.id, user: new mongoose.Types.ObjectId(), rating: 5 });
+    expect(await observer.exists(detailKey(product.id))).toBe(0);
+    expect((await request("/product?id=" + product.id)).data).toMatchObject({ rating: 5, numReviews: 1 });
+    expect((await request("/products?limit=1")).data[0]).toMatchObject({ rating: 5, numReviews: 1 });
+    await Review.findOneAndUpdate({ _id: review.id }, { rating: 3 }, { returnDocument: "after" });
+    expect((await request("/products?limit=1")).data[0]).toMatchObject({ rating: 3, numReviews: 1 });
+    await ProductService.updateProduct(product.id, { price: 86999 });
+    expect((await request("/catalog/facets")).data.maxPrice).toBe(86999);
   });
 
   test("a Mongo load already in flight cannot make its stale price visible after invalidation", async () => {

@@ -1,6 +1,7 @@
 
 const mongoose = require("mongoose");
 const UserproductService = require("../services/UserproductService");
+const Review = require("../models/Review");
 const Product = require("../models/Product");
 const logger = require("../utils/logger");
 const config = require("../config/config");
@@ -352,7 +353,7 @@ class ToolExecutor {
 
             hasVariants: variants.length > 0,
 
-            rating: product.rating || 0,
+            rating: product.numReviews > 0 ? product.rating : 0,
 
             reviewCount: product.numReviews || 0,
 
@@ -397,7 +398,7 @@ class ToolExecutor {
 
             sizes: product.size,
 
-            rating: product.rating,
+            rating: product.numReviews > 0 ? product.rating : 0,
 
             reviewCount: product.numReviews,
 
@@ -475,7 +476,7 @@ class ToolExecutor {
             const cards = new Map();
 
 
-            for (const product of products) {
+            for (const product of await Review.withRatings(products)) {
 
                 if (!this.isPublicProduct(product, categories)) {
                     continue;

@@ -377,6 +377,7 @@ static async hideCategory(id){
 
         category.isVisible = false
         await category.save()
+        await invalidateAllProducts()
 
         logger.info('succesfully hide the category')
         return true
@@ -403,6 +404,7 @@ static async unHidecategory(id){
 
         category.isVisible = true
         await category.save()
+        await invalidateAllProducts()
 
         logger.info('succesfully unhide the category')
         return true

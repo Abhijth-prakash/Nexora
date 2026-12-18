@@ -20,7 +20,6 @@ type ProductState = {
   categoryTree: CategoryTreeItem[]
   categoryTreeStatus: "idle" | "loading" | "ready" | "error"
   brand: string[]
-  brands: string[]
   category: string
   subCategory: string
   sort: string
@@ -48,12 +47,11 @@ const initialState: ProductState = {
   categoryTree: [],
   categoryTreeStatus: "idle",
   brand: [],
-  brands: [],
   category: '',
   subCategory: '',
   sort: '',
   minPrice: 0,
-  maxPrice: 10000,
+  maxPrice: 0,
   categoriesLimit: null,
   productsKey: null,
   productsRequest: null,
@@ -74,6 +72,7 @@ type GetProductsArgs = {
   brand: string[]
   minprice: number
   maxprice: number
+  freeOnly?: boolean
   sort: string
 }
 
@@ -124,7 +123,7 @@ export const getProducts = createAsyncThunk(
     try {
       let request = reads.get(key)
       if (!request) {
-        request = ProductApi.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort)
+        request = ProductApi.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort, args.freeOnly)
           .finally(() => { reads.delete(key) })
         reads.set(key, request)
       }
@@ -299,12 +298,11 @@ export const ProductSlice = createSlice({
 
     resetFilters: (state) => {
       state.brand = []
-      state.brands = []
       state.category = ''
       state.subCategory = ''
       state.sort = ''
       state.minPrice = 0
-      state.maxPrice = 10000
+      state.maxPrice = 0
       state.page = 1
       state.products = []
       state.productsKey = null
@@ -336,7 +334,6 @@ export const ProductSlice = createSlice({
         state.loading = false
         state.productsRequest = null
         state.products = action.payload
-        state.brands = [...new Set(action.payload.map(product => product.brand))]
         state.productsKey = productRequestKey(action.meta.arg)
       })
       .addCase(getProducts.rejected, (state, action) => {

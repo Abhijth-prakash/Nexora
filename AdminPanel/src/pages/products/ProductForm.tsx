@@ -161,7 +161,6 @@ const ProductForm = ({ onClose, editId }: props) => {
         color: product.color ?? "",
         price: product.price,
         stock: product.stock,
-        rating: product.rating,
         ...(isClothing ? { size: product.size ?? [] } : {}),
       });
     }
@@ -237,7 +236,6 @@ const ProductForm = ({ onClose, editId }: props) => {
         formData.append("color", data.color ?? "");
         formData.append("stock", String(data.stock));
         formData.append("price", String(data.price));
-        formData.append("rating", String(data.rating));
 
         if (clothing) {
           formData.append("size", JSON.stringify(data.size ?? []));
@@ -303,7 +301,6 @@ const ProductForm = ({ onClose, editId }: props) => {
       formData.append("color", data.color ?? "");
       formData.append("stock", String(data.stock));
       formData.append("price", String(data.price));
-      formData.append("rating", String(data.rating));
       formData.append("category", category);
       formData.append("subCategory", subcategory);
       formData.append("size", JSON.stringify(data.size));
@@ -613,23 +610,6 @@ const ProductForm = ({ onClose, editId }: props) => {
                   )}
                 </div>
 
-                <div>
-                  <label className={labelClass}>Rating (0–5)</label>
-
-                  <input
-                    type="number"
-                    {...register("rating", {
-                      valueAsNumber: true,
-                      min: 0,
-                      max: 5,
-                    })}
-                    placeholder="0"
-                    min={0}
-                    max={5}
-                    step={0.1}
-                    className={inputClass}
-                  />
-                </div>
               </div>
 
               {clothing && (

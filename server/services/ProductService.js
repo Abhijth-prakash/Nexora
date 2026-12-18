@@ -60,7 +60,6 @@ class ProductService {
             stock: data.stock,
             visible: data.visible,
             price: data.price,
-            rating: data.rating,
             size: data.size,
             images: imageUrls,
             category: category._id,
@@ -155,7 +154,6 @@ static async updateProduct(id, data, files) {
             stock: data.stock,
             color: data.color,
             brand: data.brand,
-            rating: data.rating
         };
 
         if (data.sku !== undefined) updateData.sku = data.sku;
@@ -264,7 +262,7 @@ static async getProductByid(id) {
 
 static async addVariant(id, data, files = []) {
   try {
-    const { sku, color, size = [], price, stock, rating } = data;
+    const { sku, color, size = [], price, stock } = data;
 
     const product = await Product.findById(id);
     if (!product) {
@@ -299,7 +297,6 @@ static async addVariant(id, data, files = []) {
       stock,
       images,
       public_ids,
-      rating,
     });
 
     product.stock = product.variants.reduce(

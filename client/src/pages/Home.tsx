@@ -1,3 +1,4 @@
+import ProductRating from "../components/ProductRating";
 import HomeCoupons from "../components/HomeCoupons";
 import { ProductCardsSkeleton } from "../loading/skeleton"
 import HomeBanner from "../components/HomeBanner";
@@ -63,15 +64,7 @@ const Home = () => {
     void dispatch(getProducts(newArrivalsQuery));
   }, [dispatch]);
 
-  const renderStars = (rating: number) => {
-    const filled = Math.max(0, Math.min(5, Math.round(rating || 0)));
-    return (
-      <span className="text-[11px] tracking-tight text-[#ff624d]">
-        {"★".repeat(filled)}
-        <span className="text-gray-300">{"★".repeat(5 - filled)}</span>
-      </span>
-    );
-  };
+
 
   const categoryList = categories?.map((item) => (
     <li key={item._id}>
@@ -101,8 +94,7 @@ const Home = () => {
             <h3 className="truncate text-xs font-semibold text-gray-900">{item.name}</h3>
             <p className="mt-1 text-sm font-bold text-gray-900">₹{item.price}</p>
             <div className="mt-1 flex items-center gap-1">
-              {renderStars(item.rating)}
-              <span className="text-[10px] text-gray-400">({item.numReviews})</span>
+              <ProductRating rating={item.rating} count={item.numReviews} />
             </div>
           </div>
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black text-sm text-white">+</span>

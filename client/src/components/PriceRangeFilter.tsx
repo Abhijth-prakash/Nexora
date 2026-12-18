@@ -6,23 +6,23 @@ interface PriceRange {
 interface PriceRangeFilterProps {
   minPrice: number;
   maxPrice: number;
+  floor: number;
+  ceiling: number;
   onChange: (range: PriceRange) => void;
 }
-
-const MIN_PRICE = 0;
-const MAX_PRICE = 10000;
-const STEP = 100;
 
 export default function PriceRangeFilter({
   minPrice,
   maxPrice,
+  floor,
+  ceiling,
   onChange,
 }: PriceRangeFilterProps) {
   const formatPrice = (price: number) =>
     `₹${price.toLocaleString("en-IN")}`;
 
   const handleMinChange = (value: number) => {
-    const nextMin = Math.min(value, maxPrice);
+    const nextMin = Math.max(floor, Math.min(value, maxPrice));
 
     onChange({
       minPrice: nextMin,
@@ -31,7 +31,7 @@ export default function PriceRangeFilter({
   };
 
   const handleMaxChange = (value: number) => {
-    const nextMax = Math.max(value, minPrice);
+    const nextMax = Math.min(ceiling, Math.max(value, minPrice));
 
     onChange({
       minPrice,
@@ -41,8 +41,8 @@ export default function PriceRangeFilter({
 
   const reset = () => {
     onChange({
-      minPrice: MIN_PRICE,
-      maxPrice: MAX_PRICE,
+      minPrice: floor,
+      maxPrice: ceiling,
     });
   };
 
@@ -74,9 +74,9 @@ export default function PriceRangeFilter({
           <input
             id="min-price"
             type="range"
-            min={MIN_PRICE}
-            max={MAX_PRICE}
-            step={STEP}
+            min={floor}
+            max={ceiling}
+            step="any"
             value={minPrice}
             onChange={(event) =>
               handleMinChange(Number(event.target.value))
@@ -100,9 +100,9 @@ export default function PriceRangeFilter({
           <input
             id="max-price"
             type="range"
-            min={MIN_PRICE}
-            max={MAX_PRICE}
-            step={STEP}
+            min={floor}
+            max={ceiling}
+            step="any"
             value={maxPrice}
             onChange={(event) =>
               handleMaxChange(Number(event.target.value))

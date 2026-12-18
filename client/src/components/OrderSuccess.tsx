@@ -1,3 +1,4 @@
+import { activeOrderQuantity } from "../utils/itemQuantity";
 
 import {
   CheckCircle2,
@@ -58,6 +59,7 @@ const OrderSuccess = () => {
   }
 
   const items = order.items ?? [];
+  const units = order.orderStatus === "cancelled" ? 0 : activeOrderQuantity(items);
 
   const user =
     typeof order.user === "string" ? null : order.user;
@@ -316,7 +318,7 @@ const OrderSuccess = () => {
                   Ordered items
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-400">
-                  {items.length} {items.length === 1 ? "product" : "products"} in this order
+                  {units} {units === 1 ? "item" : "items"} in this order
                 </p>
               </div>
             </div>

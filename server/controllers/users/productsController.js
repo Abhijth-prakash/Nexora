@@ -14,11 +14,11 @@ class ProductsController extends BaseController{
         async(req,res)=>{
 
             const query = BaseController.validateRequest(schemas.productsQuery, req.query);
-            const { limit, slug, page, subCategory, category, minprice, maxprice, sort, brand: brands } = query;
+            const { limit, slug, page, subCategory, category, minprice, maxprice, sort, freeOnly, brand: brands } = query;
             const brand = brands ? brands.split(",") : [];
 
             const result = await cachedProductList(query, () =>
-                UserproductService.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort)
+                UserproductService.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort, freeOnly)
             );
 
             return this.sendSuccessResponse(
@@ -29,6 +29,14 @@ class ProductsController extends BaseController{
     );
         }
     )
+
+    static getCatalogFacets = BaseController.asyncHandler(async (req, res) => {
+      const query = BaseController.validateRequest(schemas.catalogFacetsQuery, req.query);
+      const facets = await cachedProductList({ ...query, scope: "facets" }, () =>
+        UserproductService.getCatalogFacets(query.slug, query.subCategory, query.category)
+      );
+      return this.sendSuccessResponse(res, "Catalog filters fetched successfully", facets, 200);
+    });
 
     //getproductByid
     static GetProductbyid = BaseController.asyncHandler(

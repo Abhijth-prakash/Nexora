@@ -9,6 +9,8 @@ import CategorySidebar from '../../components/CategorySidebar'
 import BrandFilter from '../../components/BrandFilter'
 import PriceRangeFilter from '../../components/PriceRangeFilter'
 
+import { ProductApi, type CatalogFacets } from "../../utils/api"
+import ProductRating from "../../components/ProductRating"
 import { MAX_CATALOG_PAGE, readCatalogFilters } from '../../utils/catalogFilters'
 
 const ProductList = () => {
@@ -19,21 +21,41 @@ const ProductList = () => {
     const [searchParams] = useSearchParams()
     const filters = useMemo(() => readCatalogFilters(slug, searchParams), [slug, searchParams])
     const { page, sort, brand, minprice, maxprice, subCategory } = filters
-    const { products: storedProducts, productsKey, productsFailure, categoryTree, brands } =
+    const { products: storedProducts, productsKey, productsFailure, categoryTree } =
         useAppSelector(state => state.productData)
     const key = productRequestKey(filters)
     const hasResults = productsKey === key
     const products = hasResults ? storedProducts : []
     const failure = productsFailure?.key === key ? productsFailure.message : null
+    const scopeKey = `${filters.slug}:${subCategory}`
+    const [facets, setFacets] = useState<{ scope: string; data: CatalogFacets }>()
+    const [facetError, setFacetError] = useState<string>()
+    const [facetRetry, setFacetRetry] = useState(0)
+    const currentFacets = facets?.scope === scopeKey ? facets.data : undefined
+    const floor = currentFacets?.minPrice ?? 0
+    const ceiling = currentFacets?.maxPrice ?? floor
+    const clamp = (value: number) => Math.min(ceiling, Math.max(floor, value))
     const [priceDraft, setPriceDraft] = useState<{ key: string; minPrice: number; maxPrice: number }>()
-    const priceRange = priceDraft?.key === location.key ? priceDraft : {
-        minPrice: minprice,
-        maxPrice: maxprice || Math.max(10000, minprice),
+    const draft = priceDraft?.key === location.key ? priceDraft : null
+    const priceRange = {
+        minPrice: clamp(draft?.minPrice ?? minprice),
+        maxPrice: clamp(draft?.maxPrice ?? (filters.freeOnly ? 0 : maxprice || ceiling)),
     }
 
     useEffect(() => {
         void dispatch(getProducts(filters))
     }, [dispatch, filters])
+
+    useEffect(() => {
+        let active = true
+        setFacetError(undefined)
+        void ProductApi.getCatalogFacets(filters.slug, subCategory).then(data => {
+            if (active) setFacets({ scope: scopeKey, data })
+        }, () => {
+            if (active) setFacetError(scopeKey)
+        })
+        return () => { active = false }
+    }, [filters.slug, subCategory, scopeKey, facetRetry])
 
     const navigateFilters = (path: string, changes: Record<string, string>) => {
         const params = new URLSearchParams(searchParams)
@@ -68,21 +90,10 @@ const ProductList = () => {
     const isLoadingFirst = !hasResults && !failure
     const isLastPage = products.length < filters.limit || page >= MAX_CATALOG_PAGE
 
-    const renderStars = (rating: number) => {
-        const filled = Math.round(rating)
-
-        return (
-            <span className="text-xs tracking-tight text-red-500">
-                {'★'.repeat(filled)}
-                <span className="text-gray-300">{'★'.repeat(5 - filled)}</span>
-            </span>
-        )
-    }
-
     const productList = products.map(item => (
         <li key={item._id}>
             <Link
-                to={`/product/${item._id}`}
+                to={`/product/${item._id}${item.catalogVariantId ? `?variant=${item.catalogVariantId}` : ""}`}
                 className="group relative block overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow duration-300 hover:shadow-md"
             >
                 <button
@@ -108,14 +119,11 @@ const ProductList = () => {
                     </h3>
 
                     <p className="text-sm font-semibold text-red-600">
-                        ₹{item.price}
+                        ₹{item.catalogPrice ?? item.price}
                     </p>
 
                     <div className="flex items-center gap-1">
-                        {renderStars(item.rating)}
-                        <span className="text-[10px] text-gray-400">
-                            ({item.numReviews})
-                        </span>
+                        <ProductRating rating={item.rating} count={item.numReviews} />
                     </div>
                 </div>
             </Link>
@@ -178,16 +186,23 @@ const ProductList = () => {
                             <Link to="/products" className="text-xs text-gray-600 hover:text-red-700">Clear all</Link>
                         </div>
 
-                        <PriceRangeFilter
+                        {currentFacets?.maxPrice != null && <PriceRangeFilter
+                            floor={floor}
+                            ceiling={ceiling}
                             minPrice={priceRange.minPrice}
                             maxPrice={priceRange.maxPrice}
                             onChange={range => setPriceDraft({ key: location.key, ...range })}
-                        />
+                        />}
+                        {facetError === scopeKey && <button type="button" onClick={() => setFacetRetry(value => value + 1)}>Retry loading filters</button>}
 
                         <div className="flex gap-2">
                             <button
                                 type="button"
-                                onClick={() => updateFilters({ minprice: String(priceRange.minPrice), maxprice: String(priceRange.maxPrice) })}
+                                disabled={currentFacets?.maxPrice == null}
+                                onClick={() => updateFilters({
+                                    minprice: priceRange.minPrice > floor ? String(priceRange.minPrice) : "",
+                                    maxprice: priceRange.maxPrice < ceiling ? String(priceRange.maxPrice) : "",
+                                })}
                                 className="flex-1 rounded-md bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700"
                             >
                                 Apply
@@ -202,7 +217,7 @@ const ProductList = () => {
                             </button>
                         </div>
 
-                        <BrandFilter brands={[...new Set([...(hasResults ? brands : []), ...brand])]} selected={brand}
+                        <BrandFilter brands={[...new Set([...(currentFacets?.brands ?? []), ...brand])]} selected={brand}
                             onChange={next => updateFilters({ brand: next.join(",") })} />
                     </div>
                 </aside>

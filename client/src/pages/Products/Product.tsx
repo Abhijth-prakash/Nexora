@@ -1,10 +1,11 @@
+import ProductRating from "../../components/ProductRating"
 import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
 import { DetailSkeleton, ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from "react-toastify"
 import { useAppDispatch, useAppSelector } from '../../redux/hooks'
-import { getProductbyID, getReviews, checkReviewEligibility } from '../../redux/features/productSlice'
+import { clearProducts, getProductbyID, getReviews, checkReviewEligibility } from '../../redux/features/productSlice'
 import { addToCart, getCart, setGuestItems } from '../../redux/features/cartSlice'
 import { validateCart, setBuyNowItem } from '../../redux/features/orderSlice'
 import type { BaseProduct, BaseReview } from '../../utils/baseTypes'
@@ -86,6 +87,7 @@ const Product = () => {
   const [quantity, setQuantiy] = useState(1)
   const [review, setReview] = useState(false)
   const [editId,setEditId] = useState('')
+  const [ratingVersion, setRatingVersion] = useState(0)
   const [eligibilityVersion, setEligibilityVersion] = useState(0)
   const [eligibility, setEligibility] = useState<{
     key: string
@@ -138,7 +140,7 @@ const Product = () => {
       setSettledProduct(id)
     })
     return () => { current = false }
-  }, [dispatch, id])
+  }, [dispatch, id, ratingVersion])
 
   // load the profile when it is stale
   useEffect(() => {
@@ -188,8 +190,6 @@ const Product = () => {
   const outOfStock = stock <= 0
   const canBuy = sizeOk && !outOfStock
 
-  const avgRating = Math.min(5, Math.max(0, Number(product.rating) || 0))
-  const avgStars = Math.round(avgRating)
 
   // Only an exact-scope review belongs to the current edit/create flow.
   const allReviews = reviews ?? []
@@ -351,7 +351,7 @@ const Product = () => {
             </h1>
             <p className="mt-1 text-xs text-gray-500">{product.brand}</p>
             <p className="mt-2 text-xs text-red-500">
-              ★ {product.rating} ({product.numReviews} Reviews)
+              <ProductRating rating={product.rating} count={product.numReviews} />
             </p>
           </div>
 
@@ -556,21 +556,12 @@ const Product = () => {
         {/* Rating summary */}
         <aside className="min-w-0 lg:col-span-1">
           <div className="rounded-lg border border-gray-200 bg-white p-5 sm:p-6 lg:sticky lg:top-6">
-            <h2 className="text-base font-semibold text-gray-900">Rating</h2>
+            <h2 className="text-base font-semibold text-gray-900">{selectedVariant ? "Variant rating" : "Rating"}</h2>
 
-            <div className="mt-4 flex items-end gap-3">
-              <span className="text-4xl font-bold text-gray-900">{avgRating.toFixed(1)}</span>
-              <span className="pb-1 text-sm text-gray-500">out of 5</span>
+            <div className="mt-4">
+              <ProductRating rating={selectedVariant?.rating ?? product.rating}
+                count={selectedVariant ? selectedVariant.numReviews ?? 0 : product.numReviews} />
             </div>
-
-            <p className="mt-2 text-lg tracking-wide text-red-500" aria-label={`Average rating ${avgRating.toFixed(1)} out of 5`}>
-              {'★'.repeat(avgStars)}
-              <span className="text-gray-300">{'★'.repeat(5 - avgStars)}</span>
-            </p>
-
-            <p className="mt-1 text-xs text-gray-500">
-              Based on {product.numReviews} {product.numReviews === 1 ? 'review' : 'reviews'}
-            </p>
 
             {logged && (myReview || hasReviewed) ? (
               <p className="mt-5 rounded-lg bg-gray-50 px-4 py-2.5 text-center text-sm text-gray-600">
@@ -605,6 +596,10 @@ const Product = () => {
               variantId={reviewVariantId}
               editId={editId}
               close={reviewCLose}
+              onSaved={() => {
+                dispatch(clearProducts())
+                setRatingVersion(previous => previous + 1)
+              }}
             />
           </div>
         </div>
