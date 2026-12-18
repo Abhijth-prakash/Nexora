@@ -1,3 +1,4 @@
+import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
 import { DetailSkeleton, ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -67,7 +68,7 @@ const Product = () => {
   const { id } = useParams()
   const dispatch = useAppDispatch()
   const { product: storeProduct, reviews } = useAppSelector(state => state.productData)
-  const { logged, user, isStale } = useAppSelector(state => state.userData)
+  const { logged, user, isStale, sessionVersion } = useAppSelector(state => state.userData)
   const navigate = useNavigate()
 
   const [cachedProduct, setCachedProduct] = useState(() => storeProduct?._id === id ? storeProduct : null)
@@ -99,7 +100,7 @@ const Product = () => {
     ? selectedVariant._id ?? null
     : null
   const eligibilityKey = logged && userId && id
-    ? `${userId}:${id}:${reviewVariantId ?? "product"}:${eligibilityVersion}`
+    ? `${sessionVersion}:${userId}:${id}:${reviewVariantId ?? "product"}:${eligibilityVersion}`
     : null
   const currentEligibility = eligibilityKey && eligibility?.key === eligibilityKey
     ? eligibility
@@ -280,10 +281,7 @@ const Product = () => {
       dispatch(setBuyNowItem(buyNowItem))
 
       navigate('/users/Checkout', {
-        state: {
-          isBuyNow: true,
-          buyNowItem,
-        },
+        state: checkoutHistoryState({ isBuyNow: true, buyNowItem }),
       })
     } catch (err) {
       toast.error(typeof err === 'string' ? err : 'Product is currently unavailable or out of stock')

@@ -1,6 +1,7 @@
 
 import { Link, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { toast } from "react-toastify";
 import { logout } from "../../redux/features/userSlice";
 
 export const getInitials = (name?: string) => {
@@ -25,9 +26,10 @@ const ProfileSidebar = () => {
   const logoutHandle = async () => {
     try {
       await dispatch(logout()).unwrap();
+    } catch {
+      toast.error("Signed out on this device. The server could not confirm logout.");
+    } finally {
       navigate("/auth/login", { replace: true });
-    } catch (error) {
-      console.log("logout failed", error);
     }
   };
 

@@ -45,6 +45,8 @@ const initializeSocket = (server) => {
             isAuthenticated: socket.isAuthenticated
         });
 
+        if (socket.data.customerSessionRoom) socket.join(socket.data.customerSessionRoom);
+
         // Register chat events
         chatSocket(socket, { isDraining: () => draining, track: work => track(work, true) });
 
@@ -90,6 +92,10 @@ const initializeSocket = (server) => {
                 throw error;
             }
         }
+    };
+
+    io.disconnectCustomerSession = token => {
+        io.in(socketAuth.customerSessionRoom(token)).disconnectSockets(true);
     };
 
     return io;

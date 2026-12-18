@@ -75,9 +75,10 @@ const Navbar = () => {
 
     try {
       await dispatch(logout()).unwrap()
-      navigate("/auth/login")
-    } catch (error) {
-      toast.error("something went wrong")
+    } catch {
+      toast.error("Signed out on this device. The server could not confirm logout.")
+    } finally {
+      navigate("/auth/login", { replace: true })
     }
   }
 

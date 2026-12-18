@@ -1,8 +1,10 @@
 import { useSearchParams } from "react-router-dom";
 import { Bot, Sparkles, ArrowUpRight } from "lucide-react";
+import { useAppSelector } from "../../redux/hooks";
 import Ai from "../../pages/ai/ai";
 
 const NexusAI = () => {
+  const sessionVersion = useAppSelector(state => state.userData.sessionVersion);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const isChatOpen = searchParams.get("chat") === "open";
@@ -70,7 +72,7 @@ const NexusAI = () => {
 
       {/* Chatbot modal */}
       {isChatOpen && (
-        <Ai onClose={() => setChatOpen(false)} />
+        <Ai key={sessionVersion} onClose={() => setChatOpen(false)} />
       )}
     </>
   );

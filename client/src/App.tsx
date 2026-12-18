@@ -17,7 +17,7 @@ import EditProfile from "./pages/Profile/EditProfile"
 import Product from "./pages/Products/Product"
 import ProductList from "./pages/Products/ProductList"
 import Cart from "./pages/cart/Cart"
-import {ProtectedRoutes,PaymentRoutes} from "./components/ProtectedRoutes"
+import {CustomerRoutes,ProtectedRoutes,PaymentRoutes} from "./components/ProtectedRoutes"
 import NotFound from "./pages/NotFound"
 import MainLayout from "./components/layouts/MainLayout"
 import Checkout from "./pages/orders/Checkout"
@@ -30,9 +30,18 @@ import Cancelled from "./pages/orders/Cancelled"
 import Returns from "./pages/orders/Returns"
 import ReturnDetails from "./pages/orders/ReturnDetails"
 import Ai from "./pages/ai/ai"
+import { useEffect } from "react"
+import { useAppDispatch, useAppSelector } from "./redux/hooks"
+import { UserProfile } from "./redux/features/userSlice"
 
 
 function App() {
+  const dispatch = useAppDispatch()
+  const { isStale, sessionVersion } = useAppSelector(state => state.userData)
+  useEffect(() => {
+    if (isStale) void dispatch(UserProfile())
+  }, [dispatch, isStale, sessionVersion])
+
   return (
     <>
       <Routes>
@@ -54,12 +63,6 @@ function App() {
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
 
-          {/* profile */}
-          <Route path="/myprofile" element={<Profile />} />
-          <Route path="/profile/address" element={<Address />} />
-          <Route path="/profile/changePassword" element={<ChangePass />} />
-          <Route path="/profile/editProfile" element={<EditProfile />} />
-
           {/* products */}
           <Route path="/products" element={<ProductList />} />
           <Route path="/category/products/:slug" element={<ProductList />} />
@@ -69,28 +72,33 @@ function App() {
           <Route path="/users/cart" element={<Cart />} />
 
 
-          {/* order */}
-          <Route path="/users/Checkout" element={<Checkout />} />
-          <Route path="/users/orders" element={<Orders />} />
-          <Route path="/users/orders/:orderId" element={<Order />} />
-          <Route path="/users/orders/cancelled" element={<Cancelled />} />
-          <Route path="/users/orders/returns" element={<Returns />} />
-          <Route path="/users/orders/returns/:id" element={<ReturnDetails />} />
+          <Route element={<CustomerRoutes />}>
+            {/* profile */}
+            <Route path="/myprofile" element={<Profile />} />
+            <Route path="/profile/address" element={<Address />} />
+            <Route path="/profile/changePassword" element={<ChangePass />} />
+            <Route path="/profile/editProfile" element={<EditProfile />} />
+
+            {/* order */}
+            <Route path="/users/Checkout" element={<Checkout />} />
+            <Route path="/users/orders" element={<Orders />} />
+            <Route path="/users/orders/:orderId" element={<Order />} />
+            <Route path="/users/orders/cancelled" element={<Cancelled />} />
+            <Route path="/users/orders/returns" element={<Returns />} />
+            <Route path="/users/orders/returns/:id" element={<ReturnDetails />} />
 
 
-          {/* wallet */}
-          <Route path="/users/Wallet" element={<Wallet />} />
+            {/* wallet */}
+            <Route path="/users/Wallet" element={<Wallet />} />
 
 
-           {/* payment */}
-           <Route element={<PaymentRoutes />}>
-          <Route path="/users/payment" element={<Payment />} />
-          <Route path="/users/payment/sucess" element={<OrderSuccess />} />
+            <Route element={<PaymentRoutes />}>
+              <Route path="/users/payment" element={<Payment />} />
+              <Route path="/users/payment/sucess" element={<OrderSuccess />} />
+            </Route>
           </Route>
-      
-      
-          
-          <Route path="/users/chatbot" element={<Ai />} />
+
+          <Route path="/users/chatbot" element={<Ai key={sessionVersion} />} />
           
           
 

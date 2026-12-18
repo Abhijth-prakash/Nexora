@@ -3,7 +3,34 @@ import type { BaseAddress } from "./baseTypes"
 
 export const CHECKOUT_PATH = "/users/Checkout"
 const storageKey = "nexora.checkoutAddressDraft"
+const sessionKey = "nexora.checkoutSession"
+let fallbackSession: string | undefined
 const lifetime = 30 * 60 * 1000
+
+function checkoutSession() {
+  fallbackSession ??= `${Date.now()}-${Math.random()}`
+  try {
+    const saved = sessionStorage.getItem(sessionKey)
+    if (saved) return saved
+    sessionStorage.setItem(sessionKey, fallbackSession)
+  } catch { /* An in-memory marker still isolates sessions in this document. */ }
+  return fallbackSession
+}
+
+export function checkoutHistoryState(checkout: CheckoutState) {
+  return { checkout, session: checkoutSession() }
+}
+
+export function readCheckoutHistoryState(state: unknown): CheckoutState | undefined {
+  const entry = state as ReturnType<typeof checkoutHistoryState> | null
+  return entry?.session === checkoutSession() ? entry.checkout : undefined
+}
+
+export function clearCheckoutSession() {
+  fallbackSession = undefined
+  clearAddressDraft()
+  try { sessionStorage.removeItem(sessionKey) } catch { /* Storage can be unavailable. */ }
+}
 
 export type CheckoutState = {
   isBuyNow?: boolean

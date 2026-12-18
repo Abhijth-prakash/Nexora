@@ -1,3 +1,4 @@
+import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
 import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -274,7 +275,7 @@ const Cart = () => {
 
       navigate("/users/Checkout", {
         state: appliedCouponId
-          ? { couponId: appliedCouponId }
+          ? checkoutHistoryState({ couponId: appliedCouponId })
           : null,
       });
     } catch (error) {

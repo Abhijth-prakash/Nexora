@@ -1,6 +1,8 @@
 import type { CatalogSuggestion } from "./apiTypes";
 import type { PublicBanner } from "./apiTypes";
 import axios from "axios";
+import type { InternalAxiosRequestConfig } from "axios";
+import { expireSession, isLogoutPending, sessionGeneration } from "./customerSession";
 import { BASE_URL } from '../config'
 import type {  RegisterRequest,LoginData, forgetpassDAta, AddressFormData, Addressid, Email, passData, ProfileData } from '../utils/Validation'
 import type { addAddressResponse, AddressResponse, AddToCartPayload, addtoCartResponse, ApiResponse, BuyNowPayload, CartResponse, categoryresponse, CategoryTreeItem, changepasswordresponse, codOtpVeirfyResponse, CouponResponse, CouponValidationResponse, CreateReviewResponse, deleteAddressResponse, editProfileResponse, ForgetpassResponse, GenerateOrderResponse, GenerateReturnResponse, getAllreturnResponse, getOrderResponse, GetReviewParams, GetReviewResponse, GetWalletParams, getWalletResponse, LoginResponse, LogoutResponse, MergeCartResponse, orderSummaryResponse,  payBywalletRespponse, PaymentFailureResponse, PaymentStatusResponse, productResponse, profileResponse, RazorpaymentResponse, RegisterRes,resendOtpResponse,Resetpass,resetpassResponse,ReviewEligibilityResponse,updateAddressResponse,VerifyOtpRequest,VerifyOtpResponse, verifyPaymentResponse } from '../utils/apiTypes'
@@ -25,6 +27,45 @@ const ClientApi = axios.create({
   withCredentials: true,
   timeout: 30000,
 });
+
+// Public reads stay independent of the customer session.
+const publicReads = new Set([
+  "/users/category", "/users/category-tree", "/users/products", "/users/product",
+  "/users/products/review", "/users/banners", "/users/catalog/suggestions", "/users/coupons/promotions",
+])
+const publicAuth = new Set([
+  "/auth/login", "/auth/verify", "/auth/register", "/auth/logout",
+  "/auth/forgetpassword", "/auth/resetpassword", "/auth/resendOtp",
+])
+const requestSessions = new WeakMap<InternalAxiosRequestConfig, number>()
+
+ClientApi.interceptors.request.use(config => {
+  const url = config.url ?? ""
+  if (!(config.method === "get" && publicReads.has(url)) && url !== "/auth/logout") {
+    requestSessions.set(config, sessionGeneration())
+  }
+  if (isLogoutPending() && !publicAuth.has(url) && !(config.method === "get" && publicReads.has(url))) {
+    throw new axios.CanceledError("Customer session has ended")
+  }
+  return config
+}, error => { throw error }, { synchronous: true })
+
+ClientApi.interceptors.response.use(response => {
+  const generation = requestSessions.get(response.config)
+  if (generation !== undefined && generation !== sessionGeneration()) {
+    throw new axios.CanceledError("Customer session changed")
+  }
+  return response
+}, error => {
+  const generation = error.config && requestSessions.get(error.config)
+  if (generation !== undefined && generation !== sessionGeneration()) {
+    throw new axios.CanceledError("Customer session changed")
+  }
+  if (generation !== undefined && error.response?.status === 401 && !publicAuth.has(error.config.url)) {
+    expireSession()
+  }
+  return Promise.reject(error)
+})
 
 //auth_api
 

@@ -1,3 +1,6 @@
+import { BASE_URL } from "../config"
+import { isLogoutPending } from "../utils/customerSession"
+import { logout } from "../redux/features/userSlice"
 import { useState, useEffect } from 'react'
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
@@ -122,7 +125,15 @@ const datahandle = async (data: LoginData) => {
 
           {/* Google sign-in */}
           <a
-            href="http://localhost:8888/api/auth/google"
+            href={`${BASE_URL}/auth/google`}
+            onClick={event => {
+              if (!isLogoutPending()) return
+              event.preventDefault()
+              void dispatch(logout()).unwrap().then(
+                () => window.location.assign(`${BASE_URL}/auth/google`),
+                () => toast.error("Could not end the previous session. Please try again."),
+              )
+            }}
             className="w-full h-11 flex items-center justify-center gap-2 border border-[#D8D0C3] text-[13px] font-medium text-[#4D4943] hover:border-[#14110F] transition-colors duration-300"
           >
             Continue with Google

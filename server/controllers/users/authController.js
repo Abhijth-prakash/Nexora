@@ -23,7 +23,7 @@ class AuthController extends BaseController {
 
     const result = await Authservice.register(validatedData);
 
-    BaseController.logAction("UserRegisterd", result.user);
+    BaseController.logAction("User registered");
 
     return this.sendSuccessResponse(
       res,
@@ -54,9 +54,7 @@ class AuthController extends BaseController {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    BaseController.logAction("EMAIL_VERIFIED", {
-      email: validatedOtp.email,
-    });
+    BaseController.logAction("EMAIL_VERIFIED");
 
     return this.sendSuccessResponse(
       res,
@@ -92,10 +90,7 @@ static login = BaseController.asyncHandler(
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    BaseController.logAction(
-      "user logged in successfully",
-      result.user
-    );
+    BaseController.logAction("User logged in successfully");
 
     return this.sendSuccessResponse(
       res,
@@ -127,8 +122,7 @@ static googleCallback = BaseController.asyncHandler(
     });
 
     BaseController.logAction(
-      "User registered/logged in with Google",
-      user
+      "User registered/logged in with Google"
     );
       
     return res.redirect(
@@ -146,7 +140,7 @@ static userDetails = BaseController.asyncHandler(
     const result = await Authservice.UserProfile(id)
 
     BaseController.logAction(
-      `user profile fetched ${result.user.email}`
+      "User profile fetched"
     )
 
     return this.sendSuccessResponse(
@@ -172,14 +166,15 @@ static logout = BaseController.asyncHandler(
         if (!["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error.name)) throw error;
       }
     }
-    if (typeof userId === "string" && /^[a-f\d]{24}$/i.test(userId)) {
-      await Authservice.revokeNexusCancellation(userId);
-    }
     res.clearCookie("userToken", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
     });
+    if (typeof userId === "string" && /^[a-f\d]{24}$/i.test(userId)) {
+      req.app?.locals.disconnectCustomerSession?.(req.cookies.userToken);
+      await Authservice.revokeNexusCancellation(userId);
+    }
 
     BaseController.logAction(
       "user logout successfully"

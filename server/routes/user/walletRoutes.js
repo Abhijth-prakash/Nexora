@@ -5,7 +5,7 @@ const WalletController = require('../../controllers/users/walletController')
 
 
 
-router.get('/wallet',WalletController.getWallet)
+router.get('/wallet',authenticate,WalletController.getWallet)
 
 
 module.exports = router

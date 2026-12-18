@@ -9,7 +9,7 @@ import type { Addressid } from "../../utils/Validation"
 import ProfileSidebar from "../../components/layouts/Profilesidebar"
 import { UserProfile } from "../../redux/features/userSlice"
 import { useLocation, useNavigate } from "react-router-dom"
-import { CHECKOUT_PATH, deliveryAddressId, readAddressDraft } from "../../utils/checkoutAddressDraft"
+import { CHECKOUT_PATH, checkoutHistoryState, deliveryAddressId, readAddressDraft } from "../../utils/checkoutAddressDraft"
 
 const Address = () => {
   const { address, error, fetched, loading } = useAppSelector(
@@ -65,7 +65,7 @@ const Address = () => {
     }
     navigate(CHECKOUT_PATH, {
       replace: true,
-      state: { ...currentDraft.checkout, addressId: selectedAddress },
+      state: checkoutHistoryState({ ...currentDraft.checkout, addressId: selectedAddress }),
     })
   }
 

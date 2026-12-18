@@ -6,6 +6,7 @@ import Checkout from "../../pages/orders/Checkout"
 import { PaymentRoutes } from "../../components/ProtectedRoutes"
 import { mockApi, unexpectedRequest } from "../mocks/api"
 import { renderApp } from "../render"
+import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
 
 const person = { _id: "user", name: "Test Shopper", email: "shopper@example.test" }
 const address = {
@@ -40,7 +41,7 @@ test("restores a Buy Now checkout from Manage addresses and creates an order onl
     <Route element={<PaymentRoutes />}>
       <Route path="/users/payment" element={<h1>Payment step</h1>} />
     </Route>
-  </Routes>, { initialEntries: [{ pathname: "/users/checkout", state: { isBuyNow: true, buyNowItem: item, couponId: "summer" } }] })
+  </Routes>, { initialEntries: [{ pathname: "/users/checkout", state: checkoutHistoryState({ isBuyNow: true, buyNowItem: item, couponId: "summer" }) }] })
   const user = userEvent.setup()
 
   await screen.findByText("Phone: 9876543210")

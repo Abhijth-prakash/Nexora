@@ -8,6 +8,7 @@ const Admin = require("../models/Admin");
 
 
 const authenticate = (req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const token = req.cookies?.userToken;
 

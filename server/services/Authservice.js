@@ -42,14 +42,14 @@ class AuthService {
 
       await Mail.sendOTP(user.email, otp, user.name);
 
-      logger.info(`New user registered: ${userData.email}. OTP sent.`);
+      logger.info("Customer registration OTP sent");
 
       return {
         user: user.getProfile(),
       };
       
     } catch (error) {
-      logger.error("Something went wrong while registering user", error);
+      logger.debug("Customer registration failed");
       throw error;
     }
   }
@@ -121,7 +121,7 @@ class AuthService {
       banned: user.banned,
     });
 
-    logger.info(`Email verified for user: ${email}`);
+    logger.info("Customer email verified");
 
     return {
       user: user.getProfile(),
@@ -129,7 +129,7 @@ class AuthService {
     };
 
   } catch (error) {
-    logger.error("OTP verification error:", error);
+    logger.debug("Customer OTP verification failed");
     throw error;
   }
 }
@@ -155,7 +155,7 @@ static async login(userData) {
       throw new AuthenticationError('your account is banned ')
     }
 
-    logger.info(`${user.name} logged in successfully, ${user.email}`);
+    logger.info("Customer credentials accepted");
 
     const token = generateUserToken({
       id: user._id,
@@ -169,7 +169,7 @@ static async login(userData) {
       token,
     };
   } catch (error) {
-    logger.error("Something went wrong while logging in user", error);
+    logger.debug("Customer sign-in failed");
     throw error;
   }
 }

@@ -250,6 +250,11 @@ const chatSocket = (socket, { isDraining = () => false, track = work => work } =
             socket.emit("chat-error", "Service temporarily unavailable.");
             return;
         }
+        if (socket.isAuthenticated && socket.userTokenExpiresAt != null &&
+            socket.userTokenExpiresAt <= Date.now()) {
+            socket.disconnect(true);
+            return;
+        }
         return track(processMessage(payload));
     });
 

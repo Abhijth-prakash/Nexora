@@ -9,7 +9,7 @@ import AIProductCard from '../../components/ai/AIProductCard';
 import { ConversationApi } from '../../utils/api';
 import { useAppDispatch, useAppSelector } from '../../redux/hooks';
 import { getOrders } from '../../redux/features/orderSlice';
-import { UserProfile } from '../../redux/features/userSlice';
+import { isLogoutPending } from '../../utils/customerSession';
 import type { BaseConversation, AIProductCardData } from '../../utils/baseTypes';
 import type { SendMessagePayload, ReceiveMessagePayload } from '../../utils/apiTypes';
 
@@ -29,18 +29,10 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
   const [, setSearchParams] = useSearchParams();
   const setSearchParamsRef = useRef(setSearchParams);
   setSearchParamsRef.current = setSearchParams;
-  const { user, logged, loading: profileLoading } = useAppSelector(state => state.userData);
-  const [authReady, setAuthReady] = useState(false);
-  const authLoading = !authReady || profileLoading;
+  const { user, logged, isStale, loggingOut } = useAppSelector(state => state.userData);
+  const authReady = !isStale && !loggingOut && !isLogoutPending();
+  const authLoading = !authReady;
   const userId = logged && user?._id ? String(user._id) : null;
-
-  useEffect(() => {
-    let cancelled = false;
-    void dispatch(UserProfile()).finally(() => {
-      if (!cancelled) setAuthReady(true);
-    });
-    return () => { cancelled = true; };
-  }, [dispatch]);
 
   const [conversations, setConversations] = useState<BaseConversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);

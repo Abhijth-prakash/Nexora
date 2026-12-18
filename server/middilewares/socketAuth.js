@@ -1,8 +1,11 @@
+const { createHash } = require("node:crypto");
 const cookie = require("cookie");
 const { verifyUserToken } = require("../utils/jwt");
 const User = require("../models/User");
 const { ErrorUtils } = require("../utils/errors");
 const logger = require("../utils/logger");
+
+const customerSessionRoom = token => `customer-session:${createHash("sha256").update(token).digest("hex")}`;
 
 const socketAuth = async (socket, next) => {
     try {
@@ -40,6 +43,7 @@ const socketAuth = async (socket, next) => {
         socket.nexusCancellationEpoch = user.nexusCancellationEpoch ?? null;
         socket.userTokenExpiresAt = typeof decoded.exp === "number" ? decoded.exp * 1000 : null;
 
+        socket.data.customerSessionRoom = customerSessionRoom(token);
         next();
 
     } catch (error) {
@@ -50,3 +54,4 @@ const socketAuth = async (socket, next) => {
 };
 
 module.exports = socketAuth;
+module.exports.customerSessionRoom = customerSessionRoom;

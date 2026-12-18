@@ -7,6 +7,14 @@ import {store} from './redux/store.ts'
 import { BrowserRouter } from 'react-router-dom'
 
 
+// Do not let a browser-restored document paint a snapshot of a previous session.
+window.addEventListener("pagehide", event => {
+  if (event.persisted) document.documentElement.style.visibility = "hidden"
+})
+window.addEventListener("pageshow", event => {
+  if (event.persisted) window.location.reload()
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

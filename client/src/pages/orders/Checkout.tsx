@@ -14,7 +14,7 @@ import { getCart, getCoupons } from "../../redux/features/cartSlice";
 import { ADDRESS_LIMIT, getAddress } from "../../redux/features/addressSlice";
 import AddressForm from "../Address/AddressForm";
 import type { AddressFormData } from "../../utils/Validation";
-import { clearAddressDraft, deliveryAddressId, readAddressDraft, saveAddressDraft, type CheckoutState } from "../../utils/checkoutAddressDraft";
+import { clearAddressDraft, deliveryAddressId, readAddressDraft, readCheckoutHistoryState, saveAddressDraft } from "../../utils/checkoutAddressDraft";
 import type { BaseAddress } from "../../utils/baseTypes";
 
 const Checkout = () => {
@@ -24,7 +24,7 @@ const Checkout = () => {
 
   const { user, isStale } = useAppSelector((state) => state.userData);
   const userId = user?._id;
-  const routeState = location.state as CheckoutState | null;
+  const routeState = readCheckoutHistoryState(location.state);
   const checkout = readAddressDraft(location.key, userId)?.checkout ?? routeState;
   const isBuyNow = Boolean(checkout?.isBuyNow);
   const buyNowItem = checkout?.buyNowItem;

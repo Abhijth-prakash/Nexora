@@ -7,6 +7,11 @@ const config = require('../../config/config')
 
 const { rateLimiters } = require("../../middilewares/rateLimiter");
 
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  next();
+});
+
 router.post("/register", rateLimiters.registration, authController.register);
 router.post("/verify", rateLimiters.verifyOtp, authController.Verify);
 router.get("/google",passport.authenticate("google", {scope: ["profile", "email"],}),);

@@ -1,3 +1,4 @@
+import { savePendingVerification } from "../utils/customerSession"
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -27,11 +28,8 @@ const Register = () => {
 
        toast.success("Registration successful! OTP sent to your email.")
 
-      navigate("/auth/verify", {
-        state: {
-          email: registerData.email,
-        },
-      })
+      savePendingVerification(registerData.email)
+      navigate("/auth/verify")
 
     } catch (error) {
       console.log("Registration failed", error)

@@ -1,3 +1,4 @@
+import { readPendingVerification, savePendingVerification } from "../utils/customerSession"
 import { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -5,7 +6,7 @@ import { OtpValidate } from "../utils/Validation"
 
 import { resendOtp, veirifyingOtp } from "../redux/features/userSlice"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
-import { useNavigate, useLocation } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import type { VerifyOtpRequest } from "../utils/apiTypes"
 import { toast } from "react-toastify"
 
@@ -17,13 +18,12 @@ const OtpVerify = () => {
   const [otp, setOtp] = useState("")
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const location = useLocation()
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
   const { error,user } = useAppSelector((state) => state.userData)
   
-  const email = location.state?.email || user?.email
+  const email = user?.email || readPendingVerification()
   const {
     handleSubmit,
     setValue,
@@ -97,6 +97,7 @@ const dataHandle = async (data: OtpForm) => {
       email,
     }
 
+    savePendingVerification(email)
     await dispatch(veirifyingOtp(verifyData)).unwrap()
 
     toast.success("OTP verified successfully!")

@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit"
 import { AUTH_Api } from "../../utils/api"
 import type {  RegisterRequest,LoginData, forgetpassDAta, Email, passData, ProfileData } from '../../utils/Validation'
 import axios from "axios"
+import { isLogoutPending } from "../../utils/customerSession"
 import type {  Resetpass, VerifyOtpRequest } from "../../utils/apiTypes"
 import type { BaseUser } from "../../utils/baseTypes"
 
@@ -13,6 +14,9 @@ type UserState = {
   error: string | null,
   google: boolean,
   isStale:boolean
+  sessionVersion: number
+  profileRequestId: string | null
+  loggingOut: boolean
 }
 
 const initialState: UserState = {
@@ -21,7 +25,10 @@ const initialState: UserState = {
   logged:false,
   error: null,
   google:false,
-  isStale:true
+  isStale:!isLogoutPending(),
+  sessionVersion: 0,
+  profileRequestId: null,
+  loggingOut: false
 }
 
 //registering user
@@ -75,6 +82,7 @@ export const veirifyingOtp = createAsyncThunk(
       );
     }
   },
+  { condition: (_, { getState }) => !(getState() as { userData: UserState }).userData.loggingOut },
 );
 
 //login user
@@ -102,6 +110,7 @@ export const Loginuser = createAsyncThunk(
       );
     }
   },
+  { condition: (_, { getState }) => !(getState() as { userData: UserState }).userData.loggingOut },
 );
 
 
@@ -128,6 +137,11 @@ async (_, { rejectWithValue }) => {
       "Get profile failed. Please try again."
     );
   }
+}, {
+  condition: (_, { getState }) => {
+    const { profileRequestId, loggingOut } = (getState() as { userData: UserState }).userData
+    return !profileRequestId && !loggingOut && !isLogoutPending()
+  },
 }
 );
 
@@ -155,7 +169,7 @@ async (_, { rejectWithValue }) => {
       "Get profile failed. Please try again."
     );
   }
-}
+}, { condition: (_, { getState }) => !(getState() as { userData: UserState }).userData.loggingOut }
 );
 
 
@@ -326,6 +340,7 @@ const userSlice = createSlice({
         state.loading = false
         state.logged = true
         state.user = action.payload
+        state.isStale = false
       })
 
       .addCase(veirifyingOtp.rejected, (state, action) => {
@@ -343,6 +358,7 @@ const userSlice = createSlice({
         state.loading = false
         state.logged = true
         state.user = action.payload
+        state.isStale = false
       })
 
       .addCase(Loginuser.rejected, (state, action) => {
@@ -351,12 +367,14 @@ const userSlice = createSlice({
       })
 
       //get ptofile
-        .addCase(UserProfile.pending, (state) => {
+        .addCase(UserProfile.pending, (state, action) => {
+        state.profileRequestId = action.meta.requestId
         state.loading = true
         state.error = null
       })
 
       .addCase(UserProfile.fulfilled, (state, action) => {
+        state.profileRequestId = null
         state.loading = false
         state.logged = true
        state.google = !!action.payload.googleId
@@ -365,6 +383,7 @@ const userSlice = createSlice({
       })
 
      .addCase(UserProfile.rejected, (state, action) => {
+  state.profileRequestId = null;
   state.loading = false;
   state.logged = false;
   state.user = null;
@@ -375,16 +394,19 @@ const userSlice = createSlice({
       //logout
 
         .addCase(logout.pending, (state) => {
+        state.loggingOut = true
         state.loading = true
         state.error = null
       })
 
       .addCase(logout.fulfilled, (state) => {
+        state.loggingOut = false
         state.loading = false
         state.logged = false
       })
 
       .addCase(logout.rejected, (state, action) => {
+        state.loggingOut = false
         state.loading = false
         state.error = action.payload as string
       })

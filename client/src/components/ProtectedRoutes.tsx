@@ -26,3 +26,11 @@ export const PaymentRoutes = ()=>{
   return <Outlet />;
 }
 
+
+
+export const CustomerRoutes = () => {
+  const { logged, isStale, loggingOut, sessionVersion } = useAppSelector(state => state.userData);
+  if (loggingOut || (!logged && isStale)) return <p role="status">Checking your session…</p>;
+  if (!logged) return <Navigate to="/auth/login" replace />;
+  return <Outlet key={sessionVersion} />;
+};

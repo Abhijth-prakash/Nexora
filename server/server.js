@@ -27,6 +27,7 @@ class Server {
     this.server = http.createServer(this.app);
     this.port = config.PORT;
     this.io = initializeSocket(this.server);
+    this.app.locals.disconnectCustomerSession = this.io.disconnectCustomerSession;
   }
 
 initialize() {
