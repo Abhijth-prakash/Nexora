@@ -1,3 +1,4 @@
+const { normalizePhone, phoneMessage } = require("../utils/phone");
 const mongoose = require("mongoose");
 
 const addressSchema = new mongoose.Schema(
@@ -25,6 +26,7 @@ const addressSchema = new mongoose.Schema(
       type: String,
       required: [true, "Phone number is required"],
       trim: true,
+      validate: { validator(value) { return Boolean(normalizePhone(value, this.country)); }, message: phoneMessage },
     },
 
     address: {
@@ -67,6 +69,11 @@ const addressSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+addressSchema.pre("validate", function () {
+  const phone = normalizePhone(this.phone, this.country);
+  if (phone) this.phone = phone;
+});
 
 // Find all addresses belonging to a user
 addressSchema.index({ user: 1 });

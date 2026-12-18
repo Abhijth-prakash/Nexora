@@ -2,7 +2,7 @@ interface Props {
   type: "failed" | "cancelled" | "verification";
   message: string;
   retrying: boolean;
-  onRetry: () => void;
+  onRetry?: () => void;
   onClose: () => void;
   onViewOrders?: () => void;
 }
@@ -67,7 +67,7 @@ const PaymentFailedModal = ({
             >
               Check my orders
             </button>
-          ) : (
+          ) : onRetry ? (
             <button
               onClick={onRetry}
               disabled={retrying}
@@ -75,7 +75,7 @@ const PaymentFailedModal = ({
             >
               {retrying ? "Opening payment..." : "Try again"}
             </button>
-          )}
+          ) : null}
           <button
             onClick={onClose}
             className="w-full rounded-xl bg-[#12142B]/[0.06] px-5 py-3 text-sm font-semibold text-[#12142B] transition hover:bg-[#12142B]/10"

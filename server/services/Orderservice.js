@@ -1,3 +1,4 @@
+const { normalizePhone } = require("../utils/phone");
 const escapeRegex = require("../utils/escapeRegex");
 const Cart = require("../models/Cart")
 const logger = require("../utils/logger")
@@ -20,8 +21,29 @@ const Mail = require('../utils/mail')
 const Wallet = require('../models/Wallet')
 const WalletService = require('./Walletservice')
 
-const fullOrderRefundsToWallet = order => order.paymentStatus === "paid" &&
+const fullOrderRefundsToWallet = order => ["paid", "partially_refunded"].includes(order.paymentStatus) &&
   ["wallet", "razorpay"].includes(order.paymentMethod);
+
+const toPaise = n => Math.round((n || 0) * 100);
+const recordedItemRefund = order => (order.items ?? []).reduce((total, item) =>
+  total + (item.refund?.status === "completed" ? toPaise(item.refund.amount) : 0), 0);
+const remainingRefund = order => Math.max(0,
+  toPaise(order.totalAmount) - Math.max(toPaise(order.refundedAmount), recordedItemRefund(order))
+) / 100;
+
+
+async function walletRefundTotals(user, orderIds, session) {
+  if (!orderIds.length) return new Map();
+  const query = Wallet.aggregate([
+    { $match: { user: new mongoose.Types.ObjectId(user) } },
+    { $unwind: "$transactions" },
+    { $match: { "transactions.type": "credit", "transactions.reason": "refund",
+      "transactions.order": { $in: orderIds } } },
+    { $group: { _id: "$transactions.order", amount: { $sum: "$transactions.amount" } } },
+  ]);
+  if (session) query.session(session);
+  return new Map((await query).map(credit => [String(credit._id), credit.amount]));
+}
 
 class OrderService{
 
@@ -352,6 +374,18 @@ static async releaseUserReservations(user) {
           { session }
         ))
       ) {
+        const previous = reservation.orderId && await Order.findById(reservation.orderId)
+          .select("+razorpayCreating").session(session);
+        if (previous) {
+          if (previous.razorpayCreating || previous.razorpayOrderId || previous.orderStatus !== "payment_pending") {
+            throw new ConflictError("Finish or resolve the existing payment before starting another checkout.");
+          }
+          previous.orderStatus = "cancelled";
+          previous.cancelReason = "Replaced by a new checkout";
+          previous.cancelledBy = "system";
+          previous.trackingDates.cancelled = new Date();
+          await previous.save({ session });
+        }
         for (const item of reservation.items) {
           let result;
 
@@ -468,6 +502,10 @@ static async GenerateOrder(user, data) {
       throw new NotFoundError("Address not found");
     }
 
+    if (!normalizePhone(address.phone, address.country)) {
+      throw new ValidationError("Update the delivery address with a valid phone number before checkout.");
+    }
+
     await this.releaseUserReservations(user);
 
     const checkoutData = isBuyNow
@@ -556,6 +594,10 @@ static async GenerateOrder(user, data) {
           variantId: item.variantId || null,
           quantity,
           price,
+          size: item.size ?? null,
+          name: product.name,
+          color: (item.variantId ? product.variants.id(item.variantId)?.color : product.color) ?? null,
+          image: (item.variantId ? product.variants.id(item.variantId)?.images?.[0] : null) ?? product.images?.[0] ?? null,
         });
       }
 
@@ -595,6 +637,11 @@ static async GenerateOrder(user, data) {
             user,
             items: itemsWithDiscount, 
             address: addressId,
+            deliveryAddress: {
+              fullName: address.fullName, phone: normalizePhone(address.phone, address.country),
+              address: address.address, city: address.city, state: address.state,
+              zipCode: address.zipCode, country: address.country,
+            },
             totalAmount: summary.finalAmount,
             coupon: summary.coupon?._id || null,
             paymentStatus: "pending",
@@ -802,8 +849,15 @@ static async getOrders(user, page = 1, search = "", filters) {
       Order.countDocuments(query),
     ]);
 
+    // Historical order fields can disagree with completed wallet credits.
+    const cancelled = orders.filter(order => order.orderStatus === "cancelled" ||
+      order.items.some(item => item.status === "cancelled"));
+    const refundTotals = await walletRefundTotals(user, cancelled.map(order => order._id));
     return {
-      orders,
+      orders: orders.map(order => {
+        const walletRefundedAmount = refundTotals.get(String(order._id));
+        return walletRefundedAmount === undefined ? order : { ...order.toObject({ virtuals: true }), walletRefundedAmount };
+      }),
       currentPage,
       totalPages: Math.ceil(totalOrders / limit),
       totalOrders,
@@ -947,13 +1001,14 @@ static cancellationEligibility(order) {
     eligible,
     reason: eligible ? null : order.orderStatus === "cancelled"
       ? "Order is already cancelled" : `Order cannot be cancelled once it is ${order.orderStatus}`,
-    refund: eligible && fullOrderRefundsToWallet(order) ? { method: "wallet", amount: order.totalAmount } : null,
+    refund: eligible && fullOrderRefundsToWallet(order) && remainingRefund(order) > 0
+      ? { method: "wallet", amount: remainingRefund(order) } : null,
   };
 }
 
 static async cancellationOrder(userId, orderId) {
   const order = await Order.findOne({ _id: orderId, user: userId })
-    .select("items.product orderStatus paymentStatus paymentMethod totalAmount createdAt")
+    .select("items.product items.refund refundedAmount orderStatus paymentStatus paymentMethod totalAmount createdAt")
     .populate("items.product", "name").lean();
   if (!order) throw new NotFoundError("Order not found");
   return order;
@@ -997,7 +1052,7 @@ static async cancelOrder(user, data, { source, expected } = {}) {
       );
 
       if (reservation) {
-        const stockOps = order.items.map((item) =>
+        const stockOps = order.items.filter(item => item.status === "active").map((item) =>
           item.variantId
             ? {
                 updateOne: {
@@ -1013,29 +1068,25 @@ static async cancelOrder(user, data, { source, expected } = {}) {
                 },
               }
         );
-        await Product.bulkWrite(stockOps, { session });
+        if (stockOps.length) await Product.bulkWrite(stockOps, { session });
       }
 
       // 2. Refund to wallet (only if already paid via wallet/razorpay)
-      if (fullOrderRefundsToWallet(order)) {
-        const credited = await WalletService.creditRefund({
-          userId: order.user,
-          orderId: order._id,
-          amount: order.totalAmount,
-          session,
-        });
-
-        if (!credited) {
-          throw new ConflictError("Refund for this order was already processed");
+      if (eligibility.refund) {
+        const credits = await walletRefundTotals(order.user, [order._id], session);
+        const alreadyCredited = credits.get(String(order._id)) ?? 0;
+        const amount = Math.min(eligibility.refund.amount,
+          Math.max(0, toPaise(order.totalAmount) - toPaise(alreadyCredited)) / 100);
+        if (expected && expected.refund?.amount !== amount) {
+          throw new ConflictError("The order terms changed. Request a new cancellation confirmation.");
         }
-
+        if (amount > 0) {
+          const credited = await WalletService.creditRefund({ userId: order.user, orderId: order._id, amount, session });
+          if (!credited) throw new ConflictError("Refund for this order was already processed");
+          order.cancelRefund = { amount, status: "completed", method: "wallet", refundedAt: new Date() };
+        }
         order.paymentStatus = "refunded";
-        order.cancelRefund = {
-          amount: order.totalAmount,
-          status: "completed",
-          method: "wallet",
-          refundedAt: new Date(),
-        };
+        order.refundedAmount = order.totalAmount;
       }
 
       // 3. Mark order cancelled
@@ -1089,7 +1140,6 @@ static async cancelOrderItem(user, data) {
       throw new ValidationError("Cancel reason is required");
     }
 
-    const toPaise = (n) => Math.round((n || 0) * 100);
     let result;
     let stockChange;
 
@@ -1164,7 +1214,9 @@ static async cancelOrderItem(user, data) {
       if (needsRefund) {
         refundAmount = item.finalAmount;
 
-        const newRefunded = toPaise(order.refundedAmount) + toPaise(refundAmount);
+        const credits = await walletRefundTotals(order.user, [order._id], session);
+        const newRefunded = Math.max(toPaise(order.refundedAmount), recordedItemRefund(order),
+          toPaise(credits.get(String(order._id)))) + toPaise(refundAmount);
         if (newRefunded > toPaise(order.totalAmount)) {
           throw new ConflictError("Refund exceeds the amount paid for this order");
         }

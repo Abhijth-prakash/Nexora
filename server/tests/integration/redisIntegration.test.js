@@ -158,7 +158,7 @@ describeRedis("Redis cache and reservation integration", () => {
   async function buyer() {
     const user = new mongoose.Types.ObjectId();
     const address = await Address.create({
-      user, fullName: "Fixture Buyer", phone: "0000000000", address: "Fixture Street",
+      user, fullName: "Fixture Buyer", phone: "9876543210", address: "Fixture Street",
       country: "India", city: "Fixture", state: "Fixture", zipCode: "123456",
     });
     return {

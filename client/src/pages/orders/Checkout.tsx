@@ -1,5 +1,5 @@
 import { ListSkeleton } from "../../loading/skeleton"
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
@@ -14,7 +14,7 @@ import { getCart, getCoupons } from "../../redux/features/cartSlice";
 import { ADDRESS_LIMIT, getAddress } from "../../redux/features/addressSlice";
 import AddressForm from "../Address/AddressForm";
 import type { AddressFormData } from "../../utils/Validation";
-import { clearAddressDraft, deliveryAddressId, readAddressDraft, readCheckoutHistoryState, saveAddressDraft } from "../../utils/checkoutAddressDraft";
+import { checkoutCouponContext, getCheckoutCoupon, setCheckoutCoupon, isInvalidCheckoutCoupon, clearAddressDraft, deliveryAddressId, readAddressDraft, readCheckoutHistoryState, saveAddressDraft } from "../../utils/checkoutAddressDraft";
 import type { BaseAddress } from "../../utils/baseTypes";
 
 const Checkout = () => {
@@ -29,8 +29,14 @@ const Checkout = () => {
   const isBuyNow = Boolean(checkout?.isBuyNow);
   const buyNowItem = checkout?.buyNowItem;
   // "" means "no coupon" and is sent to the server explicitly
-  const [couponOverride, setAppliedCouponId] = useState<string>();
-  const appliedCouponId = couponOverride ?? checkout?.couponId ?? "";
+  const couponContext = checkoutCouponContext(buyNowItem);
+  const [couponOverride, selectCoupon] = useState<{ context: string; id: string }>();
+  const appliedCouponId = (couponOverride?.context === couponContext ? couponOverride.id : undefined)
+    ?? getCheckoutCoupon(couponContext) ?? checkout?.couponId ?? "";
+  const setAppliedCouponId = (id: string) => {
+    setCheckoutCoupon(couponContext, id);
+    selectCoupon({ context: couponContext, id });
+  };
 
   const {
     subtotal,
@@ -112,20 +118,24 @@ const Checkout = () => {
   const quantity = buyNowItem?.quantity;
 
   useEffect(() => {
-    if (isBuyNow && productId) {
-      dispatch(
-        getOrderSummary({
-          couponId: appliedCouponId,
-          isBuyNow: true,
-          buyNowItem: { productId, variantId, size, quantity },
-        })
-      );
-    } else {
-      dispatch(getOrderSummary(appliedCouponId));
-      dispatch(getCart());
-    }
+    const summary = isBuyNow && productId
+      ? { couponId: appliedCouponId, isBuyNow: true, buyNowItem: { productId, variantId, size, quantity } }
+      : appliedCouponId;
+    let active = true;
+    void dispatch(getOrderSummary(summary)).unwrap().catch(error => {
+      if (active && appliedCouponId && isInvalidCheckoutCoupon(error)) {
+        setCheckoutCoupon(couponContext, "");
+        selectCoupon({ context: couponContext, id: "" });
+        toast.info("The selected coupon is no longer available for this checkout.");
+      }
+    });
+    return () => { active = false; };
+  }, [dispatch, appliedCouponId, couponContext, isBuyNow, productId, variantId, size, quantity]);
+
+  useEffect(() => {
+    if (!isBuyNow) dispatch(getCart());
     dispatch(getCoupons());
-  }, [dispatch, appliedCouponId, isBuyNow, productId, variantId, size, quantity]);
+  }, [dispatch, isBuyNow]);
 
   useEffect(() => {
     if (isStale) dispatch(UserProfile());
@@ -163,14 +173,17 @@ const Checkout = () => {
   };
 
   //order placing logic
+  const placingOrder = useRef(false);
   const handlePlaceOrder = async () => {
+    if (placingOrder.current) return;
+    placingOrder.current = true;
     try {
       if (!addressesFetched || addressLoading || !selectedAddress) {
         toast.error("Please select a delivery address.");
         return;
       }
 
-      await dispatch(
+      const generated = await dispatch(
         GenerateOrder({
           addressId: selectedAddress,
           couponId: appliedCouponId,
@@ -188,11 +201,14 @@ const Checkout = () => {
       ).unwrap();
 
       clearAddressDraft();
-      navigate("/users/payment");
+      navigate(`/users/payment?orderId=${encodeURIComponent(generated.orderId)}`);
     } catch (error) {
+      if (appliedCouponId && isInvalidCheckoutCoupon(error)) setAppliedCouponId("");
       toast.error(
         typeof error === "string" ? error : "Failed to verify checkout."
       );
+    } finally {
+      placingOrder.current = false;
     }
   };
 

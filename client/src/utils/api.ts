@@ -282,6 +282,13 @@ export const CartApi = {
 
 
 
+// Confirmations use the existing populated order query, which returns an array.
+function confirmedOrder<T>(response: ApiResponse<T | T[]>): ApiResponse<T> {
+  const data = Array.isArray(response.data) ? response.data[0] : response.data
+  if (!data) throw new Error("Confirmed order details are unavailable.")
+  return { ...response, data }
+}
+
 //orderAPi
 export const orderApi = {
   //stock validation
@@ -378,11 +385,11 @@ verifyPayment: async (payload: {
   paymentMethod:string;
   orderId:string
 }): Promise<ApiResponse<verifyPaymentResponse>> => {
-  const response = await ClientApi.post<ApiResponse<verifyPaymentResponse>>(
+  const response = await ClientApi.post<ApiResponse<verifyPaymentResponse | verifyPaymentResponse[]>>(
     "/users/order/razorpay/verifypayment", 
     payload
   );
-  return response.data;
+  return confirmedOrder(response.data);
 },
 
 recordPaymentFailure: async (payload: {
@@ -423,12 +430,12 @@ verifyCodOtp: async (
   orderId: string,
   otp: string
 ): Promise<ApiResponse<codOtpVeirfyResponse>> => {
-  const response = await ClientApi.post<ApiResponse<codOtpVeirfyResponse>>(
+  const response = await ClientApi.post<ApiResponse<codOtpVeirfyResponse | codOtpVeirfyResponse[]>>(
     "/users/order/cod/veirfyOtp",
     { orderId, otp }
   );
 
-  return response.data;
+  return confirmedOrder(response.data);
 },
 getOrders: async (
   page: number = 1,
@@ -476,11 +483,11 @@ cancelOrderItem: async (
 payByWallet: async (
   orderId: string
 ): Promise<ApiResponse<payBywalletRespponse>> => {
-  const response = await ClientApi.post<ApiResponse<payBywalletRespponse>>(
+  const response = await ClientApi.post<ApiResponse<payBywalletRespponse | payBywalletRespponse[]>>(
     `/users/order/${orderId}/pay-wallet`
   );
 
-  return response.data;
+  return confirmedOrder(response.data);
 },
 
 generateReturn: async (

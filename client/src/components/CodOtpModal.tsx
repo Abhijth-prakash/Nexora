@@ -1,3 +1,4 @@
+import { clearPaidOrderCoupon } from "../utils/checkoutAddressDraft";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -64,13 +65,14 @@ const CodOtpModal = ({ orderId, email, onClose }: Props) => {
   // Verify OTP
   const onVerify = async (otp: string) => {
     try {
-      await dispatch(
+      const paidOrder = await dispatch(
         verifyCodOtp({
           otp,
           orderId,
         })
       ).unwrap();
 
+      clearPaidOrderCoupon(paidOrder);
       toast.success("COD order confirmed successfully!");
 
       onClose();

@@ -1,4 +1,4 @@
-import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
+import { checkoutHistoryState, getCheckoutCoupon, setCheckoutCoupon, isInvalidCheckoutCoupon } from "../../utils/checkoutAddressDraft"
 import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -34,6 +34,7 @@ const Cart = () => {
     finalAmount,
     discount,
     errors,
+    coupon: validatedCouponId,
   } = useAppSelector((state) => state.cartData);
 
   const { logged, isStale } = useAppSelector(
@@ -48,9 +49,7 @@ const Cart = () => {
   const [clearingCart, setClearingCart] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
 
-  const [appliedCouponId, setAppliedCouponId] = useState<string | null>(
-    null
-  );
+  const [appliedCouponId, setAppliedCouponId] = useState<string | null>(null);
 
   const [applyingCouponId, setApplyingCouponId] = useState<string | null>(
     null
@@ -99,6 +98,29 @@ const Cart = () => {
         0
       );
 
+  const [validatedCartKey, setValidatedCartKey] = useState<string>();
+  const cartKey = JSON.stringify([subtotal, cartItems?.map(item => [item._id, item.quantity]) ?? []]);
+  useEffect(() => {
+    if (!logged) {
+      setAppliedCouponId(null);
+      return;
+    }
+    const couponID = getCheckoutCoupon("cart");
+    if (!couponID || !cartItems?.length) return;
+    let active = true;
+    void dispatch(validateCoupon({ couponID, subtotal: 0, category: [] })).unwrap().then(() => {
+      if (active && getCheckoutCoupon("cart") === couponID) {
+        setAppliedCouponId(couponID);
+        setValidatedCartKey(cartKey);
+      }
+    }, error => {
+      if (!active || getCheckoutCoupon("cart") !== couponID) return;
+      setAppliedCouponId(null);
+      if (isInvalidCheckoutCoupon(error)) setCheckoutCoupon("cart", "");
+    });
+    return () => { active = false; };
+  }, [dispatch, logged, cartKey, subtotal]); // cartKey tracks the items without refetching on Redux reference changes
+
   // Available coupons
   const availableCoupons: any[] = Array.isArray(coupons)
     ? coupons
@@ -110,7 +132,7 @@ const Cart = () => {
     (item: any) => (item._id ?? item.id) === appliedCouponId
   );
 
-  const isCouponApplied = Boolean(appliedCouponId && appliedCoupon);
+  const isCouponApplied = Boolean(logged && validatedCartKey === cartKey && appliedCouponId === validatedCouponId && appliedCoupon);
 
   // Price formatter
   const formatPrice = (amount: number) =>
@@ -176,6 +198,8 @@ const Cart = () => {
         })
       ).unwrap();
 
+      setValidatedCartKey(cartKey);
+      setCheckoutCoupon("cart", couponId);
       setAppliedCouponId(couponId);
 
       toast.success(
@@ -194,6 +218,7 @@ const Cart = () => {
 
   // Remove coupon
   const cancelCoupon = () => {
+    setCheckoutCoupon("cart", "");
     setAppliedCouponId(null);
     toast.info("Coupon removed.");
   };
@@ -219,9 +244,11 @@ const Cart = () => {
     setUpdatingId(itemId);
 
     try {
-      await dispatch(
-        updateCartItem({ itemId, quantity })
-      ).unwrap();
+      const updated = await dispatch(updateCartItem({ itemId, quantity })).unwrap();
+      if (!updated.items.length) {
+        setCheckoutCoupon("cart", "");
+        setAppliedCouponId(null);
+      }
     } catch (err) {
       toast.error(
         typeof err === "string" ? err : "Could not update cart"
@@ -244,6 +271,7 @@ const Cart = () => {
         dispatch(setGuestItems([]));
       }
 
+      setCheckoutCoupon("cart", "");
       setAppliedCouponId(null);
       setShowClearModal(false);
 
@@ -274,7 +302,7 @@ const Cart = () => {
       await dispatch(validateCart()).unwrap();
 
       navigate("/users/Checkout", {
-        state: appliedCouponId
+        state: isCouponApplied && appliedCouponId
           ? checkoutHistoryState({ couponId: appliedCouponId })
           : null,
       });

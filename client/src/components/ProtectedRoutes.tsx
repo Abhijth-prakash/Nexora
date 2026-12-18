@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../redux/hooks";
 
 export const ProtectedRoutes = () => {
@@ -16,17 +16,14 @@ export const ProtectedRoutes = () => {
 
 
 
-export const PaymentRoutes = ()=>{
-  const {orderId}= useAppSelector(state=> state.orderData)
-
-
-  if(!orderId){
-    return <Navigate to="/" replace />;
-  }
-  return <Outlet />;
-}
-
-
+export const PaymentRoutes = () => {
+  const { orderId, orderDetails } = useAppSelector(state => state.orderData);
+  const [params] = useSearchParams();
+  const { pathname } = useLocation();
+  const confirming = pathname.toLowerCase().replace(/\/$/, "") === "/users/payment/sucess";
+  const allowed = confirming ? Boolean(orderDetails) : Boolean(orderId || params.get("orderId"));
+  return allowed ? <Outlet /> : <Navigate to="/" replace />;
+};
 
 export const CustomerRoutes = () => {
   const { logged, isStale, loggingOut, sessionVersion } = useAppSelector(state => state.userData);

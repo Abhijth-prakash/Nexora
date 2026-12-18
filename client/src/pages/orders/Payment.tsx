@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
   createRazorpayment,
   sendCodOtp,
   verifyPayment,
   payByWallet,
-  recordPaymentFailure,
+  setConfirmedOrder,
 } from "../../redux/features/orderSlice";
 import { markWalletStale } from "../../redux/features/walletSlice";
 import CodOtpModal from "../../components/CodOtpModal";
 import PaymentFailedModal from '../../components/PaymentFailedModal'
 import { toast } from "react-toastify";
-import OrderSuccess from "../../components/OrderSuccess";
+import PaymentOrderSummary from "../../components/PaymentOrderSummary";
+import { Skeleton } from "../../loading/skeleton";
+import { orderApi } from "../../utils/api";
+import type { Baseorder } from "../../utils/baseTypes";
+import type { PaymentStatusResponse } from "../../utils/apiTypes";
+import { normalizePhone } from "../../utils/phone";
+import { clearPaidOrderCoupon } from "../../utils/checkoutAddressDraft";
 import { getCart } from "../../redux/features/cartSlice";
 
 // how long the success animation plays before moving to the success page
@@ -44,6 +50,8 @@ interface RazorpayOptions {
   currency: string;
   name: string;
   order_id: string;
+  prefill?: { contact: string };
+  retry?: { enabled: boolean };
   handler: (response: RazorpaySuccessResponse) => void | Promise<void>;
   modal?: {
     ondismiss?: () => void;
@@ -68,6 +76,7 @@ declare global {
 type FailureInfo = {
   type: "failed" | "cancelled" | "verification";
   message: string;
+  retryAllowed?: boolean;
 };
 
 const Payment = () => {
@@ -76,152 +85,141 @@ const Payment = () => {
 
   const [cod, setCod] = useState(false);
 
-  const { orderId } = useAppSelector((state) => state.orderData);
-  const [success] = useState(false);
+  const [params] = useSearchParams();
+  const storedOrderId = useAppSelector(state => state.orderData.orderId);
+  const orderId = params.get("orderId") ?? storedOrderId;
+  const [payment, setPayment] = useState<PaymentStatusResponse | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [codLoading, setCodLoading] = useState(false);
   const [walletStatus, setWalletStatus] = useState<"idle" | "loading" | "success">("idle");
   const [failure, setFailure] = useState<FailureInfo | null>(null);
   const [razorpayLoading, setRazorpayLoading] = useState(false);
-
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // true once Razorpay's payment.failed event has fired for the current attempt
-  const failedRef = useRef(false);
+  const paymentBusy = useRef(false);
+  const attempt = useRef(0);
+  const checkoutInstance = useRef<RazorpayInstance | null>(null);
+  const currentPayment = payment?.order._id === orderId ? payment : null;
+  const address = currentPayment?.order.deliveryAddress ??
+    (currentPayment && typeof currentPayment.order.address === "object" ? currentPayment.order.address : null);
+  const razorpayStarted = Boolean(currentPayment?.razorpayOrderId);
+  const phone = address && normalizePhone(address.phone, address.country);
+  const canPay = Boolean(currentPayment?.reservationValid && currentPayment.retrySafe !== false &&
+    currentPayment.orderStatus === "payment_pending" && phone);
 
-  // clear the pending redirect if the user leaves this page some other way
   useEffect(() => {
+    let active = true;
+    setLoadError(false);
+    if (orderId) void orderApi.getPaymentStatus(orderId).then(
+      response => { if (active) setPayment(response.data); },
+      () => { if (active) setLoadError(true); },
+    );
     return () => {
+      active = false;
+      attempt.current += 1;
+      paymentBusy.current = false;
+      checkoutInstance.current?.close();
+      checkoutInstance.current = null;
       if (redirectTimer.current) clearTimeout(redirectTimer.current);
     };
-  }, []);
+  }, [orderId]);
 
-  // razorpay page open function
-  const handleRazorpay = async () => {
-    if (!orderId) {
-      toast.error("Order ID is missing");
-      return;
-    }
-    if (razorpayLoading) return;
-
+  const finishPayment = (order: Baseorder) => {
     setFailure(null);
-    failedRef.current = false;
+    clearPaidOrderCoupon(order);
+    dispatch(setConfirmedOrder(order));
+    navigate("/users/payment/sucess", { replace: true });
+    dispatch(getCart());
+  };
+
+  const handleRazorpay = async () => {
+    if (!orderId || !canPay || paymentBusy.current) return;
+    paymentBusy.current = true;
+    const id = ++attempt.current;
+    const isCurrent = () => attempt.current === id;
+    let phase: "opening" | "open" | "checking" | "verifying" | "closed" | "done" = "opening";
+    setFailure(null);
     setRazorpayLoading(true);
 
+    const settle = (next: FailureInfo) => {
+      if (!isCurrent()) return;
+      phase = "closed";
+      paymentBusy.current = false;
+      setRazorpayLoading(false);
+      setFailure(next);
+    };
+
+    const reconcile = async (next: FailureInfo) => {
+      try {
+        const { data } = await orderApi.getPaymentStatus(orderId);
+        if (!isCurrent() || phase !== "checking") return;
+        setPayment(next.type === "verification" && !data.isPaid ? { ...data, retrySafe: false } : data);
+        if (data.isPaid) {
+          phase = "done";
+          finishPayment(data.order);
+          return;
+        }
+        const retryAllowed = data.reservationValid && data.retrySafe !== false && next.type !== "verification";
+        settle({ ...next, retryAllowed, message: !data.reservationValid
+          ? "The stock reservation expired. Return to checkout to try again." : next.message });
+      } catch {
+        if (!isCurrent() || phase !== "checking") return;
+        setPayment(null);
+        settle({ type: "verification", message: "We could not confirm the payment status. Check your orders before paying again." });
+      }
+    };
     try {
-      const paymentData = await dispatch(createRazorpayment(orderId)).unwrap();
-
-      if (!window.Razorpay) {
-        setFailure({
-          type: "failed",
-          message: "Razorpay failed to load. Please refresh the page and try again.",
-        });
-        setRazorpayLoading(false);
+      if (!window.Razorpay) throw new Error("Checkout unavailable");
+      const data = await dispatch(createRazorpayment(orderId)).unwrap();
+      if (!isCurrent()) return;
+      if (data.isPaid) {
+        phase = "checking";
+        void reconcile({ type: "verification", message: "Check your orders for payment confirmation." });
         return;
       }
+      if (!data.keyId || !data.razorpayOrderId || !data.amount || !data.currency) throw new Error("Payment details unavailable");
 
-      if (
-        !paymentData.keyId ||
-        !paymentData.razorpayOrderId ||
-        !paymentData.amount ||
-        !paymentData.currency
-      ) {
-        setFailure({
-          type: "failed",
-          message: "Payment details are missing. Please try again.",
-        });
-        setRazorpayLoading(false);
-        return;
-      }
-
-      const options: RazorpayOptions = {
-        key: paymentData.keyId,
-        amount: paymentData.amount,
-        currency: paymentData.currency,
-        name: "Nexora",
-        order_id: paymentData.razorpayOrderId,
-
-        handler: async (response: RazorpaySuccessResponse) => {
+      setPayment(previous => previous ? { ...previous, razorpayOrderId: data.razorpayOrderId } : previous);
+      const instance = new window.Razorpay({
+        key: data.keyId, amount: data.amount, currency: data.currency, name: "Nexora",
+        order_id: data.razorpayOrderId,
+        prefill: { contact: phone || "" },
+        retry: { enabled: false },
+        handler: async response => {
+          if (!isCurrent() || (phase !== "open" && phase !== "checking" && phase !== "closed")) return;
+          phase = "verifying";
+          paymentBusy.current = true;
+          setFailure(null);
+          setRazorpayLoading(true);
           try {
-            await dispatch(
-              verifyPayment({
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_signature: response.razorpay_signature,
-                paymentMethod: "razorpay",
-                orderId,
-              })
-            ).unwrap();
-
-            navigate("/users/payment/sucess");
-            dispatch(getCart());
-          } catch (error) {
-            console.error("Payment verification failed:", error);
-            setFailure({
-              type: "verification",
-              message:
-                "If money was deducted, your order will be confirmed or refunded shortly. Please check your orders before paying again.",
-            });
-          } finally {
-            setRazorpayLoading(false);
+            const confirmed = await dispatch(verifyPayment({ ...response, paymentMethod: "razorpay", orderId })).unwrap();
+            if (!isCurrent()) return;
+            phase = "done";
+            finishPayment(confirmed);
+          } catch {
+            if (!isCurrent()) return;
+            phase = "checking";
+            void reconcile({ type: "verification", message: "Check your orders before attempting another payment." });
           }
         },
-
-        modal: {
-          ondismiss: () => {
-            setRazorpayLoading(false);
-            // if we closed it ourselves after a failure, keep the failure message
-            if (failedRef.current) return;
-            setFailure({
-              type: "cancelled",
-              message: "You closed the payment window before completing the payment.",
-            });
-          },
-        },
-      };
-
-      const razorpay = new window.Razorpay(options);
-
-      razorpay.on("payment.failed", (response: RazorpayFailureResponse) => {
-        console.error("Payment failed:", response.error);
-        failedRef.current = true;
-
-        setFailure({
-          type: "failed",
-          message:
-            response.error.description ||
-            "Your payment could not be completed. No money has been deducted.",
-        });
-        // close Razorpay's checkout so our modal is visible
-        razorpay.close();
-
-        // tell the server this payment attempt failed.
-        // fire-and-forget: a failure here must not break the page
-        dispatch(
-          recordPaymentFailure({
-            orderId: orderId ?? undefined,
-            razorpayOrderId:
-              response.error.metadata?.order_id ?? paymentData.razorpayOrderId,
-            razorpayPaymentId: response.error.metadata?.payment_id,
-            error: {
-              code: response.error.code,
-              description: response.error.description,
-              reason: response.error.reason,
-            },
-          })
-        )
-          .unwrap()
-          .catch((err) =>
-            console.error("Failed to record payment failure:", err)
-          );
+        modal: { ondismiss: () => {
+          if (!isCurrent() || phase !== "open") return;
+          phase = "checking";
+          void reconcile({ type: "cancelled", message: "You closed the payment window." });
+        } },
       });
-
-      razorpay.open();
-    } catch (error) {
-      console.error("Razorpay initialization failed:", error);
-      setFailure({
-        type: "failed",
-        message: "Unable to start the payment. Please try again.",
+      checkoutInstance.current = instance;
+      instance.on("payment.failed", () => {
+        if (!isCurrent() || phase !== "open") return;
+        phase = "checking";
+        instance.close();
+        void reconcile({ type: "failed", message: "Razorpay reported an unsuccessful payment attempt." });
       });
-      setRazorpayLoading(false);
+      phase = "open";
+      instance.open();
+    } catch {
+      if (!isCurrent()) return;
+      phase = "checking";
+      void reconcile({ type: "failed", message: "Unable to open the payment window." });
     }
   };
 
@@ -231,12 +229,13 @@ const Payment = () => {
       toast.error("Order ID is missing");
       return;
     }
-    if (walletStatus !== "idle") return;
+    if (!canPay || razorpayStarted || paymentBusy.current) return;
+    paymentBusy.current = true;
 
     setFailure(null);
     setWalletStatus("loading");
     try {
-      await dispatch(payByWallet(orderId)).unwrap();
+      const confirmed = await dispatch(payByWallet(orderId)).unwrap();
 
       setWalletStatus("success");
       dispatch(markWalletStale());
@@ -245,11 +244,10 @@ const Payment = () => {
       // getCart runs after navigating (same as the Razorpay flow) so a cleared
       // cart can't redirect the user away while the animation is playing.
       redirectTimer.current = setTimeout(() => {
-        navigate("/users/payment/sucess");
-        dispatch(getCart());
+        finishPayment(confirmed);
       }, WALLET_SUCCESS_DELAY);
     } catch (error) {
-      console.error("Wallet payment failed:", error);
+      paymentBusy.current = false;
       setWalletStatus("idle");
       toast.error(
         typeof error === "string" ? error : "Wallet payment failed. Please try again."
@@ -258,15 +256,17 @@ const Payment = () => {
   };
 
   const handleCod = async () => {
-    if (!orderId || codLoading) return;
+    if (!orderId || !canPay || razorpayStarted || paymentBusy.current) return;
+    paymentBusy.current = true;
 
     setFailure(null);
     setCodLoading(true);
     try {
       await dispatch(sendCodOtp(orderId)).unwrap();
       setCod(true);
-    } catch (err) {
-      console.error(err);
+    } catch {
+      paymentBusy.current = false;
+      toast.error("Unable to start cash on delivery verification.");
     } finally {
       setCodLoading(false);
     }
@@ -274,6 +274,7 @@ const Payment = () => {
 
   // closing cod otp
   const onCLose = () => {
+    paymentBusy.current = false;
     setCod(false);
   };
 
@@ -322,6 +323,23 @@ const Payment = () => {
           </p>
         </div>
 
+        {currentPayment ? <PaymentOrderSummary order={currentPayment.order} />
+          : orderId && !loadError ? <Skeleton className="mb-6 h-48 rounded-3xl" />
+            : <p role="alert" className="mb-4">Order information is unavailable.{" "}
+              <Link to="/users/Checkout" className="underline">Return to checkout</Link>.
+            </p>}
+        {currentPayment && !canPay && <p role="status" className="mb-4">
+          {currentPayment.isPaid ? "Payment is already complete."
+            : !currentPayment.reservationValid ? "This order is no longer payable. Return to checkout to place a new order."
+              : !phone ? "Update the delivery address phone number before paying."
+                : "Payment status is uncertain. Check your orders before paying again."}
+          {(!currentPayment.reservationValid || !phone) && !currentPayment.isPaid && <>{" "}
+            <Link to="/users/Checkout" className="underline">Return to checkout</Link>.
+          </>}
+        </p>}
+        {razorpayStarted && canPay && <p className="mb-3 text-sm text-slate-600">
+          Resume Razorpay for this reservation.
+        </p>}
         {/* Primary: online payment */}
         <div className="relative overflow-hidden rounded-[28px] bg-[#12142B] p-6 text-white shadow-[0_24px_60px_-20px_rgba(18,20,43,0.55)] sm:p-7">
           <div
@@ -373,7 +391,7 @@ const Payment = () => {
 
             <button
               onClick={handleRazorpay}
-              disabled={walletStatus !== "idle" || razorpayLoading}
+              disabled={!canPay || walletStatus !== "idle" || razorpayLoading || codLoading || cod}
               className="group mt-7 flex w-full items-center justify-between rounded-2xl bg-white px-5 py-4 text-[15px] font-semibold text-[#12142B] transition hover:bg-[#F1EEFF] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9B2FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#12142B] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <span>{razorpayLoading ? "Opening payment..." : "Pay with Razorpay"}</span>
@@ -424,7 +442,7 @@ const Payment = () => {
 
           <button
             onClick={handleWallet}
-            disabled={walletStatus !== "idle"}
+            disabled={razorpayStarted || !canPay || walletStatus !== "idle" || razorpayLoading || codLoading || cod}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#12142B]/[0.06] px-5 py-3 text-sm font-semibold text-[#12142B] transition hover:bg-[#12142B] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12142B] focus-visible:ring-offset-2 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#12142B]/[0.06] disabled:hover:text-[#12142B]"
           >
             Pay with wallet
@@ -460,7 +478,7 @@ const Payment = () => {
 
           <button
             onClick={handleCod}
-            disabled={codLoading || walletStatus !== "idle"}
+            disabled={razorpayStarted || !canPay || codLoading || walletStatus !== "idle" || razorpayLoading || cod}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#12142B]/[0.06] px-5 py-3 text-sm font-semibold text-[#12142B] transition hover:bg-[#12142B] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12142B] focus-visible:ring-offset-2 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#12142B]/[0.06] disabled:hover:text-[#12142B]"
           >
             {codLoading && (
@@ -508,7 +526,6 @@ const Payment = () => {
         </p>
       </div>
 
-      {success && <OrderSuccess></OrderSuccess>}
 
       {cod && orderId && (
         <CodOtpModal orderId={orderId} onClose={onCLose} email=""></CodOtpModal>
@@ -520,7 +537,7 @@ const Payment = () => {
           type={failure.type}
           message={failure.message}
           retrying={razorpayLoading}
-          onRetry={handleRazorpay}
+          onRetry={failure.retryAllowed ? handleRazorpay : undefined}
           onClose={() => setFailure(null)}
           onViewOrders={() => navigate("/users/orders")}
         />

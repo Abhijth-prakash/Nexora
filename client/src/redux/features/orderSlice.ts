@@ -20,6 +20,7 @@ export type PaymentFailureInfo = {
 export type orderType = {
   loading: boolean;
   ordererrors: string | null;
+  summaryRequestId: string | null;
   subtotal: number;
   discount: number;
   finalAmount: number;
@@ -53,6 +54,7 @@ export type orderType = {
 const initialState:orderType = {
     loading:false,
     ordererrors:null,
+    summaryRequestId: null,
     coupon:null,
     discount:0,
     finalAmount:0,
@@ -518,6 +520,10 @@ const orderSlice = createSlice({
         clearOrderErrors: (state) => {
             state.ordererrors = null
         },
+        setConfirmedOrder: (state, action: PayloadAction<Baseorder>) => {
+            state.orderId = action.payload._id
+            state.orderDetails = action.payload
+        },
         setPaymentFailure: (state, action: PayloadAction<PaymentFailureInfo>) => {
             state.paymentFailure = action.payload
         },
@@ -541,11 +547,14 @@ const orderSlice = createSlice({
         })
 
         //orderSummary
-        .addCase(getOrderSummary.pending,(state)=>{
+        .addCase(getOrderSummary.pending,(state,action)=>{
+            state.summaryRequestId = action.meta.requestId
             state.loading = true
             state.ordererrors = null
         })
         .addCase(getOrderSummary.fulfilled,(state,action)=>{
+            if (state.summaryRequestId !== action.meta.requestId) return
+            state.summaryRequestId = null
             state.loading = false
             state.ordererrors = null
             state.coupon = action.payload.coupon ?? null
@@ -557,6 +566,8 @@ const orderSlice = createSlice({
             }
         })
         .addCase(getOrderSummary.rejected,(state,action)=>{
+            if (state.summaryRequestId !== action.meta.requestId) return
+            state.summaryRequestId = null
             state.loading = false
             state.ordererrors = action.payload as string
             // a rejected coupon must not leave a stale discount behind
@@ -703,4 +714,4 @@ const orderSlice = createSlice({
 
 export default orderSlice.reducer
 
-export const { setPage, setBuyNowItem, clearBuyNow, clearOrderErrors, setPaymentFailure, clearPaymentFailure } = orderSlice.actions
+export const { setPage, setBuyNowItem, clearBuyNow, clearOrderErrors, setConfirmedOrder, setPaymentFailure, clearPaymentFailure } = orderSlice.actions

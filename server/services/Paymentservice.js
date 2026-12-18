@@ -1,3 +1,5 @@
+const Address = require("../models/Address");
+const { normalizePhone } = require("../utils/phone");
 const Order = require("../models/Order");
 const {
   NotFoundError,
@@ -31,6 +33,11 @@ async function callRazorpay(operation) {
   }
 }
 
+function isCapturedForOrder(payment, order) {
+  return payment.status === "captured" && payment.order_id === order.razorpayOrderId &&
+    payment.currency === "INR" && payment.amount === Math.round(order.totalAmount * 100);
+}
+
 class PaymentService{
 
 
@@ -60,18 +67,28 @@ static async createCouponRedemption(order) {
 
 // mark an order as paid through Razorpay and run all the follow-up work
 static async finalizeRazorpayPayment(order, razorpayPaymentId) {
-  order.paymentStatus = "paid";
-  order.paymentMethod = "razorpay";
-  order.razorpay_payment_id = razorpayPaymentId;
-  order.orderDate = new Date();
+  const now = new Date();
+  const paid = await Order.findOneAndUpdate({
+    _id: order._id,
+    orderStatus: "payment_pending",
+    paymentStatus: { $in: ["pending", "failed"] },
+    razorpayOrderId: order.razorpayOrderId,
+  }, { $set: {
+    paymentStatus: "paid",
+    paymentMethod: "razorpay",
+    razorpay_payment_id: razorpayPaymentId,
+    orderDate: now,
+    orderStatus: "confirmed",
+    "trackingDates.confirmed": now,
+  } }, { returnDocument: "after" });
 
-
-  if (order.orderStatus === "payment_pending") {
-    order.orderStatus = "confirmed";
-    order.trackingDates.confirmed = new Date();
+  if (!paid) {
+    const existing = await Order.findById(order._id);
+    if (existing?.paymentStatus === "paid" && existing.razorpay_payment_id === razorpayPaymentId) {
+      return existing;
+    }
+    throw new ConflictError("Order can no longer accept this payment");
   }
-
-  await order.save();
 
   const reservation = await StockReservation.findOneAndDelete({
     user: order.user,
@@ -83,7 +100,8 @@ static async finalizeRazorpayPayment(order, razorpayPaymentId) {
     await CartService.deleteCart(order.user);
   }
 
-  await PaymentService.createCouponRedemption(order);
+  await PaymentService.createCouponRedemption(paid);
+  return paid;
 }
 
 // cancel an unpaid order whose stock reservation is gone
@@ -97,7 +115,12 @@ static async cancelExpiredOrder(order) {
       : "Stock reservation expired";
   order.cancelledBy = "system";
   order.trackingDates.cancelled = new Date();
-  await order.save();
+  await Order.updateOne({ _id: order._id, orderStatus: "payment_pending",
+    paymentStatus: { $in: ["pending", "failed"] },
+  }, { $set: {
+    orderStatus: order.orderStatus, cancelReason: order.cancelReason, cancelledBy: order.cancelledBy,
+    "trackingDates.cancelled": order.trackingDates.cancelled,
+  } });
 }
 
 
@@ -134,7 +157,7 @@ static async razorpayService(orderId, userId = null) {
     if (order.razorpayOrderId) {
       try {
         const payments = await callRazorpay(() => razorpay.orders.fetchPayments(order.razorpayOrderId));
-        const capturedPayment = payments.items?.find((p) => p.status === "captured");
+        const capturedPayment = payments.items?.find(payment => isCapturedForOrder(payment, order));
         if (capturedPayment) {
           await PaymentService.finalizeRazorpayPayment(order, capturedPayment.id);
 
@@ -145,8 +168,12 @@ static async razorpayService(orderId, userId = null) {
             message: "Payment already completed successfully",
           };
         }
+        if (!Array.isArray(payments.items) || payments.items.some(payment => payment.status !== "failed")) {
+          throw new ConflictError("A Razorpay payment is still being checked.");
+        }
       } catch (checkErr) {
-        logger.warn("Could not check Razorpay payments in razorpayService", { code: ErrorUtils.normalize(checkErr).code });
+        if (checkErr instanceof ConflictError) throw checkErr;
+        throw new ConflictError("Could not confirm the previous Razorpay attempt. Check your orders before retrying.");
       }
     }
 
@@ -166,6 +193,11 @@ static async razorpayService(orderId, userId = null) {
       );
     }
 
+    const address = order.deliveryAddress ?? await Address.findOne({ _id: order.address, user: order.user });
+    if (!address || !normalizePhone(address.phone, address.country)) {
+      throw new ValidationError("Update the delivery address with a valid phone number before paying.");
+    }
+
     // Reuse existing razorpayOrderId if present
     if (order.razorpayOrderId) {
       return {
@@ -178,17 +210,25 @@ static async razorpayService(orderId, userId = null) {
       };
     }
 
-    const razorpayOrder = await callRazorpay(() => razorpay.orders.create({
-      amount: Math.round(order.totalAmount * 100),
-      currency: "INR",
-      receipt: `nexora_${order._id}`,
-    }));
+    const claim = await Order.updateOne({
+      _id: order._id, razorpayOrderId: null, razorpayCreating: { $ne: true },
+      orderStatus: "payment_pending", paymentStatus: { $in: ["pending", "failed"] },
+    }, { $set: { razorpayCreating: true } });
+    if (!claim.modifiedCount) throw new ConflictError("This order's payment is already being processed.");
 
-    order.razorpayOrderId = razorpayOrder.id;
-    order.paymentMethod = "razorpay";
-    await order.save();
-
-    logger.info(`Razorpay order created: ${razorpayOrder.id}`);
+    let razorpayOrder;
+    try {
+      razorpayOrder = await callRazorpay(() => razorpay.orders.create({
+        amount: Math.round(order.totalAmount * 100),
+        currency: "INR",
+        receipt: `nexora_${order._id}`,
+      }));
+      await Order.updateOne({ _id: order._id }, {
+        $set: { razorpayOrderId: razorpayOrder.id, paymentMethod: "razorpay", razorpayCreating: false },
+      });
+    } finally {
+      if (!razorpayOrder) await Order.updateOne({ _id: order._id }, { $set: { razorpayCreating: false } });
+    }
 
     return {
       razorpayOrderId: razorpayOrder.id,
@@ -199,7 +239,7 @@ static async razorpayService(orderId, userId = null) {
       expiresAt: reservation.expiresAt,
     };
   } catch (error) {
-    logger.error("Failed to create Razorpay order", error);
+    logger.debug("Razorpay checkout could not be opened", { code: ErrorUtils.normalize(error).code });
     throw error;
   }
 }
@@ -251,8 +291,6 @@ static async verifyPayment(user, data) {
         .digest("hex");
 
       if (generated_signature !== razorpay_signature) {
-        order.paymentStatus = "failed";
-        await order.save();
         throw new ValidationError("Payment signature verification failed");
       }
     }
@@ -264,8 +302,6 @@ static async verifyPayment(user, data) {
       payment.order_id !== razorpay_order_id ||
       payment.status !== "captured"
     ) {
-      order.paymentStatus = "failed";
-      await order.save();
       throw new ValidationError(
         "Payment has not been captured"
       );
@@ -274,17 +310,13 @@ static async verifyPayment(user, data) {
     // 3. Amount verification
     const expectedAmount = Math.round(order.totalAmount * 100);
     if (payment.amount !== expectedAmount) {
-      order.paymentStatus = "failed";
-      await order.save();
       throw new ValidationError("Payment amount mismatch");
     }
 
     // Mark paid + confirm order, delete reservation, clear cart, redeem coupon
     await PaymentService.finalizeRazorpayPayment(order, razorpay_payment_id);
 
-    logger.info(
-      `Payment verified successfully: ${razorpay_payment_id}`
-    );
+    logger.info("Razorpay payment verified successfully");
 
     // Return populated order
     return await Order.getCart({
@@ -303,7 +335,7 @@ static async verifyPayment(user, data) {
 // recordPaymentFailure
 static async recordPaymentFailure(userId, data) {
   try {
-    const { orderId, razorpayOrderId, razorpayPaymentId, error } = data || {};
+    const { orderId, razorpayOrderId } = data || {};
 
     const query = { user: userId };
     if (orderId && mongoose.isValidObjectId(orderId)) {
@@ -332,7 +364,7 @@ static async recordPaymentFailure(userId, data) {
     if (effectiveRazorpayOrderId) {
       try {
         const payments = await callRazorpay(() => razorpay.orders.fetchPayments(effectiveRazorpayOrderId));
-        const captured = payments.items?.find((p) => p.status === "captured");
+        const captured = payments.items?.find(payment => isCapturedForOrder(payment, order));
         if (captured) {
           await PaymentService.finalizeRazorpayPayment(order, captured.id);
 
@@ -346,15 +378,13 @@ static async recordPaymentFailure(userId, data) {
 
     // Mark paymentStatus as failed. orderStatus stays "payment_pending" and
     // the StockReservation is kept, so the user can retry the payment
-    order.paymentStatus = "failed";
-    if (razorpayPaymentId) {
-      order.razorpay_payment_id = razorpayPaymentId;
+    const result = await Order.updateOne({
+      _id: order._id, orderStatus: "payment_pending", paymentStatus: { $in: ["pending", "failed"] },
+    }, { $set: { paymentStatus: "failed" } });
+    if (!result.matchedCount) {
+      const current = await Order.findById(order._id);
+      return { isPaid: current?.paymentStatus === "paid", orderId: order._id };
     }
-    await order.save();
-
-    logger.info(`Payment recorded as failed for order ${order._id}`, {
-      reason: error?.description || error?.reason || "Payment failed",
-    });
 
     return {
       isPaid: false,
@@ -363,7 +393,7 @@ static async recordPaymentFailure(userId, data) {
       orderId: order._id,
     };
   } catch (error) {
-    logger.error("Failed to record payment failure", error);
+    logger.debug("Razorpay failure status could not be recorded", { code: ErrorUtils.normalize(error).code });
     throw error;
   }
 }
@@ -378,7 +408,8 @@ static async getPaymentStatus(userId, orderId) {
     }
 
     const order = await Order.findOne({ _id: orderId, user: userId })
-      .populate("items.product")
+      .select("+razorpayCreating")
+      .populate("items.product", "name images color size variants")
       .populate("address")
       .populate("coupon");
 
@@ -387,10 +418,10 @@ static async getPaymentStatus(userId, orderId) {
     }
 
     // 1. If already marked paid
-    if (order.paymentStatus === "paid") {
+    if (order.orderStatus !== "payment_pending") {
       return {
-        status: "paid",
-        isPaid: true,
+        status: order.paymentStatus,
+        isPaid: order.paymentStatus === "paid",
         orderStatus: order.orderStatus,
         reservationValid: false,
         expiresAt: null,
@@ -399,12 +430,16 @@ static async getPaymentStatus(userId, orderId) {
     }
 
     // 2. Auto-reconcile with Razorpay (Scenario 8)
+    let retrySafe = !order.razorpayCreating;
     if (order.razorpayOrderId) {
       try {
         const payments = await callRazorpay(() => razorpay.orders.fetchPayments(order.razorpayOrderId));
-        const captured = payments.items?.find((p) => p.status === "captured");
+        const captured = payments.items?.find(payment => isCapturedForOrder(payment, order));
+        retrySafe = Array.isArray(payments.items) && payments.items.every(payment => payment.status === "failed");
         if (captured) {
-          await PaymentService.finalizeRazorpayPayment(order, captured.id);
+          const paid = await PaymentService.finalizeRazorpayPayment(order, captured.id);
+          order.paymentStatus = paid.paymentStatus;
+          order.orderStatus = paid.orderStatus;
 
           logger.info(`Auto-reconciled captured payment during getPaymentStatus: ${order._id}`);
           return {
@@ -417,6 +452,7 @@ static async getPaymentStatus(userId, orderId) {
           };
         }
       } catch (err) {
+        retrySafe = false;
         logger.warn("Could not check Razorpay payments during getPaymentStatus", { code: ErrorUtils.normalize(err).code });
       }
     }
@@ -432,7 +468,7 @@ static async getPaymentStatus(userId, orderId) {
       reservation && new Date(reservation.expiresAt) > new Date()
     );
 
-    if (!isReservationValid && order.paymentStatus !== "paid") {
+    if (!isReservationValid && retrySafe && order.paymentStatus !== "paid") {
       await PaymentService.cancelExpiredOrder(order);
     }
 
@@ -441,6 +477,7 @@ static async getPaymentStatus(userId, orderId) {
       isPaid: false,
       orderStatus: order.orderStatus,
       reservationValid: isReservationValid,
+      retrySafe,
       expiresAt: isReservationValid ? reservation.expiresAt : null,
       order,
       amount: Math.round(order.totalAmount * 100),
@@ -569,7 +606,9 @@ static async verifyCodOtp(userId, data) {
         otpAttempts: { $lt: MAX_ATTEMPTS },
         otpVerified: false,
         paymentStatus: { $in: ["pending", "failed"] },
-        orderStatus: { $ne: "cancelled" },
+        razorpayOrderId: null,
+        razorpayCreating: { $ne: true },
+        orderStatus: "payment_pending",
       },
       {
         $set: {
@@ -731,7 +770,9 @@ static async PayByWallet(user, data) {
           _id: orderId,
           user,
           paymentStatus: { $in: ["pending", "failed"] },
-          orderStatus: { $ne: "cancelled" },
+          razorpayOrderId: null,
+          razorpayCreating: { $ne: true },
+          orderStatus: "payment_pending",
         },
         {
           $set: {

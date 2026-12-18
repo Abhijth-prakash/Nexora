@@ -52,7 +52,7 @@ test("normalizes supported auth and address input and bounds credentials", () =>
     fullName: "Test Customer", phone: "(415) 555-1234", address: "123 Main Street",
     city: "Example", state: "Example", country: "Canada", zipCode: "K1A 0B1", type: "Home",
   };
-  expect(validate(AddressValidation, address).phone).toBe("4155551234");
+  expect(validate(AddressValidation, address).phone).toBe("+14155551234");
   invalid(AddressValidation, { ...address, phone: "not a phone" });
   invalid(AddressValidation, { ...address, zipCode: "$@foo!" });
 });

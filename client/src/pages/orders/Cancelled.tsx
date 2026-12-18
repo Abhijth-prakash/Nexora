@@ -250,11 +250,7 @@ const Cancelled = () => {
                         order.orderStatus === "cancelled";
 
                       const itemsToDisplay =
-                        cancelledItems.length > 0
-                          ? cancelledItems
-                          : isFullyCancelled
-                            ? order.items
-                            : [];
+                        isFullyCancelled ? order.items : cancelledItems;
 
                       // Calculate refund based on cancellation type.
                       // Full order cancellation uses order.cancelRefund.
@@ -265,32 +261,22 @@ const Cancelled = () => {
                         0
                       );
 
-                      const refundAmount = isFullyCancelled
-                        ? order.cancelRefund?.amount ?? 0
-                        : itemRefundAmount;
-
-                      // Derive the refund status for individually cancelled items.
-                      const itemRefundStatuses = cancelledItems
-                        .map((item) => item.refund?.status)
-                        .filter(Boolean);
-
-                      const refundStatus = isFullyCancelled
-                        ? order.cancelRefund?.status
-                        : itemRefundStatuses.length === 0
-                          ? undefined
-                          : itemRefundStatuses.every(
-                              (status) => status === "completed"
-                            )
-                            ? "completed"
-                            : itemRefundStatuses.some(
-                                (status) => status === "pending"
-                              )
-                              ? "pending"
-                              : itemRefundStatuses.some(
-                                  (status) => status === "failed"
-                                )
-                                ? "failed"
-                                : undefined;
+                      const orderRefund = order.cancelRefund;
+                      const recordedAmount = Math.min(order.totalAmount, Math.max(
+                        order.refundedAmount ?? 0, (orderRefund?.amount ?? 0) + itemRefundAmount
+                      ));
+                      const refundAmount = order.walletRefundedAmount ?? recordedAmount;
+                      const recordedStatuses = [
+                        ...cancelledItems.filter(item => item.refund?.amount > 0).map(item => item.refund.status),
+                        ...(orderRefund?.amount > 0 ? [orderRefund.status] : []),
+                      ];
+                      const refundStatus = order.walletRefundedAmount && order.walletRefundedAmount >= recordedAmount
+                        ? "completed"
+                        : recordedStatuses.includes("failed") ? "failed"
+                          : recordedStatuses.includes("pending") ? "pending"
+                            : refundAmount > 0 && (recordedStatuses.includes("completed") ||
+                              ["refunded", "partially_refunded"].includes(order.paymentStatus)) ? "completed"
+                              : undefined;
 
                       return (
                         <Link

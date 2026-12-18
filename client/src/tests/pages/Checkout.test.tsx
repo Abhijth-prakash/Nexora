@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Route, Routes } from "react-router-dom"
 import Address from "../../pages/Address/Address"
@@ -6,7 +6,7 @@ import Checkout from "../../pages/orders/Checkout"
 import { PaymentRoutes } from "../../components/ProtectedRoutes"
 import { mockApi, unexpectedRequest } from "../mocks/api"
 import { renderApp } from "../render"
-import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
+import { checkoutHistoryState, getCheckoutCoupon, setCheckoutCoupon } from "../../utils/checkoutAddressDraft"
 
 const person = { _id: "user", name: "Test Shopper", email: "shopper@example.test" }
 const address = {
@@ -62,4 +62,26 @@ test("a direct visit to payment without a checkout order redirects to the storef
   </Routes>, { initialEntries: ["/users/payment"] })
   expect(await screen.findByRole("heading", { name: "Storefront" })).toBeVisible()
   expect(screen.queryByRole("heading", { name: "Payment step" })).not.toBeInTheDocument()
+})
+
+test("revalidates the saved cart coupon on entry and removes it when the backend reports expiration", async () => {
+  setCheckoutCoupon("cart", "expired-coupon")
+  const api = mockApi((method, url, config) => {
+    switch (url) {
+      case "/auth/user": return { data: { user: person } }
+      case "/profile/address": return { data: { address: [address] } }
+      case "/users/cart": return { data: { items: [], subtotal: 100, totalItems: 1 } }
+      case "/users/cart/coupons": return { data: [] }
+      case "/users/order/orderSummary": return config.params?.couponId
+        ? new Error("Coupon has expired")
+        : { data: { coupon: null, subtotal: 100, finalAmount: 100, discount: 0 } }
+      default: return unexpectedRequest(method, url)
+    }
+  })
+  renderApp(<Routes><Route path="/users/checkout" element={<Checkout />} /></Routes>,
+    { initialEntries: ["/users/checkout"] })
+  await waitFor(() => expect(api.mock.calls.filter(([request]) =>
+    request.url === "/users/order/orderSummary").map(([request]) => request.params?.couponId))
+    .toEqual(["expired-coupon", undefined]))
+  expect(getCheckoutCoupon("cart")).toBe("")
 })

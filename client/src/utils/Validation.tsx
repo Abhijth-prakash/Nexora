@@ -1,3 +1,4 @@
+import { normalizePhone, phoneMessage } from "./phone"
 import { z } from "zod";
 
 type RegisterData = {
@@ -110,10 +111,7 @@ export type { RegisterData, RegisterRequest };
 export const AddressSchema = z.object({
   fullName: z.string().min(2, "Full name is required"),
 
-  phone: z
-    .string()
-    .min(10, "Phone number must be at least 10 digits")
-    .max(15, "Phone number is too long"),
+  phone: z.string(),
 
   address: z.string().min(5, "Address is required"),
 
@@ -126,6 +124,13 @@ export const AddressSchema = z.object({
   zipCode: z.string().min(4, "ZIP code is required"),
 
   type: z.string().min(1, "Address type is required"),
+}).transform((address, context) => {
+  const phone = normalizePhone(address.phone, address.country)
+  if (!phone) {
+    context.addIssue({ code: "custom", path: ["phone"], message: phoneMessage })
+    return z.NEVER
+  }
+  return { ...address, phone }
 })
 
 export type AddressFormData = z.infer<typeof AddressSchema>

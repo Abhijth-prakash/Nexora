@@ -108,6 +108,10 @@ export type BaseOrderItem = {
   _id: string;
   product: string | BaseProduct;
   variantId: string | BaseVarient | null;
+  size?: string | null;
+  name?: string;
+  color?: string | null;
+  image?: string | null;
   quantity: number;
   price: number;
   discountShare: number;
@@ -128,6 +132,7 @@ export type Baseorder = {
   user: string | BaseUser;
   items: BaseOrderItem[];
   address: string | BaseAddress;
+  deliveryAddress?: Pick<BaseAddress, "fullName" | "phone" | "address" | "city" | "state" | "zipCode" | "country">;
   subtotal: number;
   discountAmount: number;
   totalAmount: number;
@@ -163,6 +168,7 @@ export type Baseorder = {
     | "cod";
   paymentMethod?: "razorpay" | "cod" | "wallet";
   refundedAmount: number;
+  walletRefundedAmount?: number;
   cancelRefund: {
     amount: number;
     status: "pending" | "completed" | "failed";

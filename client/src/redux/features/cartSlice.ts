@@ -18,6 +18,7 @@ export type Carttype = {
   discount:number,
   finalAmount:number
   coupon:string|null
+  couponRequestId: string | null
   cartId:string|null
 }
 
@@ -32,6 +33,7 @@ const initialState: Carttype = {
   discount:0,
   finalAmount:0,
   coupon:null,
+  couponRequestId:null,
   cartId:null
 
 }
@@ -290,11 +292,14 @@ export const CartSlice = createSlice({
 
 
       //get coupns for user
-      .addCase(validateCoupon.pending, (state) => {
+      .addCase(validateCoupon.pending, (state, action) => {
+        state.couponRequestId = action.meta.requestId
         state.loading = true
         state.errors = null
       })
       .addCase(validateCoupon.fulfilled, (state, action) => {
+        if (state.couponRequestId !== action.meta.requestId) return
+        state.couponRequestId = null
         state.coupon= action.payload.coupon._id
         state.finalAmount = action.payload.finalAmount
         state.discount = action.payload.discount
@@ -302,6 +307,8 @@ export const CartSlice = createSlice({
         
       })
       .addCase(validateCoupon.rejected, (state, action) => {
+        if (state.couponRequestId !== action.meta.requestId) return
+        state.couponRequestId = null
         state.loading = false
         state.errors = action.payload as string
       })

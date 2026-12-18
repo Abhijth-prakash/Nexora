@@ -1,3 +1,4 @@
+const { normalizePhone, phoneMessage } = require("./phone");
 const Joi = require("joi");
 
 const commonPatterns = {
@@ -136,15 +137,7 @@ const AddressValidation = Joi.object({
       "string.min": "Full name must be at least 2 characters",
     }),
 
-  phone: Joi.string()
-    .trim()
-    .replace(/[ ()-]/g, "")
-    .pattern(/^\+?[0-9]{10,15}$/)
-    .required()
-    .messages({
-      "string.empty": "Phone number is required",
-      "string.pattern.base": "Phone number must contain 10 to 15 digits, with an optional leading +",
-    }),
+  phone: Joi.string().trim().required(),
 
   address: Joi.string()
     .trim()
@@ -200,6 +193,9 @@ const AddressValidation = Joi.object({
       "any.only": "Type must be Home, Work, or Other",
       "string.empty": "Address type is required",
     }),
+}).custom((address, helpers) => {
+  const phone = normalizePhone(address.phone, address.country);
+  return phone ? { ...address, phone } : helpers.message({ custom: phoneMessage });
 }).required();
 
 

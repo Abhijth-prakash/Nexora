@@ -16,6 +16,10 @@ const orderSchema = new mongoose.Schema(
           required: true,
         },
         variantId: { type: mongoose.Schema.Types.ObjectId, default: null },
+        size: { type: String, default: null },
+        name: String,
+        color: String,
+        image: String,
         quantity: { type: Number, required: true, min: 1 },
         price: { type: Number, required: true, min: 0 },
 
@@ -55,6 +59,13 @@ const orderSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Address",
       required: true,
+    },
+
+    deliveryAddress: {
+      type: new mongoose.Schema({
+        fullName: String, phone: String, address: String, city: String,
+        state: String, zipCode: String, country: String,
+      }, { _id: false }),
     },
 
     subtotal: {
@@ -106,6 +117,7 @@ const orderSchema = new mongoose.Schema(
       enum: ["razorpay", "cod", "wallet"],
     },
 
+    razorpayCreating: { type: Boolean, default: false, select: false },
     razorpayOrderId: {
       type: String,
       default: null,
