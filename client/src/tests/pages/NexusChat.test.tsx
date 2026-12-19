@@ -1,3 +1,5 @@
+import { Route, Routes, useLocation } from "react-router-dom"
+import MainLayout from "../../components/layouts/MainLayout"
 import { act, fireEvent, screen } from "@testing-library/react"
 import Ai from "../../pages/ai/ai"
 import socket from "../../utils/socket"
@@ -116,3 +118,51 @@ test("connection and rate-limit errors leave the composer usable without replay"
   expect(screen.getByRole("alert")).toHaveTextContent("Too many messages")
   expect(screen.getByRole("textbox", { name: "Message Nexus AI" })).toBeEnabled()
 })
+
+test("one floating launcher swaps with the chat and preserves checkout and conversation history", async () => {
+  mockApi((method, url) => {
+    if (url === "/auth/user") return { data: { user: customer } }
+    if (url === "/users/category-tree") return { data: [] }
+    if (url === "/users/cart") return { data: { items: [], subtotal: 0, totalItems: 0 } }
+    if (url === "/users/conversations") return { data: [{ _id: conversationId, title: "Shopping" }] }
+    if (url === `/users/conversations/${conversationId}/messages`) return { data: [{ role: "assistant", content: "Saved reply" }] }
+    return unexpectedRequest(method, url)
+  })
+  function Selection() {
+    const { search, state } = useLocation()
+    return <output>{state?.checkout?.couponId} {search}</output>
+  }
+  const { store } = renderApp(<Routes>
+    <Route element={<MainLayout />}>
+      <Route path="/users/checkout" element={<Selection />} />
+    </Route>
+  </Routes>, { initialEntries: [{ pathname: "/users/checkout", search: "?variant=blue", state: { checkout: { couponId } } }] })
+  await act(async () => { await store.dispatch(UserProfile()) })
+  const launcher = () => screen.queryByRole("button", { name: "Open Nexus AI shopping assistant" })
+  expect(fake.connect).not.toHaveBeenCalled()
+  await act(async () => { fireEvent.click(launcher()!) })
+  expect(launcher()).toBeNull()
+  expect(screen.getAllByRole("dialog")).toHaveLength(1)
+  expect(fake.connect).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole("button", { name: "Chat history" }))
+  fireEvent.click(screen.getByRole("button", { name: "Shopping" }))
+  expect(await screen.findByText("Saved reply")).toBeVisible()
+  await screen.findByText(`${couponId} ?variant=blue&chat=open&conversation=${conversationId}`)
+  fireEvent.click(screen.getByRole("button", { name: "Close Nexus AI" }))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(launcher()).toBeVisible()
+  expect(await screen.findByText(`${couponId} ?variant=blue&conversation=${conversationId}`)).toBeVisible()
+  expect(socket.disconnect).toHaveBeenCalledTimes(1)
+  fireEvent.click(launcher()!)
+  expect(await screen.findByText("Saved reply")).toBeVisible()
+  expect(fake.connect).toHaveBeenCalledTimes(2)
+})
+
+test.each(["/users/payment", "/users/payment/success", "/users/chatbot"])(
+  "no extra launcher or chat on %s", async pathname => {
+    mockApi((method, url) => url === "/users/category-tree" ? { data: [] } : unexpectedRequest(method, url))
+    await act(async () => { renderApp(<MainLayout />, { initialEntries: [pathname] }) })
+    expect(screen.queryByRole("button", { name: "Open Nexus AI shopping assistant" })).toBeNull()
+    expect(fake.connect).not.toHaveBeenCalled()
+  }
+)

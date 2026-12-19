@@ -1,11 +1,10 @@
 import { Outlet, useLocation } from "react-router-dom";
+import AnnouncementBar from "../AnnouncementBar";
 import Navbar from "../Navbar";
 import Footer from "../Footer";
 import NexusAI from "../ai/NexusAI";
 
 const excludedRoutes = [
-  "/users/cart",
-  "/users/checkout",
   "/users/payment",
   "/users/chatbot",
   "/profile/changepassword",
@@ -24,10 +23,13 @@ function MainLayout() {
 
   return (
     <>
-      <Navbar />
-      {!hideChatbot && <NexusAI />}
+      <header className="sticky top-0 z-40">
+        <AnnouncementBar />
+        <Navbar />
+      </header>
       <Outlet />
       <Footer />
+      {!hideChatbot && <NexusAI />}
     </>
   );
 }

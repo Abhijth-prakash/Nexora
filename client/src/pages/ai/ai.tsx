@@ -1,7 +1,7 @@
 import { getCheckoutCoupon } from "../../utils/checkoutAddressDraft";
 import { ListSkeleton } from "../../loading/skeleton"
 import React, { useEffect, useState, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Send, Plus, MessageSquare, Search, Bot, Pencil, Trash2, X, ShoppingBag, Package, ShoppingCart, Wallet } from 'lucide-react';
 
 import socket from '../../utils/socket';
@@ -27,9 +27,11 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [, setSearchParams] = useSearchParams();
-  const setSearchParamsRef = useRef(setSearchParams);
-  setSearchParamsRef.current = setSearchParams;
+  const { state } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Socket callbacks must preserve the current route's selection and checkout state.
+  const routeRef = useRef({ searchParams, setSearchParams, state });
+  routeRef.current = { searchParams, setSearchParams, state };
   const { user, logged, isStale, loggingOut } = useAppSelector(state => state.userData);
   const authReady = !isStale && !loggingOut && !isLogoutPending();
   const authLoading = !authReady;
@@ -72,11 +74,12 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     activeRef.current = id;
     setActiveConversationId(id);
     if (!updateUrl) return;
-    const params = new URLSearchParams(window.location.search);
+    const route = routeRef.current;
+    const params = new URLSearchParams(route.searchParams);
     if (id) params.set('conversation', id);
     else params.delete('conversation');
-    if (params.toString() !== new URLSearchParams(window.location.search).toString()) {
-      setSearchParamsRef.current(params, { replace: true, preventScrollReset: true });
+    if (params.toString() !== route.searchParams.toString()) {
+      route.setSearchParams(params, { replace: true, preventScrollReset: true, state: route.state });
     }
   };
 
@@ -195,7 +198,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
     if (!authReady) return;
     const session = ++sessionRef.current;
     const isCurrent = () => sessionRef.current === session;
-    const savedId = new URLSearchParams(window.location.search).get('conversation');
+    const savedId = routeRef.current.searchParams.get('conversation');
     selectActive(null, false);
     if (!userId) selectActive(null);
     setConversations([]);
