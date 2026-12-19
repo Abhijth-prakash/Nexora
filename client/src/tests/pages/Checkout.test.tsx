@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Route, Routes } from "react-router-dom"
+import Payment from "../../pages/orders/Payment"
+import { Route, Routes, useNavigate } from "react-router-dom"
 import Address from "../../pages/Address/Address"
 import Checkout from "../../pages/orders/Checkout"
 import { PaymentRoutes } from "../../components/ProtectedRoutes"
@@ -154,4 +155,48 @@ test("cart checkout allows management at the address limit while the summary loa
   expect(api.mock.calls.filter(([r]) => r.url === "/users/order/orderSummary")
     .map(([r]) => [r.method, r.params.couponId])).toEqual([["get", "summer"], ["get", "summer"]])
   expect(api.mock.calls.some(([r]) => r.url === "/users/order/GenerateOrder")).toBe(false)
+})
+
+function BrowserBack() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate(-1)}>Browser back</button>
+}
+
+test.each([true, false])("payment restores the selected address without submitting again (Buy Now: %s)", async isBuyNow => {
+  const office = { ...address, _id: "office", address: "10 Office Road", isDefault: false }
+  const item = { _id: "line", productId: "shoe", name: "Blue Runner", variantId: "blue", size: "M", quantity: 2, price: 100 }
+  const summary = { subtotal: 200, finalAmount: 200, discount: 0 }
+  const api = mockApi((method, url) => {
+    switch (url) {
+      case "/auth/user": return { data: { user: person } }
+      case "/profile/address": return { data: { address: [address, office] } }
+      case "/users/cart": return { data: { items: [item], subtotal: 200, totalItems: 2 } }
+      case "/users/cart/coupons": return { data: [] }
+      case "/users/order/orderSummary": return { data: summary }
+      case "/users/order/GenerateOrder": return { data: { summary, orderId: "order", reservationId: "reservation", address: office } }
+      case "/users/wallet": return { data: { balance: 100 } }
+      case "/users/order/order/payment-status": return { data: {
+        orderStatus: "payment_pending", reservationValid: true, isPaid: false,
+        order: { _id: "order", isBuyNow, address: office, orderStatus: "payment_pending",
+          subtotal: 200, totalAmount: 200, discountAmount: 0, items: [{ ...item, product: "shoe" }] },
+      } }
+      default: return unexpectedRequest(method, url)
+    }
+  })
+  renderApp(<Routes>
+    <Route path="/users/checkout" element={<Checkout />} />
+    <Route path="/users/payment" element={<><Payment /><BrowserBack /></>} />
+  </Routes>, { initialEntries: [{ pathname: "/users/checkout", state: checkoutHistoryState({
+    isBuyNow, buyNowItem: isBuyNow ? item : undefined,
+  }) }] })
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole("button", { name: /10 Office Road/ }))
+  await user.click(screen.getByRole("button", { name: "Continue to payment" }))
+  expect(await screen.findByRole("button", { name: "Pay ₹200.00" })).toBeEnabled()
+  expect(screen.getByText(/10 Office Road/)).toBeVisible()
+  await user.click(screen.getByRole("button", { name: isBuyNow ? "Edit Order" : "Browser back" }))
+  expect(await screen.findByRole("button", { name: /10 Office Road/ })).toHaveAttribute("aria-pressed", "true")
+  expect(screen.getByText("Blue Runner")).toBeVisible()
+  expect(api.mock.calls.filter(([r]) => r.url === "/users/order/GenerateOrder")).toHaveLength(1)
+  if (isBuyNow) expect(api.mock.calls.some(([r]) => r.url === "/users/cart")).toBe(false)
 })

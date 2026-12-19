@@ -184,8 +184,19 @@ const Checkout = () => {
         })
       ).unwrap();
 
-      clearAddressDraft();
-      navigate(`/users/payment?orderId=${encodeURIComponent(generated.orderId)}`);
+      // Browser Back should restore the selection that created this reservation.
+      if (userId) {
+        try {
+          saveAddressDraft(location.key, userId, {
+            isBuyNow, buyNowItem, couponId: appliedCouponId, addressId: selectedAddress,
+          });
+        } catch {
+          // Storage is optional. The payment page can still read the persisted order.
+        }
+      }
+      navigate(`/users/payment?orderId=${encodeURIComponent(generated.orderId)}`, {
+        state: { checkoutKey: location.key },
+      });
     } catch (error) {
       if (appliedCouponId && isInvalidCheckoutCoupon(error)) setAppliedCouponId("");
       toast.error(

@@ -1,4 +1,5 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { Route, Routes } from "react-router-dom"
 import Payment from "../../pages/orders/Payment"
 import { mockApi, unexpectedRequest } from "../mocks/api"
@@ -10,9 +11,10 @@ const order = {
   isBuyNow: false,
   subtotal: 549,
   discountAmount: 50,
+  coupon: { _id: "discount", code: "SAVE50" },
   totalAmount: 499,
   address: { fullName: "Test Recipient", address: "42 Test Road", city: "Delhi", phone: "+919876543210" },
-  items: [{ _id: "item", name: "Stored Runner", color: "Blue", size: "M", quantity: 1 }],
+  items: [{ _id: "item", price: 549, name: "Stored Runner", color: "Blue", size: "M", quantity: 1 }],
 }
 
 function setup({ paidAfter = false, retryAfter = true, balance = 600, failBalance = false, rejectWallet = false } = {}) {
@@ -62,7 +64,7 @@ function setup({ paidAfter = false, retryAfter = true, balance = 600, failBalanc
     <Route path="/users/payment/success" element={<p>Confirmed payment</p>} />
   </Routes>, { initialEntries: [`/users/payment?orderId=${order._id}`] })
   return {
-    api, store, open, close, fail: () => fail(),
+    options: () => options, api, store, open, close, fail: () => fail(),
     dismiss: () => options.modal?.ondismiss?.(),
     succeed: () => options.handler({ razorpay_order_id: "provider-order", razorpay_payment_id: "payment", razorpay_signature: "signature" }),
   }
@@ -75,8 +77,12 @@ test("loads the persisted summary by order reference and closes Razorpay before 
   expect(await screen.findByText("Stored Runner")).toBeVisible()
   expect(screen.getByText("Blue · M · Qty 1")).toBeVisible()
   expect(screen.getByText(/42 Test Road/)).toBeVisible()
-  expect(screen.getByText("₹499.00")).toBeVisible()
-  const pay = screen.getByRole("button", { name: /pay with razorpay/i })
+  const summary = within(screen.getByRole("region", { name: "Order summary" }))
+  expect(summary.getByText("₹499.00")).toBeVisible()
+  expect(summary.getByText("Coupon discount (SAVE50)")).toBeVisible()
+  expect(summary.getByText("−₹50.00")).toBeVisible()
+  expect(screen.getByRole("radio", { name: "Online Payment" })).toBeChecked()
+  const pay = screen.getByRole("button", { name: "Pay ₹499.00" })
   fireEvent.click(pay)
   fireEvent.click(pay)
   await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
@@ -90,7 +96,7 @@ test("loads the persisted summary by order reference and closes Razorpay before 
 test("a success callback wins over dismissal and a stale failure", async () => {
   const { open, succeed, dismiss, fail } = setup()
   await screen.findByText("Stored Runner")
-  fireEvent.click(screen.getByRole("button", { name: /pay with razorpay/i }))
+  fireEvent.click(screen.getByRole("button", { name: "Pay ₹499.00" }))
   await waitFor(() => expect(open).toHaveBeenCalled())
   await act(async () => {
     const verified = succeed()
@@ -105,7 +111,7 @@ test("a success callback wins over dismissal and a stale failure", async () => {
 test("dismissal reconciles an already paid order instead of showing a failure", async () => {
   const { open, dismiss } = setup({ paidAfter: true })
   await screen.findByText("Stored Runner")
-  fireEvent.click(screen.getByRole("button", { name: /pay with razorpay/i }))
+  fireEvent.click(screen.getByRole("button", { name: "Pay ₹499.00" }))
   await waitFor(() => expect(open).toHaveBeenCalled())
   act(dismiss)
   expect(await screen.findByText("Confirmed payment")).toBeVisible()
@@ -115,7 +121,7 @@ test("dismissal reconciles an already paid order instead of showing a failure", 
 test("an expired reservation has no retry action", async () => {
   const { open, dismiss } = setup({ retryAfter: false })
   await screen.findByText("Stored Runner")
-  fireEvent.click(screen.getByRole("button", { name: /pay with razorpay/i }))
+  fireEvent.click(screen.getByRole("button", { name: "Pay ₹499.00" }))
   await waitFor(() => expect(open).toHaveBeenCalled())
   act(dismiss)
   expect(await screen.findByRole("alertdialog")).toHaveTextContent("stock reservation expired")
@@ -126,7 +132,8 @@ test("an expired reservation has no retry action", async () => {
 test("wallet submits once and refreshes the server balance before confirmation", async () => {
   const { api, store } = setup()
   expect(await screen.findByText("Available balance: ₹600.00")).toBeVisible()
-  expect(await screen.findByText("Order total: ₹499.00")).toBeVisible()
+  fireEvent.click(screen.getByRole("radio", { name: "Nexora Wallet" }))
+  expect(screen.getByText(/Wallet payment: ₹499.00/)).toBeVisible()
   const pay = screen.getByRole("button", { name: "Pay with wallet" })
   fireEvent.click(pay)
   expect(pay).toBeDisabled()
@@ -141,7 +148,9 @@ test("wallet submits once and refreshes the server balance before confirmation",
 test("COD OTP confirmation uses the canonical success route", async () => {
   setup()
   await screen.findByText("Stored Runner")
-  fireEvent.click(screen.getByRole("button", { name: /place order with cod/i }))
+  fireEvent.click(screen.getByRole("radio", { name: "Cash on Delivery" }))
+  expect(screen.getByText("Due on delivery")).toBeVisible()
+  fireEvent.click(screen.getByRole("button", { name: "Place Order" }))
   await screen.findByRole("heading", { name: "Confirm your order" })
   screen.getAllByRole("textbox").forEach((input, index) => fireEvent.change(input, { target: { value: String(index + 1) } }))
   fireEvent.click(screen.getByRole("button", { name: "Verify & Confirm Order" }))
@@ -151,19 +160,19 @@ test("COD OTP confirmation uses the canonical success route", async () => {
 test("insufficient funds disable only wallet payment", async () => {
   const { api } = setup({ balance: 498 })
   expect(await screen.findByText(/Insufficient wallet balance/)).toBeVisible()
-  const pay = screen.getByRole("button", { name: "Pay with wallet" })
+  const pay = screen.getByRole("radio", { name: "Nexora Wallet" })
   expect(pay).toBeDisabled()
-  fireEvent.click(pay)
+  await userEvent.setup().click(pay)
   expect(api.mock.calls.some(([r]) => r.url?.endsWith("/pay-wallet"))).toBe(false)
-  expect(screen.getByRole("button", { name: "Pay with Razorpay" })).toBeEnabled()
-  expect(screen.getByRole("button", { name: /place order with cod/i })).toBeEnabled()
+  expect(screen.getByRole("button", { name: "Pay ₹499.00" })).toBeEnabled()
+  expect(screen.getByRole("radio", { name: "Cash on Delivery" })).toBeEnabled()
 })
 
 test("wallet lookup can be retried and an exact balance is sufficient", async () => {
   setup({ balance: 499, failBalance: true })
   expect(screen.getByText(/Loading wallet balance/)).toBeVisible()
   expect(await screen.findByText(/Could not load wallet/)).toBeVisible()
-  const pay = screen.getByRole("button", { name: "Pay with wallet" })
+  const pay = screen.getByRole("radio", { name: "Nexora Wallet" })
   expect(pay).toBeDisabled()
   fireEvent.click(screen.getByRole("button", { name: "Retry balance" }))
   await waitFor(() => expect(pay).toBeEnabled())
@@ -171,10 +180,34 @@ test("wallet lookup can be retried and an exact balance is sufficient", async ()
 
 test("a server rejection refreshes a stale balance without confirming the order", async () => {
   setup({ rejectWallet: true })
-  const pay = screen.getByRole("button", { name: "Pay with wallet" })
+  const pay = screen.getByRole("radio", { name: "Nexora Wallet" })
   await waitFor(() => expect(pay).toBeEnabled())
   fireEvent.click(pay)
+  fireEvent.click(screen.getByRole("button", { name: "Pay with wallet" }))
   expect(await screen.findByText("Available balance: ₹100.00")).toBeVisible()
   expect(pay).toBeDisabled()
   expect(screen.queryByText("Confirmed payment")).not.toBeInTheDocument()
+})
+
+test("switching methods never charges until submission and Razorpay takes the full discounted total", async () => {
+  const { api, open, options } = setup()
+  await screen.findByText("Available balance: ₹600.00")
+  fireEvent.click(screen.getByRole("radio", { name: "Nexora Wallet" }))
+  fireEvent.click(screen.getByRole("radio", { name: "Cash on Delivery" }))
+  fireEvent.click(screen.getByRole("radio", { name: "Online Payment" }))
+  expect(api.mock.calls.every(([r]) => r.method === "get")).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "Pay ₹499.00" }))
+  await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
+  expect(options()).toMatchObject({ amount: 49900, currency: "INR", order_id: "provider-order" })
+  screen.getAllByRole("radio").forEach(radio => expect(radio).toBeDisabled())
+})
+
+test("closing Razorpay checks payment status before allowing a retry", async () => {
+  const { open, dismiss, api } = setup()
+  fireEvent.click(await screen.findByRole("button", { name: "Pay ₹499.00" }))
+  await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
+  act(dismiss)
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent("Payment cancelled")
+  expect(api.mock.calls.filter(([r]) => r.url?.endsWith("/payment-status"))).toHaveLength(2)
+  expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
 })

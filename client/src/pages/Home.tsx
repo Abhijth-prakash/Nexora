@@ -16,6 +16,8 @@ const features = [
   { title: "Secure Payments", text: "100% secure checkout" },
   { title: "Easy Returns", text: "Return eligible items within 7 days of delivery" },
   { title: "24/7 Support", text: "Always here to help" },
+  { title: "Quality Products", text: "Carefully selected for you." },
+  { title: "Seamless Shopping", text: "Shop with ease and confidence." },
 ];
 
 const newArrivalsQuery = {
@@ -112,8 +114,8 @@ const Home = () => {
       <HomeBanner />
       {/* FEATURES */}
       <section className="w-full border-t border-gray-100 bg-white">
-        <ul className="grid w-full grid-cols-2 gap-6 px-6 py-6 lg:grid-cols-4 lg:px-16">
-          {features.map((f) => <li key={f.title}><p className="text-xs font-semibold text-gray-900">{f.title}</p><p className="mt-0.5 text-[11px] text-gray-400">{f.text}</p></li>)}
+        <ul className="grid w-full grid-cols-2 gap-6 px-6 py-6 md:grid-cols-5 md:gap-4 lg:gap-6 lg:px-16">
+          {features.map((f) => <li key={f.title} className="max-md:last:col-span-2"><p className="text-xs font-semibold text-gray-900">{f.title}</p><p className="mt-0.5 text-[11px] text-gray-400">{f.text}</p></li>)}
         </ul>
       </section>
       {/* CATEGORIES */}
