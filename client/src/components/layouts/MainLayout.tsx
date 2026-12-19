@@ -4,6 +4,7 @@ import Footer from "../Footer";
 import NexusAI from "../ai/NexusAI";
 
 const excludedRoutes = [
+  "/users/cart",
   "/users/checkout",
   "/users/payment",
   "/users/chatbot",
@@ -24,10 +25,9 @@ function MainLayout() {
   return (
     <>
       <Navbar />
+      {!hideChatbot && <NexusAI />}
       <Outlet />
       <Footer />
-
-      {!hideChatbot && <NexusAI />}
     </>
   );
 }

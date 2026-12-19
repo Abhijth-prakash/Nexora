@@ -21,7 +21,7 @@ const OtpVerify = () => {
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
-  const { error,user } = useAppSelector((state) => state.userData)
+  const { user } = useAppSelector((state) => state.userData)
   
   const email = user?.email || readPendingVerification()
   const {
@@ -100,12 +100,9 @@ const dataHandle = async (data: OtpForm) => {
     savePendingVerification(email)
     await dispatch(veirifyingOtp(verifyData)).unwrap()
 
-    toast.success("OTP verified successfully!")
-
     navigate("/")
   } catch (error) {
-    console.log(error, "verification failed")
-    toast.error("OTP verification failed. Please try again.")
+    toast.error(typeof error === "string" ? error : "OTP verification failed. Please try again.")
   }
 }
 
@@ -124,8 +121,7 @@ const sendOTp = async () => {
 
     toast.success("New OTP has been sent!")
   } catch (error) {
-    console.log("resend otp failed", error)
-    toast.error("Failed to resend OTP. Please try again.")
+    toast.error(typeof error === "string" ? error : "Failed to resend OTP. Please try again.")
   }
 }
 
@@ -206,7 +202,6 @@ const sendOTp = async () => {
           )}
         </div>
 
-        {error && <p>{error}</p>}
 
       </div>
     </div>

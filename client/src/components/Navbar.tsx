@@ -1,3 +1,4 @@
+import { catalogId } from "../utils/catalogFilters";
 import { itemQuantity } from "../utils/itemQuantity";
 
 import {
@@ -11,7 +12,7 @@ import {
   Package,
   Menu,
 } from "lucide-react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
 import { useEffect, useId, useRef, useState } from "react"
 import CatalogAutocomplete from "./CatalogAutocomplete"
@@ -19,6 +20,12 @@ import NavbarCategories from "./NavbarCategories"
 import { getCart } from "../redux/features/cartSlice"
 import { toast } from "react-toastify"
 import { logout } from "../redux/features/userSlice"
+
+const navClass = ({ isActive }: { isActive: boolean }) =>
+  `border-b-2 pb-1 transition-colors hover:text-[#0a0a0a] ${isActive
+    ? "border-[#0a0a0a] font-semibold text-[#0a0a0a]"
+    : "border-transparent text-[#4a4a4a]"}`
+const mobileNav = "block rounded-lg px-3 py-2.5 hover:bg-orange-50 aria-[current=page]:bg-orange-50 aria-[current=page]:font-semibold"
 
 const Navbar = () => {
   const dispatch = useAppDispatch()
@@ -30,6 +37,29 @@ const Navbar = () => {
   const { logged } = useAppSelector(state => state.userData)
 
   const navigate = useNavigate()
+  const location = useLocation()
+  const shopActive = /^\/product\//i.test(location.pathname) ||
+    (/^\/products\/?$/i.test(location.pathname) &&
+      !catalogId(new URLSearchParams(location.search).get("category")))
+  const [accountOpen, setAccountOpen] = useState(false)
+  const accountRoot = useRef<HTMLDivElement>(null)
+  const accountTrigger = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    setMobileOpen(false)
+    setSearchOpen(false)
+    setAccountOpen(false)
+  }, [location.key])
+
+  useEffect(() => {
+    if (!accountOpen) return
+    const outside = (event: PointerEvent) => {
+      if (!accountRoot.current?.contains(event.target as Node)) setAccountOpen(false)
+    }
+    document.addEventListener("pointerdown", outside)
+    return () => document.removeEventListener("pointerdown", outside)
+  }, [accountOpen])
+
   const searchButton = useRef<HTMLButtonElement>(null)
   const searchId = useId()
   const [searchOpen, setSearchOpen] = useState(false)
@@ -68,7 +98,7 @@ const Navbar = () => {
   }, [logged, dispatch])
 
   const closeMenu = () => {
-    (document.activeElement as HTMLElement | null)?.blur()
+    setAccountOpen(false)
   }
 
   const handleLogout = async () => {
@@ -85,20 +115,6 @@ const Navbar = () => {
 
   return (
     <div>
-      {/* Promo strip */}
-      <div className="bg-[#0a0a0a] text-white text-xs text-center py-2.5 px-4 flex items-center justify-center gap-2">
-        <span className="bg-[#ff5a1f] text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded">
-          Offer
-        </span>
-        <span>
-          Free Worldwide Shipping Over $50
-          <span className="mx-2 text-white/30">|</span>
-          Summer Sale Up To 70% Off
-          <span className="mx-2 text-white/30">|</span>
-          Limited Time Flash Deals
-        </span>
-      </div>
-
       {/* Header */}
       <div className="relative bg-white border-b border-[#ececec]" onKeyDown={event => {
         if (event.key === "Escape" && mobileOpen && !event.defaultPrevented) {
@@ -123,26 +139,8 @@ const Navbar = () => {
           {/* Nav links */}
           <nav className="contents text-sm" aria-label="Main navigation">
             <div data-catalog-links="left" className="col-start-2 row-start-1 hidden items-center gap-7 whitespace-nowrap md:flex md:justify-self-end">
-              <Link
-                to="/"
-                className="cursor-pointer font-semibold text-[#0a0a0a] border-b-2 border-[#0a0a0a] pb-1"
-              >
-                Home
-              </Link>
-
-              <Link
-                to="/products"
-                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-              >
-                Shop
-              </Link>
-
-              <a
-                href="#"
-                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-              >
-                Best Sellers
-              </a>
+              <NavLink end to="/" className={navClass}>Home</NavLink>
+              <Link to="/products" aria-current={shopActive ? "page" : undefined} className={navClass({ isActive: shopActive })}>Shop</Link>
 
             </div>
             <div id={searchId} role="search" aria-label="Catalog" hidden={!searchOpen}
@@ -158,19 +156,9 @@ const Navbar = () => {
             <div data-catalog-links="right" className="col-start-3 row-start-1 hidden items-center gap-7 whitespace-nowrap md:flex lg:col-start-4">
               <NavbarCategories />
 
-              <Link
-                to="/about"
-                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-              >
-                About
-              </Link>
+              <NavLink to="/about" className={navClass}>About</NavLink>
+              <NavLink to="/contact" className={navClass}>Contact</NavLink>
 
-              <Link
-                to="/contact"
-                className="cursor-pointer text-[#4a4a4a] hover:text-[#0a0a0a] transition-colors pb-1 border-b-2 border-transparent"
-              >
-                Contact
-              </Link>
             </div>
           </nav>
 
@@ -197,18 +185,27 @@ const Navbar = () => {
             </button>
 
             {/* Profile dropdown */}
-            <div className="group relative">
-              <button
+            <div ref={accountRoot} className="relative" onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) closeMenu()
+            }} onKeyDown={event => {
+              if (event.key === "Escape" && accountOpen) {
+                event.preventDefault()
+                closeMenu()
+                accountTrigger.current?.focus()
+              }
+            }}>
+              <button ref={accountTrigger} type="button"
                 aria-label="Account"
-                aria-haspopup="menu"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen(open => !open)}
                 className="flex cursor-pointer items-center text-[#0a0a0a] transition-colors group-hover:text-[#ff5a1f] group-focus-within:text-[#ff5a1f]"
               >
                 <User size={20} strokeWidth={1.75} />
               </button>
 
-              <div className="invisible absolute right-[-12px] top-full z-50 translate-y-2 pt-3 opacity-0 transition-all duration-200 ease-out group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+              <div hidden={!accountOpen} className="absolute right-[-12px] top-full z-50 pt-3">
                 <div
-                  role="menu"
+                  aria-label="Account links"
                   className="relative w-60 rounded-2xl border border-[#ececec] bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.25)]"
                 >
 
@@ -236,7 +233,6 @@ const Navbar = () => {
                       <div className="mt-1.5 space-y-0.5">
                         <Link
                           to="/myprofile"
-                          role="menuitem"
                           onClick={closeMenu}
                           className="group/item flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#2a2a2a] transition-colors hover:bg-[#fff4ef] hover:text-[#ff5a1f]"
                         >
@@ -255,7 +251,6 @@ const Navbar = () => {
 
                         <Link
                           to="/users/orders"
-                          role="menuitem"
                           onClick={closeMenu}
                           className="group/item flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#2a2a2a] transition-colors hover:bg-[#fff4ef] hover:text-[#ff5a1f]"
                         >
@@ -275,7 +270,6 @@ const Navbar = () => {
                         <div className="mx-3 my-1 h-px bg-[#f0f0f0]" />
 
                         <button
-                          role="menuitem"
                           onClick={handleLogout}
                           className="group/item flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[#2a2a2a] transition-colors hover:bg-red-50 hover:text-red-600"
                         >
@@ -302,7 +296,6 @@ const Navbar = () => {
 
                       <Link
                         to="/auth/login"
-                        role="menuitem"
                         className="m-1 flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0a0a0a] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#ff5a1f]"
                       >
                         <LogIn size={16} strokeWidth={2} />
@@ -333,11 +326,11 @@ const Navbar = () => {
           className="absolute inset-x-0 top-full z-50 max-h-[70dvh] overflow-y-auto border-b border-slate-200 bg-white px-3 py-2 text-sm shadow-lg md:hidden">
           {mobileOpen && (
             <>
-              <Link to="/" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>Home</Link>
-              <Link to="/products" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>Shop</Link>
+              <NavLink end to="/" className={mobileNav} onClick={() => closeMobile(true)}>Home</NavLink>
+              <Link to="/products" aria-current={shopActive ? "page" : undefined} className={mobileNav} onClick={() => closeMobile(true)}>Shop</Link>
               <NavbarCategories mobile onSelect={() => closeMobile(true)} />
-              <Link to="/about" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>About</Link>
-              <Link to="/contact" className="block rounded-lg px-3 py-2.5 hover:bg-orange-50" onClick={() => closeMobile(true)}>Contact</Link>
+              <NavLink to="/about" className={mobileNav} onClick={() => closeMobile(true)}>About</NavLink>
+              <NavLink to="/contact" className={mobileNav} onClick={() => closeMobile(true)}>Contact</NavLink>
             </>
           )}
         </nav>

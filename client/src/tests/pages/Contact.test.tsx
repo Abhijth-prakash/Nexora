@@ -21,7 +21,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>) {
 
 test("opens About from the navbar, links to Shop, and opens Contact from the footer", async () => {
   const user = userEvent.setup()
-  mockApi((method, url) => url === "/auth/user" ? new Error("Guest") : unexpectedRequest(method, url))
+  mockApi((method, url) => url === "/users/category-tree" ? { data: [] } : url === "/auth/user" ? new Error("Guest") : unexpectedRequest(method, url))
   renderApp(<><Navbar /><Routes>
     <Route path="/" element={<h1>Storefront</h1>} />
     <Route path="/about" element={<About />} />

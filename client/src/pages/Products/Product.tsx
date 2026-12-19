@@ -1,3 +1,4 @@
+import ProductImage from "../../components/ProductImage";
 import ProductRating from "../../components/ProductRating"
 import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
 import { DetailSkeleton, ListSkeleton } from "../../loading/skeleton"
@@ -85,6 +86,11 @@ const Product = () => {
   const [size, setSize] = useState<string | null>(null)
   const [activeImage, setActiveImage] = useState(0)
   const [quantity, setQuantiy] = useState(1)
+  useEffect(() => {
+    setActiveImage(0)
+    setSize(null)
+    setQuantiy(1)
+  }, [id, variantId])
   const [review, setReview] = useState(false)
   const [editId,setEditId] = useState('')
   const [ratingVersion, setRatingVersion] = useState(0)
@@ -186,9 +192,15 @@ const Product = () => {
   const sizes = selectedVariant?.size?.length ? selectedVariant.size : product.size ?? []
   const colorLabel = selectedVariant ? selectedVariant.color : product.color
 
-  const sizeOk = sizes.length === 0 || !!size
+  const sizeOk = sizes.length === 0 || (size !== null && sizes.includes(size))
   const outOfStock = stock <= 0
   const canBuy = sizeOk && !outOfStock
+  const specs = [
+    ["Brand", product.brand],
+    ["SKU", selectedVariant?.sku ?? product.sku],
+    ["Colour", colorLabel],
+    ["Sizes", sizes.join(", ")],
+  ].filter(([, value]) => Boolean(value))
 
 
   // Only an exact-scope review belongs to the current edit/create flow.
@@ -320,8 +332,8 @@ const Product = () => {
         {/* Gallery */}
         <div className="flex min-w-0 flex-col-reverse gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:gap-4 sm:p-4">
           <div className="flex min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-white">
-            <img
-              src={images[activeImage]}
+            <ProductImage
+              src={images[activeImage] ?? images[0]}
               alt={product.name}
               className="h-[300px] w-full object-contain sm:h-[420px]"
             />
@@ -337,7 +349,7 @@ const Product = () => {
                   activeImage === index ? 'border-red-500' : 'border-gray-200'
                 }`}
               >
-                <img src={img} alt="" className="h-full w-full object-cover" />
+                <ProductImage src={img} alt="" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>
@@ -364,20 +376,21 @@ const Product = () => {
           {variants.length > 0 && (
             <div className="space-y-2">
               <p className="text-sm font-medium text-gray-800">
-                Options <span className="font-normal text-gray-500">: {colorLabel || 'Default'}</span>
+                {variants.some(variant => variant.color) ? 'Colour' : 'Options'} <span className="font-normal text-gray-500">: {colorLabel || 'Default'}</span>
               </p>
 
               <div className="flex flex-wrap gap-3">
                 {/* Original product */}
                 <button
                   type="button"
+                  aria-pressed={selectedVariant === null}
                   onClick={() => selectVariant(null)}
                   className={`flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${
                     selectedVariant === null ? 'border-red-500 bg-red-50' : 'border-gray-300'
                   }`}
                 >
                   {product.images?.[0] && (
-                    <img src={product.images[0]} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
+                    <ProductImage src={product.images[0]} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
                   )}
 
                   <span>
@@ -391,13 +404,14 @@ const Product = () => {
                   <button
                     key={v._id}
                     type="button"
+                    aria-pressed={selectedVariant?._id === v._id}
                     onClick={() => selectVariant(v)}
                     className={`flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${
                       selectedVariant?._id === v._id ? 'border-red-500 bg-red-50' : 'border-gray-300'
                     }`}
                   >
                     {v.images?.[0] && (
-                      <img src={v.images[0]} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
+                      <ProductImage src={v.images[0]} alt="" className="h-10 w-10 shrink-0 rounded object-cover" />
                     )}
 
                     <span>
@@ -503,7 +517,9 @@ const Product = () => {
           {/* Specifications */}
           <div className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
             <h2 className="text-base font-semibold text-gray-900">Specifications</h2>
-            <p className="mt-3 text-sm text-gray-600">No specifications added yet.</p>
+            {specs.length ? <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+              {specs.map(([label, value]) => <div key={label}><dt className="font-medium">{label}</dt><dd className="text-gray-600">{value}</dd></div>)}
+            </dl> : <p className="mt-3 text-sm text-gray-600">No specifications added yet.</p>}
           </div>
 
           {/* Reviews */}

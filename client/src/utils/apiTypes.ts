@@ -139,6 +139,8 @@ export type GetWalletParams = { page?: number; limit?: number; };
 export type getWalletResponse = BaseWallet & {
   totalAdded: number;
   totalSpent: number;
+  totalRefunded: number;
+  totalOrderPayments: number;
   transactions: WalletTransaction[];
   pagination: WalletPagination;
 };

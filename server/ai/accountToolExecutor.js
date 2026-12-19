@@ -376,9 +376,9 @@ class AccountToolExecutor {
 
             currency: "INR",
 
-            totalAdded: wallet.totalAdded,
+            totalRefunded: wallet.totalRefunded,
 
-            totalSpent: wallet.totalSpent,
+            totalOrderPayments: wallet.totalOrderPayments,
 
             transactions: (wallet.transactions || []).map(
                 transaction => ({

@@ -808,7 +808,7 @@ static async PayByWallet(user, data) {
 
       const wallet = await Wallet.findOne({ user }).session(session);
       if (!wallet) {
-        throw new ValidationError("Wallet not found. Add money to your wallet first");
+        throw new ValidationError("Wallet balance is unavailable. Choose another payment method");
       }
 
 

@@ -1,4 +1,6 @@
-import { screen } from "@testing-library/react"
+import { CustomerRoutes } from "../../components/ProtectedRoutes"
+import { UserProfile } from "../../redux/features/userSlice"
+import { act, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Route, Routes } from "react-router-dom"
 import Login from "../../pages/Login"
@@ -70,4 +72,41 @@ test("validates matching passwords before registering and verifies the emailed O
   await user.click(screen.getByRole("button", { name: "Verify OTP" }))
   expect(await screen.findByRole("heading", { name: "Storefront" })).toBeVisible()
   expect(api).toHaveBeenCalledTimes(2)
+})
+
+test("a failed sign-in message stays on the login form and does not appear during registration", async () => {
+  mockApi((method, url) => url === "/auth/login" ? new Error("Incorrect sign-in details") : unexpectedRequest(method, url))
+  renderApp(<Routes>
+    <Route path="/auth/login" element={<Login />} />
+    <Route path="/auth/register" element={<Register />} />
+  </Routes>, { initialEntries: ["/auth/login"] })
+  const user = userEvent.setup()
+  await user.type(screen.getByPlaceholderText("Enter your email address"), email)
+  await user.type(screen.getByPlaceholderText("Enter your password"), password)
+  await user.click(screen.getByRole("button", { name: "Sign In" }))
+  expect(await screen.findByRole("alert")).toHaveTextContent("Incorrect sign-in details")
+  const register = screen.getAllByRole("link").find(link => link.getAttribute("href") === "/auth/register")
+  expect(register).toBeDefined()
+  await user.click(register!)
+  expect(screen.queryByText("Incorrect sign-in details")).not.toBeInTheDocument()
+})
+
+test("Track Order requires authentication and returns to My Orders after sign-in", async () => {
+  mockApi((method, url) => {
+    if (url === "/auth/user") return new Error("Guest")
+    if (url === "/auth/login") return { data: { user: customer } }
+    return unexpectedRequest(method, url)
+  })
+  const { store } = renderApp(<Routes>
+    <Route path="/auth/login" element={<Login />} />
+    <Route element={<CustomerRoutes />}>
+      <Route path="/users/orders" element={<h1>My Orders</h1>} />
+    </Route>
+  </Routes>, { initialEntries: ["/users/orders"] })
+  await act(async () => { await store.dispatch(UserProfile()) })
+  const user = userEvent.setup()
+  await user.type(await screen.findByPlaceholderText("Enter your email address"), email)
+  await user.type(screen.getByPlaceholderText("Enter your password"), password)
+  await user.click(screen.getByRole("button", { name: "Sign In" }))
+  expect(await screen.findByRole("heading", { name: "My Orders" })).toBeVisible()
 })

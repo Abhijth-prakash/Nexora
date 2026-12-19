@@ -303,9 +303,17 @@ export const orderApi = {
   stockValidation: async (payload?: {
     buyNowItem?: BuyNowPayload;
   }): Promise<ApiResponse<null>> => {
+    const item = payload?.buyNowItem;
     const response = await ClientApi.post<ApiResponse<null>>(
       "/users/order/stockvalidation",
-      payload || {}
+      item ? {
+        buyNowItem: {
+          productId: item.productId,
+          variantId: item.variantId,
+          size: item.size,
+          quantity: item.quantity,
+        },
+      } : {}
     );
     return response.data;
   },

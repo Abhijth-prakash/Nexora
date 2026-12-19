@@ -35,10 +35,10 @@ const NexusAI = () => {
           aria-haspopup="dialog"
           aria-expanded={isChatOpen}
           title="Ask Nexus AI"
-          className="group fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-full border border-gray-100 bg-white p-2 text-left shadow-[0_8px_35px_rgba(0,0,0,0.12)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(255,98,77,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff624d] focus-visible:ring-offset-2 sm:bottom-6 sm:right-6 sm:pr-5 motion-reduce:transform-none motion-reduce:transition-none"
+          className="group ml-auto mr-3 mt-2 flex items-center gap-3 rounded-full border border-gray-100 bg-white p-2 text-left shadow-[0_8px_35px_rgba(0,0,0,0.12)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_12px_40px_rgba(255,98,77,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff624d] focus-visible:ring-offset-2 sm:mr-6 sm:pr-5 motion-reduce:transform-none motion-reduce:transition-none"
         >
           {/* Bot icon */}
-          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff624d] to-[#ff927e] text-white shadow-sm">
+          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff624d] to-[#ff927e] text-white shadow-sm">
             <Bot size={25} strokeWidth={1.8} />
 
             <div className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-black">
@@ -47,7 +47,7 @@ const NexusAI = () => {
           </div>
 
           {/* Button text */}
-          <div className="hidden sm:block">
+          <div className="block">
             <div className="flex items-center gap-2">
               <p className="text-sm font-bold text-gray-900">
                 Ask Nexus AI

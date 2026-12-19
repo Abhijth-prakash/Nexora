@@ -25,7 +25,9 @@ const formatDate = (date: string) =>
 
 const label = (t: WalletTransaction) => {
   const ref = t.order ? ` #${t.order.slice(-6).toUpperCase()}` : "";
-  return t.reason === "refund" ? `Refund · Order${ref}` : `Order${ref}`;
+  if (t.reason === "refund") return `Refund · Order${ref}`;
+  if (t.reason === "order_payment") return `Order payment${ref}`;
+  return t.type === "credit" ? "Wallet credit" : "Wallet debit";
 };
 
 
@@ -123,26 +125,20 @@ const Wallet = () => {
                     Available Balance
                   </p>
 
-                  <p className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
+                  <div className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
                     {loading && !wallet ? <span className="block" role="status" aria-busy="true" aria-label="Loading balance"><Skeleton className="h-8 w-32" /></span> : formatINR(wallet?.balance ?? 0)}
-                  </p>
+                  </div>
                 </div>
 
-                <button
-                  disabled
-                  title="Coming soon"
-                  className="relative w-fit rounded-xl bg-[#ff5a1f] px-8 py-3 text-sm font-semibold text-white shadow-sm disabled:opacity-60"
-                >
-                  Add Money
-                </button>
+
               </div>
 
               {/* STATS */}
 
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 {[
-                  { label: "Total Added", value: formatINR(wallet?.totalAdded ?? 0) },
-                  { label: "Total Spent", value: formatINR(wallet?.totalSpent ?? 0) },
+                  { label: "Wallet refunds", value: formatINR(wallet?.totalRefunded ?? 0) },
+                  { label: "Order payments", value: formatINR(wallet?.totalOrderPayments ?? 0) },
                   { label: "Transactions", value: String(pg?.total ?? 0) },
                 ].map((s) => (
                   <div

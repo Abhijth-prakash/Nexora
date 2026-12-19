@@ -27,6 +27,9 @@ function setup({ paidAfter = false, retryAfter = true } = {}) {
     }
     if (url === "/users/order/payment/razorpay") return { data: { keyId: "key", razorpayOrderId: "provider-order", amount: 49900, currency: "INR", orderId: order._id } }
     if (url === "/users/order/razorpay/verifypayment") return { data: [{ ...order, paymentStatus: "paid" }] }
+    if (url.endsWith("/pay-wallet")) return { data: [{ ...order, paymentStatus: "paid", paymentMethod: "wallet" }] }
+    if (url === "/users/order/cod/sendOtp") return { data: null }
+    if (url === "/users/order/cod/veirfyOtp") return { data: [{ ...order, paymentStatus: "cod", paymentMethod: "cod" }] }
     if (url === "/users/cart") return { data: { items: [], subtotal: 0, totalItems: 0 } }
     return unexpectedRequest(method, url)
   })
@@ -45,7 +48,7 @@ function setup({ paidAfter = false, retryAfter = true } = {}) {
   }) as unknown as typeof window.Razorpay
   renderApp(<Routes>
     <Route path="/users/payment" element={<Payment />} />
-    <Route path="/users/payment/sucess" element={<p>Confirmed payment</p>} />
+    <Route path="/users/payment/success" element={<p>Confirmed payment</p>} />
   </Routes>, { initialEntries: [`/users/payment?orderId=${order._id}`] })
   return {
     api, open, close, fail: () => fail(),
@@ -106,4 +109,22 @@ test("an expired reservation has no retry action", async () => {
   act(dismiss)
   expect(await screen.findByRole("alertdialog")).toHaveTextContent("stock reservation expired")
   expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument()
+})
+
+
+test("wallet completion uses the canonical success route", async () => {
+  setup()
+  await screen.findByText("Stored Runner")
+  fireEvent.click(screen.getByRole("button", { name: "Pay with wallet" }))
+  expect(await screen.findByText("Confirmed payment", {}, { timeout: 4000 })).toBeVisible()
+})
+
+test("COD OTP confirmation uses the canonical success route", async () => {
+  setup()
+  await screen.findByText("Stored Runner")
+  fireEvent.click(screen.getByRole("button", { name: /place order with cod/i }))
+  await screen.findByRole("heading", { name: "Confirm your order" })
+  screen.getAllByRole("textbox").forEach((input, index) => fireEvent.change(input, { target: { value: String(index + 1) } }))
+  fireEvent.click(screen.getByRole("button", { name: "Verify & Confirm Order" }))
+  expect(await screen.findByText("Confirmed payment")).toBeVisible()
 })

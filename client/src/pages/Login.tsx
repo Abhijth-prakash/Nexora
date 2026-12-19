@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { LoginSchema } from "../utils/Validation"
 import type { LoginData } from "../utils/Validation"
-import { useNavigate, Link, useSearchParams } from "react-router-dom"
+import { useNavigate, Link, useSearchParams, useLocation } from "react-router-dom"
 import { useAppDispatch } from "../redux/hooks"
 import { Loginuser } from "../redux/features/userSlice"
 import { toast } from "react-toastify"
@@ -22,31 +22,27 @@ const Login = () => {
 
   const [showPassword, setShowPassword] = useState(false)
 
-  const [searchParams] = useSearchParams()
-
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const oauthFailed = searchParams.has("error")
   useEffect(() => {
-    const error = searchParams.get("error")
-
-    if (error) {
-      toast.error(error)
-    }
-  }, [searchParams])
-
+    if (!oauthFailed) return
+    setSubmitError("Google sign-in could not be completed. Please try again.")
+    setSearchParams(params => {
+      const next = new URLSearchParams(params)
+      next.delete("error")
+      return next
+    }, { replace: true, state: location.state })
+  }, [oauthFailed, setSearchParams, location.state])
 
 const datahandle = async (data: LoginData) => {
+  setSubmitError(null);
   try {
     await dispatch(Loginuser(data)).unwrap();
-    toast.success("Login successful!");
-
-    navigate("/", { replace: true });
-  } catch (error: any) {
-    console.log(error);
-
-    toast.error(
-      typeof error === "string"
-        ? error
-        : error?.message || "Login failed"
-    );
+    navigate(location.state?.afterLogin === "/users/orders" ? "/users/orders" : "/", { replace: true });
+  } catch (error) {
+    setSubmitError(typeof error === "string" ? error : "Sign-in failed. Please try again.");
   }
 };
 
@@ -154,6 +150,7 @@ const datahandle = async (data: LoginData) => {
           </div>
 
 
+          {submitError && <p role="alert" className="text-sm text-red-600">{submitError}</p>}
           <form
             onSubmit={handleSubmit(datahandle)}
             className="space-y-6"
@@ -301,7 +298,7 @@ const datahandle = async (data: LoginData) => {
 
 
           <p className="mt-4 text-center text-[10px] text-[#B5AD9F]">
-            © 2026 Nexora
+            © {new Date().getFullYear()} Nexora
           </p>
 
         </div>

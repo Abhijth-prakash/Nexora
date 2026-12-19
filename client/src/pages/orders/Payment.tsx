@@ -127,7 +127,7 @@ const Payment = () => {
     setFailure(null);
     clearPaidOrderCoupon(order);
     dispatch(setConfirmedOrder(order));
-    navigate("/users/payment/sucess", { replace: true });
+    navigate("/users/payment/success", { replace: true });
     dispatch(getCart());
   };
 

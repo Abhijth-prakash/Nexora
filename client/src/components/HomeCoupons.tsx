@@ -95,6 +95,7 @@ function CouponCard({ coupon, expiry, now, index }: {
             {expiry !== null && (
               <div className="text-slate-700">
                 <p role="timer" aria-label={`Time remaining for ${coupon.code}`} className="font-mono text-xs font-bold tabular-nums">{countdown(expiry - now)}</p>
+                <p className="text-[0.625rem]">Days : Hours : Minutes : Seconds</p>
                 <p className="mt-0.5 text-[0.6875rem] leading-snug">Ends <time dateTime={coupon.expiryDate ?? undefined}>{expiryLabel.format(expiry)}</time></p>
               </div>
             )}
@@ -131,8 +132,13 @@ export default function HomeCoupons() {
 
   useEffect(() => {
     if (!hasCountdown) return
-    const interval = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(interval)
+    const refreshClock = () => setNow(Date.now())
+    const interval = window.setInterval(refreshClock, 1000)
+    document.addEventListener("visibilitychange", refreshClock)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener("visibilitychange", refreshClock)
+    }
   }, [hasCountdown])
 
   if (visible?.length === 0) return null

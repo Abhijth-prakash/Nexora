@@ -32,6 +32,10 @@ static async getWallet(user, { page = 1, limit = 10 } = {}) {
       transactions,
       totalAdded: sum("credit"),
       totalSpent: sum("debit"),
+      totalRefunded: all.reduce((total, transaction) =>
+        total + (transaction.type === "credit" && transaction.reason === "refund" ? transaction.amount : 0), 0),
+      totalOrderPayments: all.reduce((total, transaction) =>
+        total + (transaction.type === "debit" && transaction.reason === "order_payment" ? transaction.amount : 0), 0),
       pagination: {
         page,
         limit,

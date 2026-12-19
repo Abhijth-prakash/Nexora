@@ -77,7 +77,7 @@ const CodOtpModal = ({ orderId, email, onClose }: Props) => {
 
       onClose();
 
-      navigate("/users/payment/sucess");
+      navigate("/users/payment/success");
       dispatch(getCart())
     } catch (error) {
       const message =

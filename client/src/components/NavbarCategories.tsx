@@ -16,12 +16,14 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
   const categoryRoute = useMatch("/category/products/:slug")
   const listing = useMatch("/products")
   const [expanded, setExpanded] = useState(false)
+  const [pinned, setPinned] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const id = useId()
 
   const params = new URLSearchParams(categoryRoute || listing ? location.search : "")
   const activeCategory = catalogId(categoryRoute?.params.slug) || catalogId(params.get("category"))
+  const activeSubcategory = catalogId(params.get("subCategory"))
   params.delete("category")
   params.delete("subCategory")
   params.delete("page")
@@ -32,10 +34,17 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
     if (categoryTreeStatus === "idle") void dispatch(getCategoryTree())
   }
 
+  function close() {
+    setPinned(false)
+    setExpanded(false)
+  }
+
+  useEffect(() => { close() }, [location.key])
+
   useEffect(() => {
     if (!expanded || mobile) return
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setExpanded(false)
+      if (!root.current?.contains(event.target as Node)) close()
     }
     document.addEventListener("pointerdown", outside)
     return () => document.removeEventListener("pointerdown", outside)
@@ -47,24 +56,27 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
         if (event.pointerType !== "touch") open()
       }}
       onPointerLeave={mobile ? undefined : event => {
-        if (event.pointerType !== "touch" && !event.currentTarget.querySelector(":focus-visible")) {
+        if (event.pointerType !== "touch" && !pinned && !event.currentTarget.querySelector(":focus-visible")) {
           setExpanded(false)
         }
       }}
       onBlur={mobile ? undefined : event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false)
+        if (!event.currentTarget.contains(event.relatedTarget)) close()
       }}
       onKeyDown={event => {
         if (event.key !== "Escape" || !expanded) return
         event.preventDefault()
         event.stopPropagation()
-        setExpanded(false)
+        close()
         trigger.current?.focus()
       }}
     >
-      <button ref={trigger} type="button" aria-controls={id} aria-expanded={expanded}
-        onClick={() => expanded ? setExpanded(false) : open()}
-        className={`flex cursor-pointer items-center gap-1.5 rounded-sm text-left text-[#4a4a4a] transition-colors hover:text-[#b84a24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] ${mobile ? "w-full justify-between px-3 py-2.5" : "border-b-2 border-transparent pb-1"}`}
+      <button ref={trigger} type="button" aria-controls={id} aria-expanded={expanded} data-active={Boolean(activeCategory)}
+        onClick={() => {
+          if (expanded && (mobile || pinned)) close()
+          else { setPinned(true); open() }
+        }}
+        className={`flex cursor-pointer items-center gap-1.5 rounded-sm text-left text-[#4a4a4a] data-[active=true]:font-semibold data-[active=true]:text-[#0a0a0a] transition-colors hover:text-[#b84a24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] ${mobile ? "w-full justify-between px-3 py-2.5" : "border-b-2 border-transparent pb-1"}`}
       >
         Categories
         <ChevronDown aria-hidden="true" size={14} className={`motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -95,9 +107,9 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
               <li key={category._id}>
                 <Link
                   to={{ pathname: `/category/products/${category._id}`, search }}
-                  aria-current={category._id === activeCategory ? "page" : undefined}
+                  aria-current={category._id === activeCategory && !activeSubcategory ? "page" : undefined}
                   onClick={() => {
-                    setExpanded(false)
+                    close()
                     if (!mobile) trigger.current?.focus()
                     onSelect?.()
                   }}
@@ -106,6 +118,18 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
                   <span className="min-w-0 whitespace-normal break-words">{category.name}</span>
                   <ChevronRight aria-hidden="true" size={14} className="shrink-0" />
                 </Link>
+                {category.subCategories.length > 0 && <ul className="ml-3 border-l border-slate-200">
+                  {category.subCategories.map(sub => {
+                    const childParams = new URLSearchParams(search)
+                    childParams.set("subCategory", sub._id)
+                    return <li key={sub._id}><Link
+                      to={{ pathname: `/category/products/${category._id}`, search: childParams.toString() }}
+                      aria-current={category._id === activeCategory && sub._id === activeSubcategory ? "page" : undefined}
+                      onClick={() => { close(); if (!mobile) trigger.current?.focus(); onSelect?.() }}
+                      className="block rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-orange-50 aria-[current=page]:font-semibold"
+                    >{sub.name}</Link></li>
+                  })}
+                </ul>}
               </li>
             ))}
           </ul>

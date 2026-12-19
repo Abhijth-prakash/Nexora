@@ -138,3 +138,21 @@ test("shows loading, retries a failure, and caches an empty category list", asyn
   await user.hover(trigger)
   expect(requestsFor(api)).toHaveLength(2)
 })
+
+test("subcategory navigation identifies the active selection and closes after outside click", async () => {
+  const subId = "444444444444444444444444"
+  mockApi((method, url) => url === "/users/category-tree"
+    ? { data: [{ ...categories[0], subCategories: [{ _id: subId, name: "Phones" }] }] }
+    : unexpectedRequest(method, url))
+  const user = userEvent.setup()
+  renderApp(<><Navbar /><CatalogLocation /><button>Outside navigation</button></>)
+  const trigger = desktop().getByRole("button", { name: "Categories" })
+  await user.click(trigger)
+  await user.click(await desktop().findByRole("link", { name: "Phones" }))
+  expect(screen.getByRole("heading")).toHaveTextContent(`/category/products/${electronics}?subCategory=${subId}`)
+  expect(trigger).toHaveAttribute("aria-expanded", "false")
+  await user.hover(trigger)
+  expect(desktop().getByRole("link", { name: "Phones" })).toHaveAttribute("aria-current", "page")
+  await user.click(screen.getByRole("button", { name: "Outside navigation" }))
+  expect(trigger).toHaveAttribute("aria-expanded", "false")
+})

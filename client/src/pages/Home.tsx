@@ -1,3 +1,4 @@
+import ProductImage from "../components/ProductImage";
 import ProductRating from "../components/ProductRating";
 import HomeCoupons from "../components/HomeCoupons";
 import { ProductCardsSkeleton } from "../loading/skeleton"
@@ -11,9 +12,8 @@ import { getCart, mergeGuestCart, setGuestItems } from "../redux/features/cartSl
 import { clearGuestCart } from "../utils/guestCart";
 
 const features = [
-  { title: "Free Shipping", text: "On orders over $50" },
   { title: "Secure Payments", text: "100% secure checkout" },
-  { title: "Easy Returns", text: "30-day return policy" },
+  { title: "Easy Returns", text: "Return eligible items within 7 days of delivery" },
   { title: "24/7 Support", text: "Always here to help" },
 ];
 
@@ -87,7 +87,7 @@ const Home = () => {
       <Link to={`/product/${item._id}`} className="group relative block rounded-xl border border-gray-200 bg-white p-3 transition-shadow hover:shadow-md">
         <span className="absolute left-4 top-4 z-10 rounded bg-black px-2 py-0.5 text-[10px] font-semibold text-white">NEW</span>
         <div className="aspect-square w-full overflow-hidden rounded-lg bg-gray-100">
-          <img src={item.images[0]} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <ProductImage src={item.images?.[0]} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
         </div>
         <div className="mt-3 flex items-end justify-between gap-2">
           <div className="min-w-0">

@@ -5,9 +5,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { registerSchema } from '../utils/Validation'
 import type { RegisterData } from '../utils/Validation'
 import { registerUser } from '../redux/features/userSlice'
-import { useAppDispatch, useAppSelector } from "../redux/hooks"
+import { useAppDispatch } from "../redux/hooks"
 import { useNavigate, Link } from 'react-router-dom'
-import { toast } from 'react-toastify'
 
 const Register = () => {
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<RegisterData>({
@@ -16,25 +15,22 @@ const Register = () => {
 
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const { error } = useAppSelector(state => state.userData)
+  const [error, setError] = useState<string | null>(null)
 
   const [showPassword, setShowPassword] = useState(false)
 
   const dataHandle = async (data: RegisterData) => {
+    setError(null)
     try {
       const { confirmpassword, ...registerData } = data
 
       await dispatch(registerUser(registerData)).unwrap()
 
-       toast.success("Registration successful! OTP sent to your email.")
-
       savePendingVerification(registerData.email)
       navigate("/auth/verify")
 
     } catch (error) {
-      console.log("Registration failed", error)
-
-      toast.error("Registration failed. Please try again.")
+      setError(typeof error === "string" ? error : "Registration failed. Please try again.")
     }
   }
 
@@ -461,7 +457,7 @@ const Register = () => {
             <div className="mt-5 px-4 py-3 rounded-sm bg-[#B3453A]/5 border border-[#B3453A]/20">
 
               <p className="text-center text-sm text-[#B3453A]">
-                {error}
+                <span role="alert">{error}</span>
               </p>
 
             </div>

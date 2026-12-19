@@ -97,6 +97,7 @@ const OrderSuccess = () => {
   };
 
   const isPaid = order.paymentStatus === "paid";
+  const payableOnDelivery = order.paymentStatus === "cod";
 
   return (
     <main className="min-h-screen bg-[#f7f8fa] px-4 py-8 sm:px-6 lg:py-12">
@@ -159,7 +160,7 @@ const OrderSuccess = () => {
                 className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold capitalize ${
                   isPaid
                     ? "bg-green-50 text-green-700"
-                    : order.paymentStatus === "pending"
+                    : payableOnDelivery || order.paymentStatus === "pending"
                     ? "bg-amber-50 text-amber-700"
                     : order.paymentStatus === "refunded"
                     ? "bg-blue-50 text-blue-700"
@@ -170,14 +171,14 @@ const OrderSuccess = () => {
                   className={`h-2 w-2 rounded-full ${
                     isPaid
                       ? "bg-green-500"
-                      : order.paymentStatus === "pending"
+                      : payableOnDelivery || order.paymentStatus === "pending"
                       ? "bg-amber-500"
                       : order.paymentStatus === "refunded"
                       ? "bg-blue-500"
                       : "bg-red-500"
                   }`}
                 />
-                Payment {order.paymentStatus}
+                {payableOnDelivery ? "Cash on delivery" : `Payment ${order.paymentStatus}`}
               </span>
 
               <span className="rounded-full bg-gray-100 px-4 py-2 text-xs font-semibold capitalize text-gray-700">
@@ -444,12 +445,12 @@ const OrderSuccess = () => {
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-base font-bold text-gray-900">
-                      Total paid
+                      {payableOnDelivery ? "Amount payable on delivery" : isPaid ? "Total paid" : "Order total"}
                     </p>
                     <p className="mt-1 text-xs text-gray-400">
                       {isPaid
                         ? "Payment successfully completed"
-                        : `Payment ${order.paymentStatus}`}
+                        : payableOnDelivery ? "Payment is collected at delivery" : `Payment ${order.paymentStatus}`}
                     </p>
                   </div>
 

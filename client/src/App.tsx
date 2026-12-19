@@ -1,6 +1,6 @@
 import About from "./pages/About"
 import Contact from "./pages/Contact"
-import { Route, Routes } from "react-router-dom"
+import { Navigate, Route, Routes } from "react-router-dom"
 import { ToastContainer } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 
@@ -94,7 +94,8 @@ function App() {
 
             <Route element={<PaymentRoutes />}>
               <Route path="/users/payment" element={<Payment />} />
-              <Route path="/users/payment/sucess" element={<OrderSuccess />} />
+              <Route path="/users/payment/sucess" element={<Navigate to="/users/payment/success" replace />} />
+              <Route path="/users/payment/success" element={<OrderSuccess />} />
             </Route>
           </Route>
 

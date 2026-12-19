@@ -1,3 +1,4 @@
+import ProductImage from "../../components/ProductImage";
 import { ProductCardsSkeleton } from "../../loading/skeleton"
 
 import { useEffect, useMemo, useState } from 'react'
@@ -96,18 +97,9 @@ const ProductList = () => {
                 to={`/product/${item._id}${item.catalogVariantId ? `?variant=${item.catalogVariantId}` : ""}`}
                 className="group relative block overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow duration-300 hover:shadow-md"
             >
-                <button
-                    type="button"
-                    onClick={e => e.preventDefault()}
-                    aria-label="Add to wishlist"
-                    className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 bg-white text-sm text-gray-500 hover:text-red-500"
-                >
-                    ♡
-                </button>
-
                 <div className="m-2 flex h-56 items-center justify-center overflow-hidden rounded-md bg-gray-100">
-                    <img
-                        src={item.images[0]}
+                    <ProductImage
+                        src={item.images?.[0]}
                         alt={item.name}
                         className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
                     />

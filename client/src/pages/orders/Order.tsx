@@ -404,7 +404,7 @@ const Order = () => {
 
     try {
       const items = order.items.filter((item) => item.status !== "cancelled");
-      const address = typeof order.address === "string" ? null : order.address;
+      const address = order.deliveryAddress ?? (typeof order.address === "string" ? null : order.address);
       // Older orders may not contain finalAmount or discountShare.
       // Never call toLocaleString on an undefined amount.
       const numberOrNull = (value: unknown): number | null =>
@@ -418,7 +418,7 @@ const Order = () => {
       const rows = items.map((item) => {
         const price = numberOrNull(item.price);
         const quantity = numberOrNull(item.quantity);
-        const discount = numberOrNull(item.discountShare ?? 0);
+        const discount = numberOrNull(item.discountShare ?? (order.discountAmount === 0 ? 0 : null));
         const gross = price !== null && quantity !== null
           ? Math.round(price * quantity * 100) / 100
           : null;
@@ -480,7 +480,7 @@ const Order = () => {
         margin: { left: margin, right: margin, bottom: 18 },
         head: [["Product", "Qty", "Unit price", "Discount", "Total"]],
         body: rows.length ? rows.map(({ item, quantity, price, discount, finalAmount }) => [
-          typeof item.product === "string" ? `Product (${item.product})` : item.product?.name || "Product",
+          [item.name ?? (typeof item.product === "string" ? `Product (${item.product})` : item.product?.name ?? "Product"), item.color, item.size].filter(Boolean).join(" / "),
           quantity === null ? "N/A" : String(quantity), money(price), money(discount), money(finalAmount),
         ]) : [["No non-cancelled items available", "-", "-", "-", "-"]],
         headStyles: { fillColor: [255, 90, 31], textColor: 255 },
@@ -490,7 +490,7 @@ const Order = () => {
       autoTable(doc, {
         margin: { left: 95, right: margin, bottom: 18 },
         theme: "plain",
-        body: items.length
+        body: items.length && subtotal !== null && discount !== null && total !== null
           ? [["Subtotal", money(subtotal)], ["Discount", money(discount)], ["Delivered items total", money(total)]]
           : [["Recorded order subtotal", money(order.subtotal)], ["Recorded order discount", money(order.discountAmount)], ["Recorded order total", money(order.totalAmount)]],
         styles: { fontSize: 10, cellPadding: 3 },
