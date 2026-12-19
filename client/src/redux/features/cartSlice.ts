@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit"
 import type { PayloadAction } from "@reduxjs/toolkit"
 import axios from "axios"
 import { CartApi } from "../../utils/api"
-import type { AddToCartPayload } from "../../utils/apiTypes"
+import type { AddToCartPayload, CouponPreview } from "../../utils/apiTypes"
 import type { BaseCartItem, BaseCoupon } from "../../utils/baseTypes"
 import { getGuestCart } from "../../utils/guestCart"
 import type { GuestCartItem } from "../../utils/guestCart"
@@ -169,11 +169,7 @@ export const getCoupons = createAsyncThunk(
 export const validateCoupon = createAsyncThunk(
   'cart/validateCoupon',
   async (
-    data: {
-      couponID: string;
-      subtotal: number;
-      category: string[];
-    },
+    data: CouponPreview,
     { rejectWithValue }
   ) => {
     try {
@@ -294,25 +290,20 @@ export const CartSlice = createSlice({
       //get coupns for user
       .addCase(validateCoupon.pending, (state, action) => {
         state.couponRequestId = action.meta.requestId
-        state.loading = true
         state.errors = null
       })
       .addCase(validateCoupon.fulfilled, (state, action) => {
         if (state.couponRequestId !== action.meta.requestId) return
         state.couponRequestId = null
-        state.coupon= action.payload.coupon._id
+        if (action.meta.arg.buyNowItem) return
+        state.coupon = action.payload.coupon._id
         state.finalAmount = action.payload.finalAmount
         state.discount = action.payload.discount
-        state.loading = false
-        
       })
       .addCase(validateCoupon.rejected, (state, action) => {
         if (state.couponRequestId !== action.meta.requestId) return
         state.couponRequestId = null
-        state.loading = false
-        state.errors = action.payload as string
       })
-
 
       //updateQuanitty
       .addCase(updateCartItem.fulfilled, (state, action) => {

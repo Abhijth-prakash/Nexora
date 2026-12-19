@@ -6,6 +6,7 @@ import {
   X,
   User,
   ShoppingBag,
+  Heart,
   LogOut,
   LogIn,
   ChevronRight,
@@ -163,7 +164,7 @@ const Navbar = () => {
           </nav>
 
           {/* Icons */}
-          <div data-catalog-actions className="col-start-2 row-start-1 flex items-center gap-5 justify-self-end md:col-start-4 lg:col-start-5">
+          <div data-catalog-actions className="col-start-2 row-start-1 flex items-center gap-2 justify-self-end sm:gap-4 md:col-start-4 lg:col-start-5">
 
             <button ref={mobileButton} type="button" aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={mobileOpen} aria-controls={mobileId}
@@ -306,6 +307,10 @@ const Navbar = () => {
                 </div>
               </div>
             </div>
+
+            <Link to="/users/wishlist" aria-label="Wishlist" className="rounded-full p-1 hover:text-red-500">
+              <Heart size={20} strokeWidth={1.75} />
+            </Link>
 
             {/* Cart button */}
             <Link

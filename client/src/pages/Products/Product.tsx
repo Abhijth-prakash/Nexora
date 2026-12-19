@@ -1,3 +1,4 @@
+import WishlistButton from "../../components/WishlistButton"
 import ProductImage from "../../components/ProductImage";
 import ProductRating from "../../components/ProductRating"
 import { checkoutHistoryState } from "../../utils/checkoutAddressDraft"
@@ -358,6 +359,9 @@ const Product = () => {
         {/* Details */}
         <div className="min-w-0 space-y-5">
           <div>
+            <div className="float-right ml-3">
+              <WishlistButton productId={product._id} variantId={selectedVariant?._id} name={product.name} detail />
+            </div>
             <h1 className="break-words text-2xl font-semibold text-gray-900">
               {product.name}
             </h1>

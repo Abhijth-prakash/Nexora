@@ -1,5 +1,6 @@
+import CheckoutCoupons from "../../components/CheckoutCoupons"
 import { ListSkeleton } from "../../loading/skeleton"
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
@@ -14,7 +15,7 @@ import { getCart, getCoupons } from "../../redux/features/cartSlice";
 import { ADDRESS_LIMIT, getAddress } from "../../redux/features/addressSlice";
 import AddressForm from "../Address/AddressForm";
 import type { AddressFormData } from "../../utils/Validation";
-import { checkoutCouponContext, getCheckoutCoupon, setCheckoutCoupon, isInvalidCheckoutCoupon, clearAddressDraft, deliveryAddressId, readAddressDraft, readCheckoutHistoryState, saveAddressDraft } from "../../utils/checkoutAddressDraft";
+import { cartCouponKey, checkoutCouponContext, getCheckoutCoupon, setCheckoutCoupon, isInvalidCheckoutCoupon, clearAddressDraft, deliveryAddressId, readAddressDraft, readCheckoutHistoryState, saveAddressDraft } from "../../utils/checkoutAddressDraft";
 import type { BaseAddress } from "../../utils/baseTypes";
 
 const Checkout = () => {
@@ -48,7 +49,10 @@ const Checkout = () => {
     checkoutItems,
   } = useAppSelector((state) => state.orderData);
 
-  const { cartItems, coupons } = useAppSelector((state) => state.cartData);
+  const { cartItems, subtotal: cartSubtotal, couponRequestId } = useAppSelector((state) => state.cartData);
+  const [cartFetched, setCartFetched] = useState(false);
+  const ready = isBuyNow || cartFetched;
+  const cartKey = isBuyNow ? "" : cartCouponKey(cartItems, cartSubtotal);
   const { address, loading: addressLoading, error: addressError, fetched: addressesFetched } =
     useAppSelector((state) => state.addressData);
   const [previousAddressIds, setPreviousAddressIds] = useState<Set<string> | null>(null);
@@ -69,20 +73,6 @@ const Checkout = () => {
     if (created) setSelectedAddress(created._id);
     else toast.info("Select your new delivery address from the list.");
   };
-
-  const availableCoupons: any[] = Array.isArray(coupons)
-    ? coupons
-    : (coupons as any)?.coupons ?? (coupons as any)?.data ?? [];
-
-  // Coupon shown in the UI: prefer the server's coupon, fall back to the
-  // selected coupon id (needed for Buy Now where the store may not return it)
-  const appliedCouponDetails =
-    coupon ??
-    availableCoupons.find((c: any) => (c._id ?? c.id) === appliedCouponId);
-
-  // If the server rejected the coupon (ordererrors set), don't show it as applied
-  const hasAppliedCoupon =
-    Boolean(coupon) || (Boolean(appliedCouponId) && !ordererrors);
 
   // Determine items to display (isolated from cart for Buy Now)
   const displayItems = isBuyNow
@@ -118,6 +108,7 @@ const Checkout = () => {
   const quantity = buyNowItem?.quantity;
 
   useEffect(() => {
+    if (!ready) return;
     const summary = isBuyNow && productId
       ? { couponId: appliedCouponId, isBuyNow: true, buyNowItem: { productId, variantId, size, quantity } }
       : appliedCouponId;
@@ -130,10 +121,10 @@ const Checkout = () => {
       }
     });
     return () => { active = false; };
-  }, [dispatch, appliedCouponId, couponContext, isBuyNow, productId, variantId, size, quantity]);
+  }, [dispatch, appliedCouponId, couponContext, isBuyNow, productId, variantId, size, quantity, ready, cartKey]);
 
   useEffect(() => {
-    if (!isBuyNow) dispatch(getCart());
+    if (!isBuyNow) void dispatch(getCart()).then(() => setCartFetched(true));
     dispatch(getCoupons());
   }, [dispatch, isBuyNow]);
 
@@ -153,8 +144,9 @@ const Checkout = () => {
     };
   }, [dispatch]);
 
+  const [placingOrder, setPlacingOrder] = useState(false);
   const manageAddresses = () => {
-    if (!userId) return;
+    if (!userId || placingOrder) return;
     try {
       saveAddressDraft(location.key, userId, {
         isBuyNow, buyNowItem, couponId: appliedCouponId, addressId: selectedAddress,
@@ -165,18 +157,10 @@ const Checkout = () => {
     }
   };
 
-  // Set to "" (not undefined) so the key is not dropped from the request.
-  // This changes appliedCouponId, so the effect above re-fetches the summary
-  // and sends couponId: "" to the server.
-  const handleRemoveCoupon = () => {
-    setAppliedCouponId("");
-  };
-
   //order placing logic
-  const placingOrder = useRef(false);
   const handlePlaceOrder = async () => {
-    if (placingOrder.current) return;
-    placingOrder.current = true;
+    if (placingOrder) return;
+    setPlacingOrder(true);
     try {
       if (!addressesFetched || addressLoading || !selectedAddress) {
         toast.error("Please select a delivery address.");
@@ -208,7 +192,7 @@ const Checkout = () => {
         typeof error === "string" ? error : "Failed to verify checkout."
       );
     } finally {
-      placingOrder.current = false;
+      setPlacingOrder(false);
     }
   };
 
@@ -404,7 +388,7 @@ const Checkout = () => {
                 <button
                   type="button"
                   onClick={manageAddresses}
-                  disabled={!userId || loading}
+                  disabled={!userId || placingOrder}
                   className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Manage addresses
@@ -547,53 +531,12 @@ const Checkout = () => {
               Your payment breakdown
             </p>
 
-            {hasAppliedCoupon ? (
-              <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-xl font-bold text-emerald-700">
-                    %
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-emerald-800">
-                      {appliedCouponDetails?.code ?? "Coupon"}
-                    </p>
-                    <p className="mt-1 text-xs text-emerald-700">
-                      Coupon applied successfully
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRemoveCoupon}
-                  className="text-xs font-semibold text-red-600 hover:text-red-800"
-                >
-                  Remove
-                </button>
-              </div>
-            ) : availableCoupons.length > 0 ? (
-              <div className="mt-5 rounded-xl border border-dashed border-gray-300 p-4">
-                <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-500">
-                  Apply Coupon
-                </label>
-                <div className="flex gap-2">
-                  <select
-                    value={appliedCouponId}
-                    onChange={(e) => setAppliedCouponId(e.target.value)}
-                    className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-red-500 focus:outline-none"
-                  >
-                    <option value="">Select a coupon</option>
-                    {availableCoupons.map((c: any) => (
-                      <option key={c._id ?? c.id} value={c._id ?? c.id}>
-                        {c.code} -{" "}
-                        {c.discountType === "percentage"
-                          ? `${c.discountValue}% off`
-                          : `₹${c.discountValue} off`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            ) : null}
+            <CheckoutCoupons key={couponContext + cartKey} items={isBuyNow ? checkoutItems : cartItems}
+              subtotal={subtotal} buyNowItem={isBuyNow ? buyNowItem : undefined}
+              applied={coupon?._id === appliedCouponId ? coupon : null}
+              disabled={!ready || loading || placingOrder}
+              onApply={selected => setAppliedCouponId(selected._id)}
+              onRemove={() => setAppliedCouponId("")} />
 
             <div className="mt-6 space-y-4 border-b border-gray-200 pb-5">
               <div className="flex items-center justify-between gap-3 text-sm">
@@ -637,7 +580,7 @@ const Checkout = () => {
 
             <button
               type="button"
-              disabled={loading || addressLoading || !addressesFetched || !displayItems?.length || !selectedAddress}
+              disabled={!ready || placingOrder || loading || !!couponRequestId || addressLoading || !addressesFetched || !displayItems?.length || !selectedAddress}
               onClick={handlePlaceOrder}
               className="mt-6 w-full rounded-xl bg-red-700 px-5 py-4 font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-gray-300"
             >

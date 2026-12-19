@@ -6,6 +6,7 @@ import type { GetWalletParams, getWalletResponse } from "../../utils/apiTypes";
 type WalletState = {
   wallet: getWalletResponse | null;
   loading: boolean;
+  requestId: string | null;
   error: string | null;
   isStale: boolean;
 };
@@ -13,6 +14,7 @@ type WalletState = {
 const initialState: WalletState = {
   wallet: null,
   loading: false,
+  requestId: null,
   error: null,
   isStale: true,
 };
@@ -48,6 +50,8 @@ const walletSlice = createSlice({
       state.isStale = true;
     },
     clearWallet: (state) => {
+      state.requestId = null;
+      state.loading = false;
       state.wallet = null;
       state.error = null;
       state.isStale = true;
@@ -56,18 +60,23 @@ const walletSlice = createSlice({
   extraReducers: (build) => {
     build
       // get wallet
-      .addCase(getWallet.pending, (state) => {
+      .addCase(getWallet.pending, (state, action) => {
+        state.requestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
 
       .addCase(getWallet.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.loading = false;
         state.wallet = action.payload;
         state.isStale = false;
       })
 
       .addCase(getWallet.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.requestId = null;
         state.loading = false;
         state.error = action.payload as string;
       });

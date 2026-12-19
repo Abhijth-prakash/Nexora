@@ -1,4 +1,5 @@
 const schemas = require("../../utils/requestValidation");
+const OrderService = require("../../services/Orderservice");
 const CouponService = require("../../services/CouponService");
 const { Idvalidation, couponValidation, updateCouponValidation } = require("../../utils/validation");
 const BaseController = require("../baseController");
@@ -126,8 +127,11 @@ static getCouponsForUser = BaseController.asyncHandler(async (req, res) => {
 
 //validateCOupon
 static validateCoupon = BaseController.asyncHandler(async (req, res) => {
-  const { couponID } = BaseController.validateRequest(schemas.couponPreview, req.body);
-  const result = await CouponService.validateCoupon(req.userId, couponID);
+  const { couponID, code, buyNowItem } = BaseController.validateRequest(schemas.couponPreview, req.body);
+  const selection = couponID ?? { code };
+  const result = buyNowItem
+    ? await OrderService.orderSummary(req.userId, selection, buyNowItem)
+    : await CouponService.validateCoupon(req.userId, selection);
 
   BaseController.sendSuccessResponse(
     res,

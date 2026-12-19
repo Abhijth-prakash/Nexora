@@ -1,5 +1,6 @@
+import CheckoutCoupons from "../../components/CheckoutCoupons"
 import { itemQuantity } from "../../utils/itemQuantity";
-import { checkoutHistoryState, getCheckoutCoupon, setCheckoutCoupon, isInvalidCheckoutCoupon } from "../../utils/checkoutAddressDraft"
+import { cartCouponKey, checkoutHistoryState, getCheckoutCoupon, setCheckoutCoupon, isInvalidCheckoutCoupon } from "../../utils/checkoutAddressDraft"
 import { DetailSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -18,7 +19,7 @@ import {
   updateGuestQuantity,
   removeFromGuestCart,
 } from "../../utils/guestCart";
-import type { BaseCartItem } from "../../utils/baseTypes";
+import type { BaseCartItem, BaseCoupon } from "../../utils/baseTypes";
 import { validateCart } from "../../redux/features/orderSlice";
 
 const Cart = () => {
@@ -30,7 +31,7 @@ const Cart = () => {
     loading,
     subtotal,
     guestItems,
-    coupons,
+    couponRequestId,
     finalAmount,
     discount,
     errors,
@@ -49,11 +50,7 @@ const Cart = () => {
   const [clearingCart, setClearingCart] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
 
-  const [appliedCouponId, setAppliedCouponId] = useState<string | null>(null);
-
-  const [applyingCouponId, setApplyingCouponId] = useState<string | null>(
-    null
-  );
+  const [appliedCoupon, setAppliedCoupon] = useState<Pick<BaseCoupon, "_id" | "code"> | null>(null);
 
   // Fetch cart and coupons
   useEffect(() => {
@@ -97,40 +94,31 @@ const Cart = () => {
       );
 
   const [validatedCartKey, setValidatedCartKey] = useState<string>();
-  const cartKey = JSON.stringify([subtotal, cartItems?.map(item => [item._id, item.quantity]) ?? []]);
+  const cartKey = cartCouponKey(cartItems, subtotal);
   useEffect(() => {
     if (!logged) {
-      setAppliedCouponId(null);
+      setAppliedCoupon(null);
       return;
     }
     const couponID = getCheckoutCoupon("cart");
     if (!couponID || !cartItems?.length) return;
     let active = true;
-    void dispatch(validateCoupon({ couponID, subtotal: 0, category: [] })).unwrap().then(() => {
+    void dispatch(validateCoupon({ couponID })).unwrap().then(({ coupon }) => {
       if (active && getCheckoutCoupon("cart") === couponID) {
-        setAppliedCouponId(couponID);
+        setAppliedCoupon(coupon);
         setValidatedCartKey(cartKey);
       }
     }, error => {
       if (!active || getCheckoutCoupon("cart") !== couponID) return;
-      setAppliedCouponId(null);
+      setAppliedCoupon(null);
       if (isInvalidCheckoutCoupon(error)) setCheckoutCoupon("cart", "");
+      if (typeof error === "string") toast.info(error);
     });
     return () => { active = false; };
   }, [dispatch, logged, cartKey, subtotal]); // cartKey tracks the items without refetching on Redux reference changes
 
-  // Available coupons
-  const availableCoupons: any[] = Array.isArray(coupons)
-    ? coupons
-    : (coupons as any)?.coupons ??
-      (coupons as any)?.data ??
-      [];
-
-  const appliedCoupon = availableCoupons.find(
-    (item: any) => (item._id ?? item.id) === appliedCouponId
-  );
-
-  const isCouponApplied = Boolean(logged && validatedCartKey === cartKey && appliedCouponId === validatedCouponId && appliedCoupon);
+  const appliedCouponId = appliedCoupon?._id;
+  const isCouponApplied = Boolean(logged && validatedCartKey === cartKey && appliedCouponId && appliedCouponId === validatedCouponId);
 
   // Price formatter
   const formatPrice = (amount: number) =>
@@ -139,85 +127,10 @@ const Cart = () => {
       maximumFractionDigits: 2,
     })}`;
 
-  // Apply coupon
-  const couponValidation = async (selectedCoupon: any) => {
-    if (!logged) {
-      toast.info("Please log in to apply a coupon.");
-      return;
-    }
-
-    if (applyingCouponId) return;
-
-    const couponId = selectedCoupon._id ?? selectedCoupon.id;
-
-    if (!couponId) {
-      toast.error("Invalid coupon. Please try another coupon.");
-      return;
-    }
-
-    const categoryIds = [
-      ...new Set(
-        items
-          .map((item: any) => {
-            const category = item.category;
-
-            if (typeof category === "string") {
-              return category;
-            }
-
-            if (category && typeof category === "object") {
-              return category._id?.toString();
-            }
-
-            return undefined;
-          })
-          .filter(
-            (categoryId): categoryId is string =>
-              typeof categoryId === "string" && Boolean(categoryId)
-          )
-      ),
-    ];
-
-    if (categoryIds.length === 0) {
-      toast.error(
-        "Unable to determine product categories. Please refresh your cart and try again."
-      );
-      return;
-    }
-
-    setApplyingCouponId(couponId);
-
-    try {
-      await dispatch(
-        validateCoupon({
-          couponID: couponId,
-          subtotal: Number(shownSubtotal),
-          category: categoryIds,
-        })
-      ).unwrap();
-
-      setValidatedCartKey(cartKey);
-      setCheckoutCoupon("cart", couponId);
-      setAppliedCouponId(couponId);
-
-      toast.success(
-        `Coupon ${selectedCoupon.code} applied successfully!`
-      );
-    } catch (error) {
-      toast.error(
-        typeof error === "string"
-          ? error
-          : "Coupon validation failed. Please try again."
-      );
-    } finally {
-      setApplyingCouponId(null);
-    }
-  };
-
   // Remove coupon
   const cancelCoupon = () => {
     setCheckoutCoupon("cart", "");
-    setAppliedCouponId(null);
+    setAppliedCoupon(null);
     toast.info("Coupon removed.");
   };
 
@@ -245,7 +158,7 @@ const Cart = () => {
       const updated = await dispatch(updateCartItem({ itemId, quantity })).unwrap();
       if (!updated.items.length) {
         setCheckoutCoupon("cart", "");
-        setAppliedCouponId(null);
+        setAppliedCoupon(null);
       }
     } catch (err) {
       toast.error(
@@ -270,7 +183,7 @@ const Cart = () => {
       }
 
       setCheckoutCoupon("cart", "");
-      setAppliedCouponId(null);
+      setAppliedCoupon(null);
       setShowClearModal(false);
 
       toast.success("Cart cleared successfully!");
@@ -579,151 +492,18 @@ const Cart = () => {
                 </div>
               </div>
 
-              {/* Available Coupons */}
-              <div className="mt-6 border-b border-gray-200 pb-5">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-lg font-semibold text-gray-900">
-                    Available Coupons
-                  </h3>
-
-                  <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700">
-                    {availableCoupons.length}
-                  </span>
-                </div>
-
-                {isCouponApplied && appliedCoupon ? (
-                  <div className="mt-4 overflow-hidden rounded-2xl border border-green-200 bg-green-50">
-                    <div className="flex items-start gap-3 p-4">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-100 text-green-700">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="22"
-                          height="22"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M20 12v10H4V12" />
-                          <path d="M2 7h20v5H2z" />
-                          <path d="M12 22V7" />
-                          <path d="M12 7H7.5a2.5 2.5 0 1 1 2.5-2.5C10 6 12 7 12 7Z" />
-                          <path d="M12 7h4.5A2.5 2.5 0 1 0 14 4.5C10 6 12 7 12 7Z" />
-                        </svg>
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-bold tracking-wide text-green-900">
-                            {appliedCoupon.code}
-                          </p>
-
-                          <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">
-                            Applied
-                          </span>
-                        </div>
-
-                        <p className="mt-1 text-sm leading-5 text-green-800">
-                          {appliedCoupon.description ||
-                            "Your coupon has been applied successfully."}
-                        </p>
-
-                        <p className="mt-2 text-sm font-semibold text-green-800">
-                          You saved {formatPrice(displayedDiscount)}
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={cancelCoupon}
-                          className="mt-3 text-sm font-semibold text-red-700 transition hover:text-red-900"
-                        >
-                          Remove coupon
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ) : availableCoupons.length > 0 ? (
-                  <div className="mt-4 space-y-3">
-                    {availableCoupons.map((coupon: any) => {
-                      const couponId = coupon._id ?? coupon.id;
-                      const isApplying = applyingCouponId === couponId;
-
-                      return (
-                        <div
-                          key={couponId ?? coupon.code}
-                          className="rounded-xl border border-gray-200 p-4 transition hover:border-red-200 hover:bg-red-50/30"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex min-w-0 gap-3">
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50 font-bold text-red-700">
-                                %
-                              </div>
-
-                              <div className="min-w-0">
-                                <p className="break-words font-bold text-gray-900">
-                                  {coupon.code ?? coupon.name ?? "Coupon"}
-                                </p>
-
-                                {coupon.description && (
-                                  <p className="mt-1 text-sm leading-5 text-gray-500">
-                                    {coupon.description}
-                                  </p>
-                                )}
-
-                                {coupon.discountType && (
-                                  <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-red-700">
-                                    {coupon.discountType === "percentage"
-                                      ? `${coupon.discountValue}% off`
-                                      : `${formatPrice(coupon.discountValue)} off`}
-                                  </p>
-                                )}
-
-                                {coupon.minOrderAmount > 0 && (
-                                  <p className="mt-1 text-xs text-gray-500">
-                                    Minimum order:{" "}
-                                    {formatPrice(coupon.minOrderAmount)}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              disabled={
-                                Boolean(applyingCouponId) ||
-                                !logged ||
-                                !couponId
-                              }
-                              onClick={() => couponValidation(coupon)}
-                              className="shrink-0 rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-gray-300"
-                            >
-                              {isApplying ? "Applying..." : "Apply"}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {!logged && (
-                      <p className="mt-2 text-xs text-gray-500">
-                        Log in to apply available coupons.
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-500">
-                    No coupons available right now.
-                  </p>
-                )}
-
-                {errors && !applyingCouponId && (
-                  <p className="mt-3 text-sm text-red-600">
-                    {errors}
-                  </p>
-                )}
-              </div>
+              {logged ? (
+                <CheckoutCoupons key={cartKey} items={cartItems} subtotal={shownSubtotal}
+                  applied={isCouponApplied ? appliedCoupon : null}
+                  disabled={loading || !!updatingId || clearingCart}
+                  onApply={coupon => {
+                    setValidatedCartKey(cartKey);
+                    setCheckoutCoupon("cart", coupon._id);
+                    setAppliedCoupon(coupon);
+                  }}
+                  onRemove={cancelCoupon} />
+              ) : <p className="mt-3 text-sm text-gray-500">Log in to apply coupons.</p>}
+              {errors && <p role="alert" className="mt-3 text-sm text-red-600">{errors}</p>}
 
               {/* Price Breakdown */}
               <div className="mt-5 space-y-4">
@@ -783,7 +563,7 @@ const Cart = () => {
               {/* Checkout */}
               <button
                 type="button"
-                disabled={!shownTotalItems || clearingCart}
+                disabled={!shownTotalItems || clearingCart || !!updatingId || !!couponRequestId}
                 onClick={checkoutHanlde}
                 className="mt-6 w-full rounded-xl bg-red-700 px-5 py-3.5 font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-gray-300"
               >

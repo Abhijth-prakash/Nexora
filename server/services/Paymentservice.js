@@ -757,11 +757,9 @@ static async PayByWallet(user, data) {
 
     let paidOrder;
     let reservation;
-    let alreadyPaid = false;
 
     await session.withTransaction(async () => {
       reservation = null;
-      alreadyPaid = false;
 
       // "failed" is payable too: the user may switch to wallet after a
       // failed Razorpay attempt
@@ -791,7 +789,6 @@ static async PayByWallet(user, data) {
         if (!existing) throw new NotFoundError("Order not found");
 
         if (existing.paymentStatus === "paid") {
-          alreadyPaid = true;
           paidOrder = existing;
           return;
         }
@@ -837,10 +834,13 @@ static async PayByWallet(user, data) {
 
 
       reservation = await StockReservation.findOneAndDelete(
-        { user, orderId: order._id },
+        { user, orderId: order._id, status: "reserved", expiresAt: { $gt: new Date() } },
         { session }
       );
 
+
+      if (!reservation) throw new ValidationError("Stock reservation expired. Return to checkout.");
+      if (!order.isBuyNow) await CartService.deleteCart(user, session);
 
       if (order.coupon) {
         const result = await CouponRedemption.updateOne(
@@ -864,10 +864,6 @@ static async PayByWallet(user, data) {
 
 
     await removeReservationMirror(reservation);
-
-    if (!alreadyPaid && !paidOrder.isBuyNow) {
-      await CartService.deleteCart(user);
-    }
 
     logger.info(`Order ${paidOrder._id} paid by wallet for user ${user}`);
 

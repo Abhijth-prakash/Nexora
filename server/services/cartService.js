@@ -255,8 +255,13 @@ static async mergeGuestCart(userId, items) {
 }
 
 //delete cart
-static async deleteCart(user){
+static async deleteCart(user, session){
   try{
+    // Wallet checkout can complete even if the customer already emptied the cart.
+    if (session) {
+      await Cart.deleteOne({ user }, { session });
+      return true;
+    }
 
     const cart = await Cart.findOne({ user: user });
     if (!cart) throw new NotFoundError("Cart not found");

@@ -8,7 +8,7 @@ import {
   payByWallet,
   setConfirmedOrder,
 } from "../../redux/features/orderSlice";
-import { markWalletStale } from "../../redux/features/walletSlice";
+import { getWallet, markWalletStale } from "../../redux/features/walletSlice";
 import CodOtpModal from "../../components/CodOtpModal";
 import PaymentFailedModal from '../../components/PaymentFailedModal'
 import { toast } from "react-toastify";
@@ -23,6 +23,7 @@ import { getCart } from "../../redux/features/cartSlice";
 
 // how long the success animation plays before moving to the success page
 const WALLET_SUCCESS_DELAY = 2500;
+const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
 interface RazorpaySuccessResponse {
   razorpay_payment_id: string;
@@ -89,6 +90,7 @@ const Payment = () => {
   const storedOrderId = useAppSelector(state => state.orderData.orderId);
   const orderId = params.get("orderId") ?? storedOrderId;
   const [payment, setPayment] = useState<PaymentStatusResponse | null>(null);
+  const { wallet, loading: walletLoading, error: walletError, isStale } = useAppSelector(state => state.walletData);
   const [loadError, setLoadError] = useState(false);
   const [codLoading, setCodLoading] = useState(false);
   const [walletStatus, setWalletStatus] = useState<"idle" | "loading" | "success">("idle");
@@ -106,9 +108,20 @@ const Payment = () => {
   const canPay = Boolean(currentPayment?.reservationValid && currentPayment.retrySafe !== false &&
     currentPayment.orderStatus === "payment_pending" && phone);
 
+  const balance = wallet?.balance;
+  const payable = currentPayment?.order.totalAmount;
+  const walletReady = !walletLoading && !walletError && !isStale && typeof balance === "number" && Number.isFinite(balance);
+  const insufficient = walletReady && payable != null && balance < payable;
+  const canPayWallet = canPay && !razorpayStarted && walletReady && Number.isFinite(payable) && !insufficient;
+
+  useEffect(() => {
+    if (orderId) void dispatch(getWallet({}));
+  }, [dispatch, orderId]);
+
   useEffect(() => {
     let active = true;
     setLoadError(false);
+    setWalletStatus("idle");
     if (orderId) void orderApi.getPaymentStatus(orderId).then(
       response => { if (active) setPayment(response.data); },
       () => { if (active) setLoadError(true); },
@@ -229,16 +242,19 @@ const Payment = () => {
       toast.error("Order ID is missing");
       return;
     }
-    if (!canPay || razorpayStarted || paymentBusy.current) return;
+    if (!canPayWallet || paymentBusy.current) return;
     paymentBusy.current = true;
 
     setFailure(null);
+    const id = ++attempt.current;
     setWalletStatus("loading");
     try {
       const confirmed = await dispatch(payByWallet(orderId)).unwrap();
 
+      if (attempt.current !== id) return;
       setWalletStatus("success");
       dispatch(markWalletStale());
+      void dispatch(getWallet({}));
 
       // keep the success animation on screen, then move to the success page.
       // getCart runs after navigating (same as the Razorpay flow) so a cleared
@@ -247,8 +263,10 @@ const Payment = () => {
         finishPayment(confirmed);
       }, WALLET_SUCCESS_DELAY);
     } catch (error) {
+      if (attempt.current !== id) return;
       paymentBusy.current = false;
       setWalletStatus("idle");
+      void dispatch(getWallet({}));
       toast.error(
         typeof error === "string" ? error : "Wallet payment failed. Please try again."
       );
@@ -434,15 +452,25 @@ const Payment = () => {
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-[15px] font-semibold text-[#12142B]">Nexora Wallet</h2>
-              <p className="mt-0.5 text-sm text-[#5C6078]">
-                Pay instantly using your wallet balance.
-              </p>
+              <div className="mt-1 text-sm text-[#5C6078]" aria-live="polite">
+                {walletLoading ? <p>Loading wallet balance…</p> : walletReady ? (
+                  <p>Available balance: {money.format(balance)}</p>
+                ) : (
+                  <p role="alert">{walletError || "Wallet balance unavailable."}{" "}
+                    <button type="button" className="underline" onClick={() => dispatch(getWallet({}))}>Retry balance</button>
+                  </p>
+                )}
+                {payable != null && <p>Order total: {money.format(payable)}</p>}
+                {insufficient && walletStatus === "idle" && (
+                  <p className="mt-1 text-red-700">Insufficient wallet balance. Choose another payment method.</p>
+                )}
+              </div>
             </div>
           </div>
 
           <button
             onClick={handleWallet}
-            disabled={razorpayStarted || !canPay || walletStatus !== "idle" || razorpayLoading || codLoading || cod}
+            disabled={!canPayWallet || walletStatus !== "idle" || razorpayLoading || codLoading || cod}
             className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#12142B]/[0.06] px-5 py-3 text-sm font-semibold text-[#12142B] transition hover:bg-[#12142B] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12142B] focus-visible:ring-offset-2 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-[#12142B]/[0.06] disabled:hover:text-[#12142B]"
           >
             Pay with wallet

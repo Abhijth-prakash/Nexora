@@ -1,3 +1,4 @@
+import Wishlist from "./pages/Wishlist"
 import About from "./pages/About"
 import Contact from "./pages/Contact"
 import { Navigate, Route, Routes } from "react-router-dom"
@@ -73,6 +74,7 @@ function App() {
 
 
           <Route element={<CustomerRoutes />}>
+            <Route path="/users/wishlist" element={<Wishlist />} />
             {/* profile */}
             <Route path="/myprofile" element={<Profile />} />
             <Route path="/profile/address" element={<Address />} />

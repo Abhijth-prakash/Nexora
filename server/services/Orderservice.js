@@ -3,7 +3,7 @@ const escapeRegex = require("../utils/escapeRegex");
 const Cart = require("../models/Cart")
 const logger = require("../utils/logger")
 const { NotFoundError, ConflictError,ValidationError, AuthenticationError } = require("../utils/errors");
-const { Coupon,CouponRedemption } = require("../models/Coupon");
+const CouponService = require("./CouponService");
 const Address = require("../models/Address");
 const CartService = require("./cartService");
 const mongoose = require("mongoose");
@@ -164,7 +164,7 @@ class OrderService{
 
 
     //order summary
-  static async orderSummary(user, couponId, buyNowItem = null) {
+  static async orderSummary(user, couponSelection, buyNowItem = null) {
   try {
     let subtotal = 0;
     let itemsForSummary = [];
@@ -210,6 +210,7 @@ class OrderService{
           price: unitPrice,
           quantity: qty,
           size: size || null,
+          available: (variant?.stock ?? product.stock) >= qty,
           category: product.category,
           image:
             (variant?.images?.length ? variant.images[0] : product.images?.[0]) ||
@@ -218,139 +219,22 @@ class OrderService{
         },
       ];
     } else {
-      const cart = await Cart.findOne({ user }).populate("items.product");
-
-      if (!cart) {
-        throw new NotFoundError("Cart not found");
+      const cart = await CartService.getCart(user);
+      if (!cart.items.length) throw new NotFoundError("Cart not found");
+      if (cart.items.some(item => !item.available)) {
+        throw new ConflictError("Some items are unavailable. Please review your cart.");
       }
-
-      // Calculate subtotal
-      subtotal = cart.items.reduce((total, item) => {
-        const product = item.product;
-
-        if (!product) {
-          throw new NotFoundError("Product in cart not found");
-        }
-
-        let price = product.price;
-        if (item.variantId) {
-          const variant = product.variants.id(item.variantId);
-          if (variant) {
-            price = variant.price;
-          }
-        }
-
-        return total + price * item.quantity;
-      }, 0);
+      subtotal = cart.subtotal;
+      itemsForSummary = cart.items;
     }
 
-    let discount = 0;
-    let finalAmount = subtotal;
-    let coupon = null;
+    const pricing = couponSelection
+      ? await CouponService.validateCoupon(user, couponSelection, { subtotal, items: itemsForSummary })
+      : { coupon: null, discount: 0, finalAmount: subtotal };
 
-    if (couponId) {
-      coupon = await Coupon.findById(couponId);
-
-      if (!coupon) {
-        throw new NotFoundError("Coupon not found");
-      }
-
-      // Validate coupon state
-      const now = new Date();
-      if (!coupon.isActive) {
-        throw new ValidationError("Coupon is inactive");
-      }
-      if (coupon.startDate > now) {
-        throw new ValidationError("Coupon is not active yet");
-      }
-      if (coupon.expiryDate < now) {
-        throw new ValidationError("Coupon has expired");
-      }
-      if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
-        throw new ConflictError("Coupon usage limit has been reached");
-      }
-
-      const redemptionCount = await CouponRedemption.countDocuments({
-        coupon: coupon._id,
-        user: user,
-      });
-
-      if (redemptionCount >= coupon.perUserLimit) {
-        throw new ConflictError(
-          "You have already reached the usage limit for this coupon"
-        );
-      }
-
-      if (coupon.minOrderAmount && subtotal < coupon.minOrderAmount) {
-        throw new ValidationError(
-          `Minimum order amount of ₹${coupon.minOrderAmount} is required to use this coupon`
-        );
-      }
-
-      // Check applicable categories
-      if (coupon.applicableCategories && coupon.applicableCategories.length > 0) {
-        let categoriesToCheck = [];
-        if (buyNowItem) {
-          const prod = itemsForSummary[0];
-          if (prod && prod.category) {
-            categoriesToCheck.push(prod.category.toString());
-          }
-        } else {
-          const cart = await Cart.findOne({ user }).populate("items.product");
-          if (cart) {
-            categoriesToCheck = cart.items
-              .map((i) => i.product?.category?.toString())
-              .filter(Boolean);
-          }
-        }
-
-        const isApplicable = categoriesToCheck.some((catId) =>
-          coupon.applicableCategories.some(
-            (appCat) => appCat.toString() === catId
-          )
-        );
-
-        if (!isApplicable) {
-          throw new ConflictError(
-            "Coupon is not applicable to items in your order"
-          );
-        }
-      }
-
-      // Calculate discount
-      if (coupon.discountType === "percentage") {
-        discount = (subtotal * coupon.discountValue) / 100;
-
-        if (coupon.maxDiscount !== null) {
-          discount = Math.min(discount, coupon.maxDiscount);
-        }
-      } else {
-        discount = coupon.discountValue;
-      }
-
-      // Discount cannot exceed subtotal
-      discount = Math.min(discount, subtotal);
-      discount = Math.round(discount * 100) / 100;
-
-      finalAmount = subtotal - discount;
-    }
-
-    return {
-      subtotal,
-      discount,
-      finalAmount,
-      coupon: coupon
-        ? {
-            _id: coupon._id,
-            code: coupon.code,
-            discountType: coupon.discountType,
-            discountValue: coupon.discountValue,
-          }
-        : null,
-      ...(buyNowItem ? { items: itemsForSummary } : {}),
-    };
+    return { subtotal, ...pricing, ...(buyNowItem ? { items: itemsForSummary } : {}) };
   } catch (error) {
-    logger.error("Failed to calculate order summary", { error });
+    logger.debug("Order summary unavailable", { code: error.code });
     throw error;
   }
 }

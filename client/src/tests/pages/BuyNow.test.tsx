@@ -13,6 +13,7 @@ const stockUrl = "/users/order/stockvalidation"
 function setup({ variant = false, reject = false } = {}) {
   const api = mockApi((method, url) => {
     if (url === "/auth/user") return { data: { user: { _id: "shopper" } } }
+    if (url === `/users/wishlist/status/${productId}`) return { data: { isWishlisted: false } }
     if (url === "/users/products/review") return { data: { reviews: [] } }
     if (url === `/users/products/reviews/eligibility/${productId}`) return { data: { canReview: false } }
     if (url === "/users/product") return { data: {

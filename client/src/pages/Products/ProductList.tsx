@@ -1,3 +1,4 @@
+import WishlistButton from "../../components/WishlistButton"
 import ProductImage from "../../components/ProductImage";
 import { ProductCardsSkeleton } from "../../loading/skeleton"
 
@@ -92,7 +93,10 @@ const ProductList = () => {
     const isLastPage = products.length < filters.limit || page >= MAX_CATALOG_PAGE
 
     const productList = products.map(item => (
-        <li key={item._id}>
+        <li key={item._id} className="relative">
+            <div className="absolute right-3 top-3 z-10">
+              <WishlistButton productId={item._id} variantId={item.catalogVariantId} name={item.name} />
+            </div>
             <Link
                 to={`/product/${item._id}${item.catalogVariantId ? `?variant=${item.catalogVariantId}` : ""}`}
                 className="group relative block overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow duration-300 hover:shadow-md"

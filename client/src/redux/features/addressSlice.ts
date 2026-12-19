@@ -164,6 +164,7 @@ const addressSlice = createSlice({
             state.loading = false
         })
         .addCase(deleteAddress.rejected,(state,action)=>{
+            state.loading = false
             state.error = action.payload as string
         })
 

@@ -1,3 +1,4 @@
+import type { CouponPreview, WishlistItem, WishlistSelection, WishlistStatus } from "./apiTypes"
 import type { CatalogSuggestion } from "./apiTypes";
 import type { PublicBanner } from "./apiTypes";
 import axios from "axios";
@@ -278,7 +279,7 @@ export const CartApi = {
   },
 
   validateCoupon: async (
-  data: { couponID: string; subtotal: number; category: string[] }
+  data: CouponPreview
 ): Promise<ApiResponse<CouponValidationResponse>> => {
   const response = await ClientApi.post<
     ApiResponse<CouponValidationResponse>
@@ -668,5 +669,23 @@ export const CouponPromotionApi = {
   async list() {
     const { data } = await ClientApi.get<ApiResponse<import("./apiTypes").PromotionalCoupon[]>>("/users/coupons/promotions")
     return data.data
+  },
+}
+
+const wishlistPath = "/users/wishlist"
+export const WishlistApi = {
+  async list() {
+    return (await ClientApi.get<ApiResponse<WishlistItem[]>>(wishlistPath)).data
+  },
+  async add({ productId, variantId = null }: WishlistSelection) {
+    return (await ClientApi.post<ApiResponse<WishlistItem>>(wishlistPath, { productId, variantId })).data
+  },
+  async remove(itemId: string) {
+    return (await ClientApi.patch<ApiResponse<{ itemId: string }>>(`${wishlistPath}/${itemId}`)).data
+  },
+  async status({ productId, variantId }: WishlistSelection) {
+    return (await ClientApi.get<ApiResponse<WishlistStatus>>(`${wishlistPath}/status/${productId}`, {
+      params: { variantId },
+    })).data
   },
 }

@@ -1,3 +1,4 @@
+import WishlistButton from "../WishlistButton";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ImageOff, Star } from "lucide-react";
@@ -17,7 +18,10 @@ const AIProductCard = ({ product }: { product: AIProductCardData }) => {
   const productPath = `/product/${product.productId}`;
 
   return (
-    <article className="flex w-[155px] max-w-full sm:w-[175px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:border-[#ff624d]">
+    <article className="relative flex w-[155px] max-w-full sm:w-[175px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white transition hover:border-[#ff624d]">
+      <div className="absolute right-2 top-2">
+        <WishlistButton productId={product.productId} name={product.name} />
+      </div>
       <Link to={productPath} className="block" aria-label={`View ${product.name}`}>
         <div className="aspect-square w-full overflow-hidden bg-white">
           {image && failedImage !== image ? (

@@ -15,9 +15,16 @@ const order = {
   items: [{ _id: "item", name: "Stored Runner", color: "Blue", size: "M", quantity: 1 }],
 }
 
-function setup({ paidAfter = false, retryAfter = true } = {}) {
+function setup({ paidAfter = false, retryAfter = true, balance = 600, failBalance = false, rejectWallet = false } = {}) {
   let statusReads = 0
   const api = mockApi((method, url) => {
+    if (url === "/users/wallet") {
+      if (failBalance) {
+        failBalance = false
+        return new Error("Could not load wallet")
+      }
+      return { data: { balance } }
+    }
     if (url.endsWith("/payment-status")) {
       statusReads += 1
       return { data: {
@@ -27,7 +34,11 @@ function setup({ paidAfter = false, retryAfter = true } = {}) {
     }
     if (url === "/users/order/payment/razorpay") return { data: { keyId: "key", razorpayOrderId: "provider-order", amount: 49900, currency: "INR", orderId: order._id } }
     if (url === "/users/order/razorpay/verifypayment") return { data: [{ ...order, paymentStatus: "paid" }] }
-    if (url.endsWith("/pay-wallet")) return { data: [{ ...order, paymentStatus: "paid", paymentMethod: "wallet" }] }
+    if (url.endsWith("/pay-wallet")) {
+      balance = rejectWallet ? 100 : balance - order.totalAmount
+      if (rejectWallet) return new Error("Insufficient wallet balance")
+      return { data: [{ ...order, paymentStatus: "paid", paymentMethod: "wallet" }] }
+    }
     if (url === "/users/order/cod/sendOtp") return { data: null }
     if (url === "/users/order/cod/veirfyOtp") return { data: [{ ...order, paymentStatus: "cod", paymentMethod: "cod" }] }
     if (url === "/users/cart") return { data: { items: [], subtotal: 0, totalItems: 0 } }
@@ -40,18 +51,18 @@ function setup({ paidAfter = false, retryAfter = true } = {}) {
     options.modal?.ondismiss?.()
   })
   const open = jest.fn()
-  window.Razorpay = jest.fn(function (config) {
+  window.Razorpay = jest.fn(function (config): InstanceType<NonNullable<typeof window.Razorpay>> {
     options = config
     return { open, close, on: (_event, callback) => {
       fail = () => callback({ error: { code: "fixture", description: "", reason: "", source: "", step: "", metadata: { order_id: "provider-order", payment_id: "payment" } } })
     } }
   }) as unknown as typeof window.Razorpay
-  renderApp(<Routes>
+  const { store } = renderApp(<Routes>
     <Route path="/users/payment" element={<Payment />} />
     <Route path="/users/payment/success" element={<p>Confirmed payment</p>} />
   </Routes>, { initialEntries: [`/users/payment?orderId=${order._id}`] })
   return {
-    api, open, close, fail: () => fail(),
+    api, store, open, close, fail: () => fail(),
     dismiss: () => options.modal?.ondismiss?.(),
     succeed: () => options.handler({ razorpay_order_id: "provider-order", razorpay_payment_id: "payment", razorpay_signature: "signature" }),
   }
@@ -112,10 +123,18 @@ test("an expired reservation has no retry action", async () => {
 })
 
 
-test("wallet completion uses the canonical success route", async () => {
-  setup()
-  await screen.findByText("Stored Runner")
-  fireEvent.click(screen.getByRole("button", { name: "Pay with wallet" }))
+test("wallet submits once and refreshes the server balance before confirmation", async () => {
+  const { api, store } = setup()
+  expect(await screen.findByText("Available balance: ₹600.00")).toBeVisible()
+  expect(await screen.findByText("Order total: ₹499.00")).toBeVisible()
+  const pay = screen.getByRole("button", { name: "Pay with wallet" })
+  fireEvent.click(pay)
+  expect(pay).toBeDisabled()
+  fireEvent.click(pay)
+  await waitFor(() => expect(store.getState().walletData.wallet?.balance).toBe(101))
+  const requests = api.mock.calls.filter(([r]) => r.url?.endsWith("/pay-wallet"))
+  expect(requests).toHaveLength(1)
+  expect(requests[0][0].data).toBeUndefined()
   expect(await screen.findByText("Confirmed payment", {}, { timeout: 4000 })).toBeVisible()
 })
 
@@ -127,4 +146,35 @@ test("COD OTP confirmation uses the canonical success route", async () => {
   screen.getAllByRole("textbox").forEach((input, index) => fireEvent.change(input, { target: { value: String(index + 1) } }))
   fireEvent.click(screen.getByRole("button", { name: "Verify & Confirm Order" }))
   expect(await screen.findByText("Confirmed payment")).toBeVisible()
+})
+
+test("insufficient funds disable only wallet payment", async () => {
+  const { api } = setup({ balance: 498 })
+  expect(await screen.findByText(/Insufficient wallet balance/)).toBeVisible()
+  const pay = screen.getByRole("button", { name: "Pay with wallet" })
+  expect(pay).toBeDisabled()
+  fireEvent.click(pay)
+  expect(api.mock.calls.some(([r]) => r.url?.endsWith("/pay-wallet"))).toBe(false)
+  expect(screen.getByRole("button", { name: "Pay with Razorpay" })).toBeEnabled()
+  expect(screen.getByRole("button", { name: /place order with cod/i })).toBeEnabled()
+})
+
+test("wallet lookup can be retried and an exact balance is sufficient", async () => {
+  setup({ balance: 499, failBalance: true })
+  expect(screen.getByText(/Loading wallet balance/)).toBeVisible()
+  expect(await screen.findByText(/Could not load wallet/)).toBeVisible()
+  const pay = screen.getByRole("button", { name: "Pay with wallet" })
+  expect(pay).toBeDisabled()
+  fireEvent.click(screen.getByRole("button", { name: "Retry balance" }))
+  await waitFor(() => expect(pay).toBeEnabled())
+})
+
+test("a server rejection refreshes a stale balance without confirming the order", async () => {
+  setup({ rejectWallet: true })
+  const pay = screen.getByRole("button", { name: "Pay with wallet" })
+  await waitFor(() => expect(pay).toBeEnabled())
+  fireEvent.click(pay)
+  expect(await screen.findByText("Available balance: ₹100.00")).toBeVisible()
+  expect(pay).toBeDisabled()
+  expect(screen.queryByText("Confirmed payment")).not.toBeInTheDocument()
 })

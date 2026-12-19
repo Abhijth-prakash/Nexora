@@ -1,3 +1,4 @@
+const StockReservation = require("../../models/StockReservation");
 const mongoose = require("mongoose");
 const Order = require("../../models/Order");
 const Product = require("../../models/Product");
@@ -121,4 +122,62 @@ test("concurrent Razorpay starts share one provider order and a late failure can
   expect(await PaymentService.recordPaymentFailure(user, { orderId: saved._id, razorpayOrderId: "razorpay-fixture" }))
     .toMatchObject({ isPaid: true });
   expect((await Order.findById(saved._id)).paymentStatus).toBe("paid");
+});
+
+async function walletCheckout(balance, isBuyNow = true) {
+  const user = id();
+  const product = await productFixture();
+  const address = await Address.create({ ...form, user, phone: "+919876543210", country: "India" });
+  await Wallet.create({ user, balance });
+  await Cart.create({ user, items: [{ product: product._id, quantity: 1, size: "M" }] });
+  const { orderId } = await OrderService.GenerateOrder(user, {
+    addressId: address._id, isBuyNow,
+    buyNowItem: isBuyNow ? { productId: product.id, quantity: 1, size: "M" } : undefined,
+  });
+  return { user, orderId, pay: () => PaymentService.PayByWallet(user, { orderId }) };
+}
+
+test.each([true, false])("concurrent wallet payments debit once and retries return the paid order (Buy Now %s)", async isBuyNow => {
+  const { user, orderId, pay } = await walletCheckout(600, isBuyNow);
+  const results = await Promise.all([pay(), pay()]);
+  results.push(await pay());
+  for (const orders of results) {
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({ paymentStatus: "paid", paymentMethod: "wallet", orderStatus: "confirmed" });
+  }
+  const wallet = await Wallet.findOne({ user });
+  expect(wallet.balance).toBe(51);
+  expect(wallet.transactions).toHaveLength(1);
+  expect(wallet.transactions[0]).toMatchObject({ type: "debit", reason: "order_payment", amount: 549 });
+  expect(String(wallet.transactions[0].order)).toBe(String(orderId));
+  expect(await StockReservation.exists({ orderId })).toBeNull();
+  expect(Boolean(await Cart.exists({ user }))).toBe(isBuyNow);
+});
+
+test.each(["insufficient", "expired"])("wallet rollback leaves order, balance and reservation intact when %s", async reason => {
+  const balance = reason === "expired" ? 600 : 548;
+  const { user, orderId, pay } = await walletCheckout(balance);
+  if (reason === "expired") await StockReservation.updateOne({ orderId }, { expiresAt: new Date(0) });
+  await expect(pay()).rejects.toThrow(reason === "expired" ? /reservation/i : /insufficient wallet balance/i);
+  expect(await Wallet.findOne({ user })).toMatchObject({ balance, transactions: [] });
+  expect(await Order.findById(orderId)).toMatchObject({ paymentStatus: "pending", orderStatus: "payment_pending" });
+  expect(await StockReservation.exists({ orderId })).toBeTruthy();
+});
+
+test("an already emptied cart does not turn a committed wallet payment into an error", async () => {
+  const { user, pay } = await walletCheckout(549, false);
+  await Cart.deleteOne({ user });
+  const [order] = await pay();
+  expect(order.paymentStatus).toBe("paid");
+  expect((await Wallet.findOne({ user })).balance).toBe(0);
+});
+
+test("COD still confirms a cart order without a wallet debit", async () => {
+  const { user, orderId } = await walletCheckout(600, false);
+  const otp = "123456";
+  await Order.updateOne({ _id: orderId }, { otp, otpExpiry: new Date(Date.now() + 60000) });
+  const [order] = await PaymentService.verifyCodOtp(user, { orderId, otp });
+  expect(order).toMatchObject({ paymentMethod: "cod", paymentStatus: "cod", orderStatus: "confirmed" });
+  expect(await Wallet.findOne({ user })).toMatchObject({ balance: 600, transactions: [] });
+  expect(await Cart.exists({ user })).toBeNull();
 });

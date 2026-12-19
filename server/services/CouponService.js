@@ -4,7 +4,6 @@ const CartService = require("./cartService");
 const logger = require("../utils/logger");
 const { Coupon,CouponRedemption } = require("../models/Coupon");
 const { NotFoundError, ConflictError,ValidationError } = require("../utils/errors");
-const {Category} = require("../models/Category");
 const mongoose = require('mongoose')
 
 function availableCoupons(now) {
@@ -324,12 +323,14 @@ static async getCouponsForUser(user) {
 }
 //validateCoupon
 
-static async validateCoupon(user, couponId, cartSnapshot) {
+static async validateCoupon(user, selection, cartSnapshot) {
   try {
-    const coupon = await Coupon.findById(couponId);
+    const coupon = selection?.code
+      ? await Coupon.findOne({ code: selection.code })
+      : await Coupon.findById(selection);
 
     if (!coupon) {
-      throw new NotFoundError("Coupon not found");
+      throw new NotFoundError("Invalid coupon code");
     }
 
     const now = new Date();
@@ -342,7 +343,7 @@ static async validateCoupon(user, couponId, cartSnapshot) {
       throw new ValidationError("Coupon is not active yet");
     }
 
-    if (coupon.expiryDate < now) {
+    if (coupon.expiryDate <= now) {
       throw new ValidationError("Coupon has expired");
     }
 
@@ -366,46 +367,21 @@ static async validateCoupon(user, couponId, cartSnapshot) {
       );
     }
 
-    // An optional snapshot is supplied only by server callers that already loaded this customer’s cart.
+    // Only server callers supply a snapshot, including Buy Now selections priced from Product.
     const cart = cartSnapshot ?? await CartService.getCart(user);
-    const orderAmount = cart.subtotal;
-    const cartCategories = [...new Set(
-      cart.items.filter(item => item.available && item.category).map(item => String(item.category))
-    )];
+    const items = cart.items.filter(item => item.available);
+    if (!items.length) throw new ValidationError("No available items for this coupon");
 
-    if (orderAmount < coupon.minOrderAmount) {
-      throw new ValidationError(
-        `Minimum order amount of ${coupon.minOrderAmount} is required to use this coupon`
-      );
+    const orderAmount = Math.round((cart.subtotal + Number.EPSILON) * 100) / 100;
+    const missing = Math.round(coupon.minOrderAmount * 100) - Math.round(orderAmount * 100);
+    if (missing > 0) {
+      throw new ValidationError(`Add ₹${(missing / 100).toFixed(2)} more to unlock this coupon`);
     }
 
-
-
-   const invalidCategories = cartCategories.filter(
-  (categoryId) =>
-    !coupon.applicableCategories.some(
-      (applicableCategory) =>
-        categoryId.toString() === applicableCategory.toString()
-    )
-);
-
-if (
-  coupon.applicableCategories.length > 0 &&
-  invalidCategories.length > 0
-) { 
-  const categories = await Category.find({
-    _id: { $in: invalidCategories },
-  }).select("name");
-
-  const categoryNames = categories.map((category) => category.name);
-
-  throw new ConflictError(
-    `Coupon is not applicable to these categories: ${categoryNames.join(", ")}`
-  );
-}
-
-
-
+    const allowed = new Set(coupon.applicableCategories.map(String));
+    if (allowed.size && items.some(item => !allowed.has(String(item.category)))) {
+      throw new ConflictError("Coupon is not applicable to all items in your order");
+    }
 
     let discount = 0;
 

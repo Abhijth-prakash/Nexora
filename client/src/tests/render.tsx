@@ -6,6 +6,7 @@ import productReducer from '../redux/features/productSlice'
 import cartReducer from '../redux/features/cartSlice'
 import orderReducer from '../redux/features/orderSlice'
 import walletReducer from '../redux/features/walletSlice'
+import wishlistReducer from "../redux/features/wishlistSlice"
 import type { ReactElement } from "react"
 import { render } from "@testing-library/react"
 import { Provider } from "react-redux"
@@ -23,6 +24,7 @@ export function renderApp(ui: ReactElement, options: {
       productData:productReducer,
       cartData:cartReducer,
       orderData:orderReducer,
+      wishlistData: wishlistReducer,
       walletData:walletReducer
     },
   })

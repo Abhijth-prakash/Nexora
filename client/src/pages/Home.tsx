@@ -1,3 +1,4 @@
+import WishlistButton from "../components/WishlistButton"
 import ProductImage from "../components/ProductImage";
 import ProductRating from "../components/ProductRating";
 import HomeCoupons from "../components/HomeCoupons";
@@ -83,7 +84,10 @@ const Home = () => {
   ));
 
   const productList = products?.map((item) => (
-    <li key={item._id}>
+    <li key={item._id} className="relative">
+      <div className="absolute right-3 top-3 z-10">
+        <WishlistButton productId={item._id} name={item.name} />
+      </div>
       <Link to={`/product/${item._id}`} className="group relative block rounded-xl border border-gray-200 bg-white p-3 transition-shadow hover:shadow-md">
         <span className="absolute left-4 top-4 z-10 rounded bg-black px-2 py-0.5 text-[10px] font-semibold text-white">NEW</span>
         <div className="aspect-square w-full overflow-hidden rounded-lg bg-gray-100">

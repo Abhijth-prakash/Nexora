@@ -1,5 +1,5 @@
 import type { BuyNowPayload } from "./apiTypes"
-import type { BaseAddress, Baseorder } from "./baseTypes"
+import type { BaseAddress, BaseCartItem, Baseorder } from "./baseTypes"
 
 export const CHECKOUT_PATH = "/users/Checkout"
 const storageKey = "nexora.checkoutAddressDraft"
@@ -92,6 +92,13 @@ export function getCheckoutCoupon(context: string): string | undefined {
 export function setCheckoutCoupon(context: string, coupon: string) {
   try { sessionStorage.setItem(`nexora.coupon:${checkoutSession()}:${context}`, coupon) }
   catch { /* Checkout still uses the coupon in memory. */ }
+}
+
+// Revalidate even when a product swap leaves the subtotal unchanged.
+export function cartCouponKey(items: BaseCartItem[], subtotal: number) {
+  return JSON.stringify([subtotal, items.map(item => [
+    item._id, item.productId, item.variantId, item.size, item.category, item.quantity, item.available,
+  ])])
 }
 
 export function checkoutCouponContext(item?: BuyNowPayload) {

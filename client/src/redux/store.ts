@@ -7,6 +7,7 @@ import productReducer, { getCategories, getCategoryTree, getProductbyID, getProd
 import cartReducer from "./features/cartSlice";
 import orderReducer from "./features/orderSlice";
 import walletReducer from "./features/walletSlice";
+import wishlistReducer from "./features/wishlistSlice";
 import { advanceSession, announceSession, savePendingVerification, sessionEventKey, setLogoutPending, setSessionExpiredHandler } from "../utils/customerSession";
 import { clearCheckoutSession } from "../utils/checkoutAddressDraft";
 import socket from "../utils/socket";
@@ -20,6 +21,7 @@ const reducers = combineReducers({
   cartData: cartReducer,
   orderData: orderReducer,
   walletData: walletReducer,
+  wishlistData: wishlistReducer,
 });
 
 type State = ReturnType<typeof reducers>;
@@ -45,6 +47,7 @@ function rootReducer(state: State | undefined, action: UnknownAction): State {
       addressData: addressReducer(undefined, resetAction),
       orderData: orderReducer(undefined, resetAction),
       walletData: walletReducer(undefined, resetAction),
+      wishlistData: wishlistReducer(undefined, resetAction),
       cartData: { ...cartReducer(undefined, resetAction), guestItems: state.cartData.guestItems },
       productData: {
         ...state.productData,

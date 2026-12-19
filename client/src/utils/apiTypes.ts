@@ -54,6 +54,9 @@ export type MergeCartResponse = {
   skippedItems: { productId: string; reason: string; }[];
 };
 export type CouponResponse = BaseCoupon[]
+export type CouponPreview = ({ couponID: string; code?: never } | { code: string; couponID?: never }) & {
+  buyNowItem?: Pick<BuyNowPayload, "productId" | "variantId" | "size" | "quantity">
+}
 export type CouponValidationResponse = {
   coupon: {
     _id: string;
@@ -216,3 +219,20 @@ export interface PromotionalCoupon {
   expiryDate?: string | null
   categoryRestricted: boolean
 }
+
+export type WishlistSelection = { productId: string; variantId?: string | null }
+export type WishlistStatus = { isWishlisted: false } | { isWishlisted: true; itemId: string }
+export type WishlistItem = WishlistSelection & { _id: string; addedAt: string } & (
+  | { available: false }
+  | {
+      available: true
+      name: string
+      brand: string
+      color?: string
+      price: number
+      image: string | null
+      stock: number
+      sizes: string[]
+      offers: { code: string; discountType: "percentage" | "fixed"; discountValue: number; maxDiscount: number | null }[]
+    }
+)

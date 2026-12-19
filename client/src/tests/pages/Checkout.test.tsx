@@ -85,3 +85,73 @@ test("revalidates the saved cart coupon on entry and removes it when the backend
     .toEqual(["expired-coupon", undefined]))
   expect(getCheckoutCoupon("cart")).toBe("")
 })
+
+test("cart checkout allows management at the address limit while the summary loads", async () => {
+  const second = { ...address, _id: "office", address: "10 Office Road", isDefault: false }
+  const item = { _id: "line", productId: "shoe", variantId: "blue", name: "Cart Runner", size: "M", quantity: 2, price: 100 }
+  let finish!: () => void
+  const pending = new Promise<void>(resolve => { finish = resolve })
+  let summaries = 0
+  let saved = [address, second]
+  let firstDelete = true
+  const api = mockApi(async (method, url, config) => {
+    switch (url) {
+      case "/auth/user": return { data: { user: person } }
+      case "/profile/address/address":
+        if (method !== "patch") return unexpectedRequest(method, url)
+        saved[0] = { ...address, ...JSON.parse(config.data) }
+        return { data: null }
+      case "/profile/address":
+        if (method === "delete") {
+          if (firstDelete) {
+            firstDelete = false
+            return new Error("Delete failed")
+          }
+          saved = saved.filter(item => item._id !== JSON.parse(config.data).id)
+          return { data: null }
+        }
+        return { data: { address: [...saved] } }
+      case "/users/cart": return { data: { items: [item], subtotal: 200, totalItems: 2 } }
+      case "/users/cart/coupons": return { data: [] }
+      case "/users/order/orderSummary":
+        if (++summaries === 1) await pending
+        return { data: { subtotal: 200, finalAmount: 200, discount: 0 } }
+      default: return unexpectedRequest(method, url)
+    }
+  })
+  const user = userEvent.setup()
+  renderApp(<Routes>
+    <Route path="/users/checkout" element={<Checkout />} />
+    <Route path="/profile/address" element={<Address />} />
+  </Routes>, { initialEntries: [{ pathname: "/users/checkout", state: checkoutHistoryState({ couponId: "summer" }) }] })
+  await user.click(await screen.findByRole("button", { name: /10 Office Road/ }))
+  expect(screen.getByRole("button", { name: "Add New Address" })).toBeDisabled()
+  const manage = screen.getByRole("button", { name: "Manage addresses" })
+  expect(manage).toBeEnabled()
+  await user.click(manage)
+  expect(await screen.findByRole("radio", { name: "Deliver to 10 Office Road" })).toBeChecked()
+  await user.click(screen.getAllByRole("button", { name: "Edit" })[0])
+  const street = screen.getByDisplayValue("42 Market Road")
+  await user.clear(street)
+  await user.type(street, "44 Market Road")
+  await user.click(screen.getByRole("button", { name: "Update Address" }))
+  await screen.findByRole("radio", { name: "Deliver to 44 Market Road" })
+  const removeOffice = async () => {
+    await user.click(screen.getAllByRole("button", { name: "Delete" })[1])
+    await user.click(screen.getByRole("button", { name: "Yes" }))
+  }
+  await removeOffice()
+  expect(await screen.findByText("Delete failed")).toBeVisible()
+  expect(screen.getByRole("button", { name: "Next" })).toBeEnabled()
+  await removeOffice()
+  await waitFor(() => expect(screen.getByRole("radio", { name: "Deliver to 44 Market Road" })).toBeChecked())
+  finish()
+  await user.click(screen.getByRole("button", { name: "Next" }))
+  expect(await screen.findByRole("button", { name: /44 Market Road/ })).toHaveAttribute("aria-pressed", "true")
+  expect(screen.getByText("Cart Runner")).toBeVisible()
+  expect(screen.getByText("Quantity: 2")).toBeVisible()
+  expect(screen.getByText("Size: M")).toBeVisible()
+  expect(api.mock.calls.filter(([r]) => r.url === "/users/order/orderSummary")
+    .map(([r]) => [r.method, r.params.couponId])).toEqual([["get", "summer"], ["get", "summer"]])
+  expect(api.mock.calls.some(([r]) => r.url === "/users/order/GenerateOrder")).toBe(false)
+})
