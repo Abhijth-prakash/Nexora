@@ -19,6 +19,12 @@ const ClientApi = axios.create({
 
 //adminAuth
 export const Admin_Api = {
+  session: async (signal: AbortSignal) => {
+    const response = await ClientApi.get<ApiResponse<LoginResponse & { expiresAt: number }>>(
+      "/admin/session", { signal }
+    )
+    return response.data.data
+  },
   login: async (AdminData:LoginData ): Promise<ApiResponse<LoginResponse>> => {
     const response = await ClientApi.post<ApiResponse<LoginResponse>>("/admin/login", AdminData)
     return response.data

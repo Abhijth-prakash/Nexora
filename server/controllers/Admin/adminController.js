@@ -1,4 +1,3 @@
-const Admin = require('../../models/Admin')
 const Adminservice = require("../../services/Adminservice");
 const { loginValidate, EmailValidation, resetPassValidation } = require('../../utils/validation');
 const BaseController = require('../baseController');
@@ -7,6 +6,13 @@ const BaseController = require('../baseController');
 
 class AdminController extends BaseController{
 
+  static Session = BaseController.asyncHandler(async (req, res) => {
+    return BaseController.sendSuccessResponse(res, "Admin session verified", {
+      admin: req.admin.getPublicProfile(),
+      expiresAt: req.adminExpiresAt,
+    });
+  });
+
   //login
     static Login = BaseController.asyncHandler(
         
@@ -14,6 +20,7 @@ class AdminController extends BaseController{
            const validatedData = BaseController.validateRequest(loginValidate,req.body)
            const result = await Adminservice.login(validatedData)
 
+    res.set("Cache-Control", "private, no-store");
     res.cookie("adminToken", result.token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

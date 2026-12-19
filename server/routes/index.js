@@ -25,8 +25,6 @@ const coupons = require('./admin/Coupons')
 const orders = require('./admin/Orders')
 const returns = require('./admin/Return')
 
-const test = require('./admin/Test')
-
 
 const setupRoutes = (app) => {
   
@@ -42,9 +40,6 @@ const setupRoutes = (app) => {
   app.use('/api/users',orderRoutes)
   app.use('/api/users',walletRoutes)
   app.use('/api/users', conversationRoutes)
-
-  //test
-  app.use('/api/test',test)
 
 
   //admin 

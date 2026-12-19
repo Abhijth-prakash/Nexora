@@ -5,7 +5,7 @@ const CategoryController = require('../../controllers/Admin/CategoryController')
 const catalogUpload = require('../../middilewares/catalogUpload')
 const uploadImages = catalogUpload('image', 1)
 
-router.use(authenticateAdmin)
+router.use("/category", authenticateAdmin)
 
 
 router.get('/category', CategoryController.getCategories);

@@ -6,7 +6,7 @@ const catalogUpload = require('../../middilewares/catalogUpload')
 const uploadImages = catalogUpload('images', 5)
 
 
-router.use(authenticateAdmin)
+router.use("/products", authenticateAdmin)
 
 router.get('/products',ProductController.GetProducts)
 router.get('/products/:id',ProductController.GetProductbyid)

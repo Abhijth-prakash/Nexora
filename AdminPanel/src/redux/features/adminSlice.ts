@@ -6,6 +6,9 @@ import { Admin_Api } from "../../utils/api";
 
 
 type AdminState = {
+  sessionEnded: boolean
+  verifiedKey?: string
+  expiresAt?: number
   admin: BaseAdmin | null
   loading: boolean,
   Authenticated : boolean,
@@ -13,11 +16,32 @@ type AdminState = {
 }
 
 const initialState: AdminState = {
+  sessionEnded: false,
   admin: null,
   loading: false,
   error: null,
   Authenticated:false
 }
+
+export const adminSessionEvent = "nexora.admin.sessionChanged"
+const signedOut = { ...initialState, sessionEnded: true }
+
+export const checkAdminSession = createAsyncThunk(
+  "admin/session",
+  async (_key: string, { signal }) => {
+    // A failed logout can leave the HttpOnly cookie intact. Storage can only deny access.
+    let signedOutLocally = false
+    try {
+      signedOutLocally = localStorage.getItem(adminSessionEvent) === "logout"
+    } catch { /* Without storage the server must still validate the cookie. */ }
+    if (signedOutLocally) throw new Error("Admin signed out")
+    const session = await Admin_Api.session(signal)
+    if (!session?.admin?._id || !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) {
+      throw new Error("Invalid admin session")
+    }
+    return session
+  }
+)
 
 //admin login
 export const login = createAsyncThunk(
@@ -131,10 +155,24 @@ export const Logout = createAsyncThunk(
 const adminSLice = createSlice({
     name:"adminslice",
     initialState,
-    reducers:{ clearAdminSession: () => initialState },
+    reducers:{ clearAdminSession: () => signedOut },
     extraReducers: (build)=>{
         build
 
+
+        .addCase(checkAdminSession.pending, state => {
+          state.verifiedKey = undefined
+        })
+        .addCase(checkAdminSession.fulfilled, (_, { payload, meta }) => ({
+          ...initialState,
+          admin: payload.admin,
+          Authenticated: true,
+          verifiedKey: meta.arg,
+          expiresAt: payload.expiresAt,
+        }))
+        .addCase(checkAdminSession.rejected, (state, action) =>
+          action.meta.aborted ? state : signedOut
+        )
 
         //login
         .addCase(login.pending,(state)=>{
@@ -145,6 +183,7 @@ const adminSLice = createSlice({
             state.loading = false
             state.admin = action.payload
             state.Authenticated = true
+            state.sessionEnded = false
             state.error = null
         })
         .addCase(login.rejected,(state,action)=>{
@@ -181,18 +220,10 @@ const adminSLice = createSlice({
         })
 
         //logout
-        .addCase(Logout.pending,(state)=>{
-            state.loading = true
-            state.error = null
-        })
-        .addCase(Logout.fulfilled, () => initialState)
-        .addCase(Logout.rejected,(state,action)=>{
-            state.loading= false
-            state.error = action.payload as string
-        })
+        .addCase(Logout.pending, () => ({ ...signedOut, loading: true }))
+        .addCase(Logout.fulfilled, () => signedOut)
+        .addCase(Logout.rejected, () => signedOut)
 
-
-        
     }
 }
     

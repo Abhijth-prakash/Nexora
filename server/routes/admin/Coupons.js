@@ -3,7 +3,7 @@ const router = express.Router()
 const {authenticateAdmin} = require('../../middilewares/auth')
 const CouponController = require('../../controllers/Admin/CouponController')
 
-router.use(authenticateAdmin)
+router.use("/coupon", authenticateAdmin)
 
 
 

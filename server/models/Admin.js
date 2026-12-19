@@ -61,10 +61,8 @@ AdminSchema.pre("save", async function () {
 });
 
 AdminSchema.methods.getPublicProfile = function () {
-  const adminObject = this.toObject();
-  delete adminObject.password;
-  delete adminObject.__v;
-  return adminObject;
+  const { _id, name, email, createdAt, updatedAt } = this;
+  return { _id, name, email, createdAt, updatedAt };
 };
 
 AdminSchema.methods.comparePassword = async function (password) {

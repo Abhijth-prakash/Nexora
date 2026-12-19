@@ -9,6 +9,9 @@ import { renderApp } from "../render"
 test("redirects a guest to sign-in, shows server rejection, and allows a successful retry", async () => {
   let attempt = 0
   const api = mockApi((method, url, config) => {
+    if (url === "/admin/session") return attempt === 2
+      ? { data: { admin: { _id: "admin" }, expiresAt: Date.now() + 60000 } }
+      : new Error("Authentication required")
     if (method !== "post" || url !== "/admin/login") return unexpectedRequest(method, url)
     expect(config.baseURL).toBe("https://api.nexora.test")
     expect(JSON.parse(config.data)).toEqual({ email: "admin@example.test", password: "Strong123!" })
@@ -32,5 +35,5 @@ test("redirects a guest to sign-in, shows server rejection, and allows a success
   expect(await screen.findByText("Invalid credentials")).toBeVisible()
   await user.click(screen.getByRole("button", { name: /sign in/i }))
   expect(await screen.findByRole("heading", { name: "Private dashboard" })).toBeVisible()
-  expect(api).toHaveBeenCalledTimes(2)
+  expect(api.mock.calls.map(([r]) => r.url)).toEqual(["/admin/session", "/admin/login", "/admin/login", "/admin/session"])
 })
