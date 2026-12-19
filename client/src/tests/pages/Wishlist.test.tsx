@@ -1,6 +1,8 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Route, Routes } from "react-router-dom"
+import ProfileSidebar from "../../components/layouts/Profilesidebar"
+import { CustomerRoutes } from "../../components/ProtectedRoutes"
 import WishlistButton from "../../components/WishlistButton"
 import Wishlist from "../../pages/Wishlist"
 import { Loginuser, logout, UserProfile } from "../../redux/features/userSlice"
@@ -85,6 +87,7 @@ test("wishlist displays offers, preserves sized variant links and adds only vali
   expect(screen.getByRole("status", { name: "Loading products" })).toBeVisible()
   await act(async () => { await store.dispatch(UserProfile()) })
   expect(await screen.findByText(/10% off with SAVE/)).toBeVisible()
+  expect(screen.getByText("Est. ₹449.10")).toBeVisible()
   expect(screen.getByText(/no longer available/)).toBeVisible()
   expect(screen.getByRole("link", { name: /choose size/i })).toHaveAttribute("href", `/product/${productId}?variant=${variantId}`)
   await userEvent.setup().click(screen.getByRole("button", { name: "Add to cart" }))
@@ -146,4 +149,59 @@ test("opening the wishlist during an add cannot replace the saved item with an o
   resolveList({ data: [] })
   await opening.unwrap()
   expect(store.getState().wishlistData.items).toEqual([item])
+})
+test("profile navigation opens the protected wishlist and a fresh session restores saved variants", async () => {
+  const user = userEvent.setup()
+  const saved = { ...item, variantId, color: "Blue", offers: [
+    { code: "LIMIT", discountType: "percentage", discountValue: 20, maxDiscount: 50 },
+  ] }
+  let removed = false
+  const api = mockApi((method, url) => {
+    if (url === "/auth/user") return customer
+    if (url === path && method === "get") return { data: removed ? [] : [saved] }
+    if (url === path + "/saved" && method === "patch") {
+      removed = true
+      return { data: { itemId: "saved" } }
+    }
+    if (url === "/users/cart") return { data: method === "post" ? null : { items: [], totalItems: 1 } }
+    return unexpectedRequest(method, url)
+  })
+  async function open(initialRoute: string) {
+    const view = renderApp(<Routes>
+      <Route element={<CustomerRoutes />}>
+        <Route path="/myprofile" element={<ProfileSidebar />} />
+        <Route path={path} element={<Wishlist />} />
+      </Route>
+    </Routes>, { initialEntries: [initialRoute] })
+    await act(async () => { await view.store.dispatch(UserProfile()) })
+    return view
+  }
+
+  const profile = await open("/myprofile")
+  expect(screen.queryByText("Payment Methods")).not.toBeInTheDocument()
+  expect(screen.getByRole("link", { name: "My Profile" })).toHaveAttribute("aria-current", "page")
+  await user.click(screen.getByRole("link", { name: "Wishlist" }))
+  expect(await screen.findByText("Blue")).toBeVisible()
+  expect(screen.getByRole("link", { name: "Wishlist" })).toHaveAttribute("aria-current", "page")
+  expect(screen.getByRole("link", { name: "My Profile" })).not.toHaveAttribute("aria-current")
+  expect(screen.getByText("Est. ₹449.00")).toBeVisible()
+  profile.unmount()
+
+  const refreshed = await open(path)
+  await user.click(await screen.findByRole("button", { name: "Add to cart" }))
+  const post = api.mock.calls.find(([r]) => r.url === "/users/cart" && r.method === "post")
+  expect(JSON.parse(post![0].data)).toStrictEqual({ productId, variantId, size: null, quantity: 1 })
+  await user.click(screen.getByRole("button", { name: "Remove from wishlist for Runner" }))
+  expect(await screen.findByRole("link", { name: "Continue Shopping" })).toHaveAttribute("href", "/products")
+  expect(refreshed.store.getState().wishlistData.items).toEqual([])
+  refreshed.unmount()
+  await open(path)
+  expect(await screen.findByText("Your wishlist is empty")).toBeVisible()
+})
+
+test("sold out selections cannot be added to cart", async () => {
+  mockApi((method, url) => url === path ? { data: [{ ...item, stock: 0 }] } : unexpectedRequest(method, url))
+  renderApp(<Wishlist />)
+  expect(await screen.findByText("Out of stock")).toBeVisible()
+  expect(screen.getByRole("button", { name: "Add to cart" })).toBeDisabled()
 })

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { Heart } from "lucide-react"
 import { toast } from "react-toastify"
+import ProfileSidebar from "../components/layouts/Profilesidebar"
 import ProductImage from "../components/ProductImage"
 import WishlistButton from "../components/WishlistButton"
 import { ProductCardsSkeleton } from "../loading/skeleton"
@@ -11,8 +12,19 @@ import { useAppDispatch, useAppSelector } from "../redux/hooks"
 import type { WishlistItem } from "../utils/apiTypes"
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" })
-const grid = "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+const grid = "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
 const action = "mt-4 block w-full rounded-xl bg-[#111] px-4 py-3 text-center text-sm font-semibold text-white hover:bg-[#ff5a1f] disabled:cursor-not-allowed disabled:bg-gray-300"
+
+type Offer = Extract<WishlistItem, { available: true }>["offers"][number]
+
+// Preview one item at a time. Checkout validates the coupon against the full order.
+function offerPrice(price: number, offer: Offer) {
+  const discount = offer.discountType === "percentage"
+    ? Math.min(price * offer.discountValue / 100, offer.maxDiscount ?? price)
+    : offer.discountValue
+  const savings = Math.round((Math.min(price, discount) + Number.EPSILON) * 100) / 100
+  return money.format(price - savings)
+}
 
 function SavedProduct({ item }: { item: WishlistItem }) {
   const dispatch = useAppDispatch()
@@ -34,7 +46,7 @@ function SavedProduct({ item }: { item: WishlistItem }) {
   }
 
   return (
-    <li className="flex flex-col rounded-2xl border border-gray-200 bg-white p-4">
+    <li className="flex min-w-0 flex-col wrap-anywhere rounded-2xl border border-gray-200 bg-white p-4">
       {item.available ? <>
         <Link to={path}>
           <ProductImage src={item.image} alt={item.name} className="aspect-square w-full rounded-xl bg-gray-50 object-contain" />
@@ -45,7 +57,7 @@ function SavedProduct({ item }: { item: WishlistItem }) {
         <p className="mt-2 font-bold">{money.format(item.price)}</p>
         {item.offers.map(offer => (
           <p key={offer.code} className="mt-1 text-xs text-emerald-700">
-            {offer.discountType === "percentage" ? `${offer.discountValue}%` : money.format(offer.discountValue)} off
+            <strong>Est. {offerPrice(item.price, offer)}</strong> · {offer.discountType === "percentage" ? `${offer.discountValue}%` : money.format(offer.discountValue)} off
             {offer.maxDiscount != null && ` up to ${money.format(offer.maxDiscount)}`} with {offer.code} at checkout
           </p>
         ))}
@@ -73,17 +85,35 @@ export default function Wishlist() {
   useEffect(() => { void dispatch(getWishlist()) }, [dispatch])
 
   return (
-    <main className="mx-auto min-h-[60vh] max-w-7xl px-4 py-10 sm:px-6 lg:px-12">
-      <h1 className="mb-6 text-3xl font-bold tracking-tight">My wishlist</h1>
-      {loading || (!loaded && !error) ? <ProductCardsSkeleton count={4} className={grid} />
-        : error ? <p role="alert">{error} <button className="underline" onClick={() => dispatch(getWishlist())}>Try again</button></p>
-        : items.length ? <ul className={`grid gap-5 ${grid}`}>{items.map(item => <SavedProduct key={item._id} item={item} />)}</ul>
-        : <div className="rounded-2xl bg-gray-50 px-6 py-16 text-center">
-            <Heart className="mx-auto mb-4 text-[#ff5a1f]" size={38} />
-            <h2 className="text-xl font-semibold">Your wishlist is empty</h2>
-            <p className="mb-6 mt-2 text-gray-600">Tap the heart on a product to save it here.</p>
-            <Link to="/products" className="rounded-xl bg-black px-6 py-3 font-semibold text-white">Explore products</Link>
-          </div>}
-    </main>
+    <div className="min-h-screen bg-[#f6f6f6] text-[#111111]">
+      <div className="w-full px-3 py-4 sm:px-4 lg:px-5">
+        <div className="grid min-h-[calc(100vh-105px)] w-full grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <ProfileSidebar />
+          <main className="w-full min-w-0 rounded-2xl border border-gray-200 bg-white shadow-sm">
+            <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-6 sm:p-7 lg:p-9">
+              <div className="mb-6 flex items-center justify-between gap-4 border-b border-gray-100 pb-6">
+                <div>
+                  <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">My Wishlist</h1>
+                  <p className="mt-1 text-sm text-gray-400">View your saved products and add them to your cart.</p>
+                </div>
+                <div className="hidden size-14 shrink-0 items-center justify-center rounded-xl bg-[#fff1eb] text-[#ff5a1f] sm:flex">
+                  <Heart size={28} strokeWidth={1.6} aria-hidden="true" />
+                </div>
+              </div>
+
+              {loading || (!loaded && !error) ? <ProductCardsSkeleton count={6} className={grid} />
+                : error ? <p role="alert" className="rounded-2xl border border-red-100 px-6 py-16 text-center text-sm text-red-700">{error} <button className="underline" onClick={() => dispatch(getWishlist())}>Try again</button></p>
+                : items.length ? <ul className={`grid gap-4 ${grid}`}>{items.map(item => <SavedProduct key={item._id} item={item} />)}</ul>
+                : <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 px-4 py-16 text-center">
+                    <Heart className="mx-auto mb-4 text-[#ff5a1f]" size={38} />
+                    <h2 className="text-xl font-semibold">Your wishlist is empty</h2>
+                    <p className="mb-6 mt-2 text-gray-600">Tap the heart on a product to save it here.</p>
+                    <Link to="/products" className="rounded-xl bg-black px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#ff5a1f]">Continue Shopping</Link>
+                  </div>}
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
   )
 }

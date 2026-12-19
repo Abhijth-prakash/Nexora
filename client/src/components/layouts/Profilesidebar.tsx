@@ -1,5 +1,6 @@
 
-import { Link, useNavigate } from "react-router-dom";
+import { Heart } from "lucide-react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { toast } from "react-toastify";
 import { logout } from "../../redux/features/userSlice";
@@ -16,6 +17,15 @@ export const getInitials = (name?: string) => {
 
   return initials.toUpperCase();
 };
+
+const menuLink = ({ isActive }: { isActive: boolean }) =>
+  `group flex [a+&]:mt-1 items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
+    isActive
+      ? "bg-[#fff1eb] font-semibold text-[#ff5a1f] hover:bg-[#ffe5d9]"
+      : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+  }`;
+
+const menuIcon = "flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white";
 
 const ProfileSidebar = () => {
   const dispatch = useAppDispatch();
@@ -116,11 +126,11 @@ const ProfileSidebar = () => {
           </p>
 
           {/* Profile */}
-          <Link
+          <NavLink end
             to="/myprofile"
-            className="flex items-center gap-3 rounded-xl bg-[#fff1eb] px-3 py-3 text-sm font-semibold text-[#ff5a1f] transition hover:bg-[#ffe5d9]"
+            className={menuLink}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#ff5a1f] text-white">
+            <div className={menuIcon}>
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -137,10 +147,10 @@ const ProfileSidebar = () => {
             </div>
 
             <span>My Profile</span>
-          </Link>
+          </NavLink>
 
           {/* Address */}
-          <Link
+          <NavLink end
             to="/profile/address"
             aria-disabled={!user?.verified}
             tabIndex={user?.verified ? undefined : -1}
@@ -152,13 +162,12 @@ const ProfileSidebar = () => {
             onClick={(e) => {
               if (!user?.verified) e.preventDefault();
             }}
-            className={`mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
-              user?.verified
-                ? "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
-                : "cursor-not-allowed text-gray-400 opacity-50"
-            }`}
+            className={state => user?.verified
+              ? menuLink(state)
+              : "mt-1 flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-400 opacity-50"
+            }
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className={menuIcon}>
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -176,14 +185,14 @@ const ProfileSidebar = () => {
             </div>
 
             <span>Address Book</span>
-          </Link>
+          </NavLink>
 
           {/* Wallet */}
-          <Link
+          <NavLink end
             to="/users/Wallet"
-            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            className={menuLink}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className={menuIcon}>
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -201,7 +210,7 @@ const ProfileSidebar = () => {
             </div>
 
             <span>My Wallet</span>
-          </Link>
+          </NavLink>
         </div>
 
         {/* ORDERS */}
@@ -211,11 +220,11 @@ const ProfileSidebar = () => {
           </p>
 
           {/* All Orders */}
-          <Link
+          <NavLink end
             to="/users/orders"
-            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+            className={menuLink}
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+            <div className={menuIcon}>
               <svg
                 className="h-5 w-5"
                 fill="none"
@@ -233,14 +242,14 @@ const ProfileSidebar = () => {
             </div>
 
             <span>All Orders</span>
-          </Link>
+          </NavLink>
 
           {/* My Returns */}
-       <Link
+       <NavLink end
   to="/users/orders/returns"
-  className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+  className={menuLink}
 >
-  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+  <div className={menuIcon}>
     <svg
       className="h-5 w-5"
       fill="none"
@@ -257,15 +266,15 @@ const ProfileSidebar = () => {
   </div>
 
   <span>My Returns</span>
-</Link>
+</NavLink>
 
           {/* Cancellations */}
         
-<Link
+<NavLink end
   to="/users/orders/cancelled"
-  className="mt-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900"
+  className={menuLink}
 >
-  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
+  <div className={menuIcon}>
     <svg
       className="h-5 w-5"
       fill="none"
@@ -282,7 +291,7 @@ const ProfileSidebar = () => {
   </div>
 
   <span>Cancellations</span>
-</Link>
+</NavLink>
         </div>
 
         {/* SETTINGS */}
@@ -291,23 +300,12 @@ const ProfileSidebar = () => {
             Settings
           </p>
 
-          {/* Payment Methods */}
-          <div className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-500 transition hover:bg-gray-50 hover:text-gray-900">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100">
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              >
-                <rect x="3" y="5" width="18" height="14" rx="2" />
-                <path d="M3 10h18" />
-              </svg>
+          <NavLink end to="/users/wishlist" className={menuLink}>
+            <div className={menuIcon}>
+              <Heart size={20} strokeWidth={1.8} aria-hidden="true" />
             </div>
-
-            <span>Payment Methods</span>
-          </div>
+            <span>Wishlist</span>
+          </NavLink>
 
           {/* Logout */}
           <button

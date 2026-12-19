@@ -6,13 +6,21 @@ import { renderApp } from "../render"
 
 test("footer links only to existing pages, including the current catalog categories", async () => {
   mockApi((method, url) => url === "/users/category-tree"
-    ? { data: [{ _id: "111111111111111111111111", name: "Electronics", subCategories: [] }] }
+    ? { data: [{ _id: "111111111111111111111111", name: "Electronics", subCategories: [
+      { _id: "222222222222222222222222", name: "Accessories" },
+    ] }] }
     : unexpectedRequest(method, url))
   renderApp(<Footer />)
   expect(await screen.findByRole("link", { name: "Electronics" })).toHaveAttribute("href", "/category/products/111111111111111111111111")
   expect(screen.getByRole("link", { name: "All Products" })).toHaveAttribute("href", "/products")
   expect(screen.getByRole("link", { name: "Track Order" })).toHaveAttribute("href", "/users/orders")
-  expect(screen.queryByText("Newsletter")).not.toBeInTheDocument()
+  expect(screen.getByRole("link", { name: "New Arrivals" })).toHaveAttribute("href", "/products?sort=new")
+  expect(screen.getByRole("link", { name: "Accessories" })).toHaveAttribute("href", "/category/products/111111111111111111111111?subCategory=222222222222222222222222")
+  expect(screen.getByText("Fashion")).toBeVisible()
+  expect(screen.queryByRole("link", { name: "Fashion" })).not.toBeInTheDocument()
+  expect(screen.getByRole("textbox", { name: "Email address" })).toBeDisabled()
+  expect(screen.getByRole("button", { name: "Subscribe" })).toBeDisabled()
+  expect(screen.getByText("Privacy Policy")).toBeVisible()
   expect(screen.queryByRole("link", { name: "Privacy Policy" })).not.toBeInTheDocument()
   expect(screen.getByText(new RegExp(String(new Date().getFullYear())))).toBeVisible()
 })
