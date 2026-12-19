@@ -85,6 +85,13 @@ const Orders = () => {
           icon: <CheckCircle2 size={14} />,
         };
 
+      case "cod":
+        return {
+          label: "Cash on delivery",
+          className: "bg-amber-50 text-amber-700 ring-amber-100",
+          icon: <CreditCard size={14} />,
+        };
+
       case "pending":
         return {
           label: "Pending",

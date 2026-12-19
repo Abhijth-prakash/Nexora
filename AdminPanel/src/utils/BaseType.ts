@@ -139,6 +139,7 @@ export type Baseorder = {
   coupon: string | BaseCoupon | null;
   isBuyNow: boolean;
 
+  allowedNextStatuses?: Baseorder["orderStatus"][];
   orderStatus:
     | "payment_pending"
     | "confirmed"

@@ -45,6 +45,22 @@ async function walletRefundTotals(user, orderIds, session) {
   return new Map((await query).map(credit => [String(credit._id), credit.amount]));
 }
 
+// Payment confirmation, reservation expiry and returns have their own workflows.
+const fulfillmentSteps = {
+  confirmed: ["shipped", "cancelled"],
+  shipped: ["out_for_delivery"],
+  out_for_delivery: ["delivered"],
+};
+
+function adminTransitions(order) {
+  const ready = order.paymentMethod === "cod"
+    ? order.paymentStatus === "cod"
+    : ["razorpay", "wallet"].includes(order.paymentMethod) &&
+      ["paid", "partially_refunded"].includes(order.paymentStatus);
+  return ready && Object.hasOwn(fulfillmentSteps, order.orderStatus)
+    ? fulfillmentSteps[order.orderStatus] : [];
+}
+
 class OrderService{
 
     //stockvalidation
@@ -813,7 +829,10 @@ static async getOrdersAdmin({ page, limit, search, status, payment }) {
     const delivered = await Order.countDocuments({ ...base, orderStatus: "delivered" });
 
     return {
-      orders,
+      orders: orders.map(order => ({
+        ...order.toJSON(),
+        allowedNextStatuses: adminTransitions(order),
+      })),
       currentPage: page,
       totalPages: Math.max(Math.ceil(totalOrders / limit), 1),
       totalOrders,
@@ -827,55 +846,43 @@ static async getOrdersAdmin({ page, limit, search, status, payment }) {
   }
 }
 
-//update order STatus
 static async updateOrderStatus(orderId, status) {
   try {
-    const dateKey = {
-      confirmed: "confirmed",
-      shipped: "shipped",
-      out_for_delivery: "outForDelivery",
-      delivered: "delivered",
-      cancelled: "cancelled",
-      return_requested: "returnRequested",
-      returned: "returned",
-    };
-
-    // Validate status
-    if (!Object.hasOwn(dateKey, status)) {
+    if (!mongoose.isValidObjectId(orderId)) throw new ValidationError("Invalid order");
+    if (!Order.schema.path("orderStatus").enumValues.includes(status)) {
       throw new ValidationError("Invalid order status");
     }
 
-    // Find order
-    const order = await Order.findById(orderId);
-
-    if (!order) {
-      throw new NotFoundError("Order not found");
+    const order = await Order.findById(orderId).select("user orderStatus paymentStatus paymentMethod");
+    if (!order) throw new NotFoundError("Order not found");
+    if (!adminTransitions(order).includes(status)) {
+      throw new ConflictError(`Order cannot move from ${order.orderStatus} to ${status}`);
     }
 
-    // Prevent updating terminal statuses
-    if (
-      order.orderStatus === "delivered" ||
-      order.orderStatus === "cancelled" ||
-      order.orderStatus === "returned"
-    ) {
-      throw new ConflictError(`Order is already ${order.orderStatus}`);
+    if (status === "cancelled") {
+      // Recheck eligibility inside the existing stock and refund transaction.
+      await this.cancelOrder(order.user, { orderId, cancelReason: "Cancelled by administrator" }, { source: "admin" });
+      return null;
     }
 
-    // Update order status
-    order.orderStatus = status;
+    const dateKey = status === "out_for_delivery" ? "outForDelivery" : status;
+    const changes = { orderStatus: status, [`trackingDates.${dateKey}`]: new Date() };
+    // For COD the delivery action confirms collection. Both fields belong to the same order.
+    if (status === "delivered" && order.paymentMethod === "cod") changes.paymentStatus = "paid";
 
-    // Update corresponding tracking date
-    order.trackingDates[dateKey[status]] = new Date();
+    const result = await Order.updateOne({
+      _id: orderId,
+      orderStatus: order.orderStatus,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+    }, { $set: changes }, { runValidators: true });
 
-    await order.save();
-
+    if (result.modifiedCount !== 1) {
+      throw new ConflictError("Order changed while updating. Refresh and try again.");
+    }
     return null;
-
   } catch (error) {
-    logger.error("Failed to update order status", {
-      error: error.message,
-    });
-
+    logger.error("Failed to update order status", { orderId, status, error: error.message });
     throw error;
   }
 }
@@ -927,6 +934,9 @@ static async cancelOrder(user, data, { source, expected } = {}) {
 
       const eligibility = this.cancellationEligibility(order);
       if (!eligibility.eligible) throw new ConflictError(eligibility.reason);
+      if (source === "admin" && !adminTransitions(order).includes("cancelled")) {
+        throw new ConflictError("Order payment changed. Refresh and try again.");
+      }
       if (expected && (expected.amount !== order.totalAmount || expected.refund?.amount !== eligibility.refund?.amount)) {
         throw new ConflictError("The order terms changed. Request a new cancellation confirmation.");
       }
@@ -938,7 +948,11 @@ static async cancelOrder(user, data, { source, expected } = {}) {
         { session, new: true }
       );
 
-      if (reservation) {
+      // Payment confirmation normally deletes the reservation. An admin cancellation
+      // still owns the active stock unless an existing reservation was already released.
+      const restoreAfterConfirmation = source === "admin" && !reservation &&
+        !await StockReservation.exists({ orderId: order._id }).session(session);
+      if (reservation || restoreAfterConfirmation) {
         const stockOps = order.items.filter(item => item.status === "active").map((item) =>
           item.variantId
             ? {
@@ -955,7 +969,12 @@ static async cancelOrder(user, data, { source, expected } = {}) {
                 },
               }
         );
-        if (stockOps.length) await Product.bulkWrite(stockOps, { session });
+        if (stockOps.length) {
+          const restored = await Product.bulkWrite(stockOps, { session });
+          if (source === "admin" && restored.modifiedCount !== stockOps.length) {
+            throw new ConflictError("Could not restore all items. Cancellation was not completed.");
+          }
+        }
       }
 
       // 2. Refund to wallet (only if already paid via wallet/razorpay)
@@ -979,7 +998,7 @@ static async cancelOrder(user, data, { source, expected } = {}) {
       // 3. Mark order cancelled
       order.orderStatus = "cancelled";
       order.cancelReason = cancelReason.trim();
-      order.cancelledBy = "user";
+      order.cancelledBy = source === "admin" ? "admin" : "user";
       order.trackingDates.cancelled = new Date();
       await order.save({ session });
 
@@ -987,10 +1006,10 @@ static async cancelOrder(user, data, { source, expected } = {}) {
       releasedReservation = reservation;
     });
 
-    if (releasedReservation) {
+    if (releasedReservation || source === "admin") {
       await Promise.all([
         invalidateProducts(reservationProductIds(cancelledOrder.items)),
-        removeReservationMirror(releasedReservation),
+        releasedReservation && removeReservationMirror(releasedReservation),
       ]);
     }
     logger.info("Order cancelled", { orderId, userId: user._id || user, ...(source && { source }) });

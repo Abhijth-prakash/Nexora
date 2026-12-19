@@ -22,7 +22,7 @@ test("shows loading and a request error, then displays an empty order history af
 })
 
 test("debounces searches by displayed reference and restores the unfiltered list when cleared", async () => {
-  const api = mockApi((method, url, config) => {
+  const api = mockApi((method, url) => {
     if (url === "/auth/user") return { data: { user: { _id: "user", name: "Test Shopper" } } }
     if (url !== "/users/order") return unexpectedRequest(method, url)
     return { data: { orders: [], currentPage: 1, totalPages: 1, totalOrders: 0, limit: 10 } }
@@ -40,3 +40,18 @@ test("debounces searches by displayed reference and restores the unfiltered list
     { page: 1, search: "" }, { page: 1, search: "#ABC12345" }, { page: 1, search: "" },
   ])
 })
+
+test.each([["out_for_delivery", "cod", "Cash on delivery"], ["delivered", "paid", "Paid"]])(
+  "My Orders shows server payment status for a %s COD order", async (orderStatus, paymentStatus, label) => {
+    mockApi((method, url) => {
+      if (url === "/auth/user") return { data: { user: { _id: "user" } } }
+      if (url === "/users/order") return { data: { orders: [{
+        _id: "abc12345", orderStatus, paymentStatus, paymentMethod: "cod", totalAmount: 500,
+        orderDate: "2026-12-01", items: [{ name: "Runner", status: "active", quantity: 1 }],
+      }], currentPage: 1, totalPages: 1, totalOrders: 1 } }
+      return unexpectedRequest(method, url)
+    })
+    renderApp(<Orders />)
+    expect(await screen.findByText(label)).toBeVisible()
+  },
+)

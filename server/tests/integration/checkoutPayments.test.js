@@ -181,3 +181,17 @@ test("COD still confirms a cart order without a wallet debit", async () => {
   expect(await Wallet.findOne({ user })).toMatchObject({ balance: 600, transactions: [] });
   expect(await Cart.exists({ user })).toBeNull();
 });
+
+test("COD collection follows OTP and fulfillment without debiting the customer's wallet", async () => {
+  const { user, orderId } = await walletCheckout(600);
+  const otp = "123456";
+  await Order.updateOne({ _id: orderId }, { otp, otpExpiry: new Date(Date.now() + 60000) });
+  await PaymentService.verifyCodOtp(user, { orderId, otp });
+  for (const status of ["shipped", "out_for_delivery", "delivered"]) {
+    await OrderService.updateOrderStatus(orderId, status);
+    expect(await Order.findById(orderId)).toMatchObject({
+      orderStatus: status, paymentMethod: "cod", paymentStatus: status === "delivered" ? "paid" : "cod",
+    });
+  }
+  expect(await Wallet.findOne({ user })).toMatchObject({ balance: 600, transactions: [] });
+});

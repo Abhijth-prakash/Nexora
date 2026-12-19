@@ -25,21 +25,10 @@ const PAGE_LIMIT = 5; // keep in sync with the limit used in the slice / backend
 type OrderStatus = Baseorder["orderStatus"];
 type PaymentStatus = Baseorder["paymentStatus"];
 
-// statuses an admin can move an order to by hand
-const ORDER_STATUSES: OrderStatus[] = [
-  "confirmed",
-  "shipped",
-  "out_for_delivery",
-  "delivered",
-  "cancelled",
-];
-
-// statuses offered in the filter (includes states the admin can't set by hand)
+// Filtering includes statuses managed by payment and return workflows.
 const FILTER_STATUSES: OrderStatus[] = [
-  "payment_pending",
-  ...ORDER_STATUSES,
-  "return_requested",
-  "returned",
+  "payment_pending", "confirmed", "shipped", "out_for_delivery",
+  "delivered", "cancelled", "return_requested", "returned",
 ];
 
 const PAYMENT_STATUSES: PaymentStatus[] = [
@@ -56,6 +45,8 @@ const READ_ONLY_STATUS_HINT: Partial<Record<OrderStatus, string>> = {
   payment_pending: "Status can be changed once the payment is completed",
   return_requested: "Handled through the return request",
   returned: "This order has been returned",
+  delivered: "This order has been delivered",
+  cancelled: "This order has been cancelled",
 };
 
 const statusLabel: Record<string, string> = {
@@ -172,22 +163,26 @@ const Orders = () => {
     dispatch(getOrders({ page, search, status, payment }));
 
   // send the new status to the backend, wait for it, toast, then refresh
-  const handleStatusChange = async (orderId: string, newStatus: string) => {
-    if (!ORDER_STATUSES.includes(newStatus as OrderStatus)) return;
-    setUpdatingId(orderId);
+  const handleStatusChange = async (order: Baseorder, value: string) => {
+    const newStatus = order.allowedNextStatuses?.find(status => status === value);
+    if (!newStatus || updatingId || loading) return;
+    if (newStatus === "delivered" && order.paymentMethod === "cod" &&
+        !window.confirm("Confirm delivery and receipt of the cash payment? This marks the order as paid.")) return;
+    if (newStatus === "cancelled" && !window.confirm("Cancel this order and process any applicable refund?")) return;
+    setUpdatingId(order._id);
 
     try {
       await dispatch(
-        updateOrderStatus({ id: orderId, status: newStatus })
+        updateOrderStatus({ id: order._id, status: newStatus })
       ).unwrap();
 
       toast.success(`Order marked as ${statusLabel[newStatus]}`);
-      refresh();
     } catch (err) {
       toast.error(
         typeof err === "string" ? err : "Failed to update order status"
       );
     } finally {
+      await refresh();
       setUpdatingId(null);
     }
   };
@@ -369,7 +364,7 @@ const Orders = () => {
                   {initialLoading && !list.length && <TableRowsSkeleton columns={8} />}
                     {list.map((order) => {
                       const badge = paymentBadge(order.paymentStatus);
-                      const orderStatus = order.orderStatus || "confirmed";
+                      const orderStatus = order.orderStatus;
 
                       const user =
                         typeof order.user === "string" ? null : order.user;
@@ -383,11 +378,9 @@ const Orders = () => {
                           i.status === "returned"
                       ).length;
 
-                      // read-only when payment/return flows own the status
-                      const readOnlyHint = READ_ONLY_STATUS_HINT[orderStatus];
-                      const locked =
-                        orderStatus === "delivered" ||
-                        orderStatus === "cancelled";
+                      const nextStatuses = order.allowedNextStatuses ?? [];
+                      const readOnlyHint = nextStatuses.length ? null :
+                        READ_ONLY_STATUS_HINT[orderStatus] ?? "No available status changes";
 
                       const methodLabel =
                         order.paymentMethod === "cod"
@@ -489,21 +482,16 @@ const Orders = () => {
                             ) : (
                               <div className="relative w-40">
                                 <select
+                                  aria-label={`Status for order ${order._id.slice(-8).toUpperCase()}`}
                                   value={orderStatus}
-                                  disabled={
-                                    locked || updatingId === order._id
-                                  }
-                                  onChange={(e) =>
-                                    handleStatusChange(
-                                      order._id,
-                                      e.target.value
-                                    )
-                                  }
+                                  disabled={loading || updatingId !== null}
+                                  onChange={e => handleStatusChange(order, e.target.value)}
                                   className={`h-10 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-white pl-3 pr-8 text-xs font-medium outline-none transition focus:border-[#ff5a1f] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-70 ${
                                     statusText[orderStatus] || "text-gray-600"
                                   }`}
                                 >
-                                  {ORDER_STATUSES.map((s) => (
+                                  <option value={orderStatus} disabled>{statusLabel[orderStatus]}</option>
+                                  {nextStatuses.map((s) => (
                                     <option key={s} value={s}>
                                       {statusLabel[s]}
                                     </option>

@@ -31,10 +31,11 @@ const order = {
     color: "Blue", size: "M", quantity: 2, price: 300, finalAmount: 549, discountShare: 51, status: "active" }],
 }
 
-function fixture(status: string) {
+function fixture(status: string, paymentMethod = "razorpay") {
   const api = mockApi((method, url) => {
     if (url === "/auth/user") return { data: { user: { _id: "customer" } } }
-    if (url === "/users/order") return { data: { orders: [{ ...order, orderStatus: status,
+    if (url === "/users/order") return { data: { orders: [{ ...order, orderStatus: status, paymentMethod,
+      paymentStatus: paymentMethod === "cod" && status !== "delivered" ? "cod" : "paid",
       trackingDates: status === "delivered" ? { delivered: "2026-12-02T06:30:00Z" } : {},
     }], currentPage: 1, totalPages: 1, totalOrders: 1, limit: 10 } }
     return unexpectedRequest(method, url)
@@ -77,5 +78,15 @@ test.each([["cod", "cod", "Amount payable on delivery"], ["razorpay", "paid", "T
     act(() => { store.dispatch(setConfirmedOrder({ ...order, orderStatus: "confirmed", paymentMethod: method, paymentStatus: status } as unknown as Baseorder)) })
     await userEvent.setup().click(screen.getByRole("button", { name: "Open saved success link" }))
     expect(await screen.findByText(label)).toBeVisible()
+  },
+)
+
+test.each(["confirmed", "out_for_delivery", "cancelled", "delivered"])(
+  "COD invoice eligibility follows delivery for %s", async status => {
+    fixture(status, "cod")
+    await screen.findByText("Renamed Runner", { exact: false })
+    const invoice = screen.queryByRole("button", { name: "Download invoice" })
+    if (status === "delivered") expect(invoice).toBeVisible()
+    else expect(invoice).not.toBeInTheDocument()
   },
 )
