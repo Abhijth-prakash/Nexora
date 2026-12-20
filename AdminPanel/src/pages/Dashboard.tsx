@@ -257,7 +257,7 @@ const Dashboard = () => {
           <div className="flex flex-col gap-5">
             {/* ORDER STATUS */}
             <div className="rounded-2xl border border-gray-200 bg-white">
-              <CardHeader title="Order Status" sub="All orders · excluding pending payments" />
+              <CardHeader title="Order Status" sub={`Placed orders · ${data?.pendingPayments ?? 0} pending payments excluded`} />
               <div className="space-y-4 p-6">
                 {loading &&
                   <ChartSkeleton label="Loading order status chart" />}

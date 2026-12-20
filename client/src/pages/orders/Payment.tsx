@@ -108,7 +108,7 @@ const Payment = () => {
   const currentPayment = payment?.order._id === orderId ? payment : null;
   const address = currentPayment?.order.deliveryAddress ??
     (currentPayment && typeof currentPayment.order.address === "object" ? currentPayment.order.address : null);
-  const razorpayStarted = Boolean(currentPayment?.razorpayOrderId);
+  const razorpayStarted = Boolean(currentPayment?.razorpayOrderId && !currentPayment.canSwitchPayment);
   const phone = address && normalizePhone(address.phone, address.country);
   const canPay = Boolean(currentPayment?.reservationValid && currentPayment.retrySafe !== false &&
     currentPayment.orderStatus === "payment_pending" && phone);
@@ -198,7 +198,7 @@ const Payment = () => {
       }
       if (!data.keyId || !data.razorpayOrderId || !data.amount || !data.currency) throw new Error("Payment details unavailable");
 
-      setPayment(previous => previous ? { ...previous, razorpayOrderId: data.razorpayOrderId } : previous);
+      setPayment(previous => previous ? { ...previous, canSwitchPayment: false, razorpayOrderId: data.razorpayOrderId } : previous);
       const instance = new window.Razorpay({
         key: data.keyId, amount: data.amount, currency: data.currency, name: "Nexora",
         order_id: data.razorpayOrderId,
@@ -442,6 +442,7 @@ const Payment = () => {
       {cod && orderId && <CodOtpModal orderId={orderId} onClose={onCLose} email="" />}
       {failure && (
         <PaymentFailedModal type={failure.type} message={failure.message} retrying={razorpayLoading}
+          canSwitch={canPay && !razorpayStarted}
           onRetry={failure.retryAllowed ? handleRazorpay : undefined}
           onClose={() => setFailure(null)} onViewOrders={() => navigate("/users/orders")} />
       )}

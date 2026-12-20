@@ -154,6 +154,12 @@ test("a stock restoration failure rolls back the admin cancellation and refund",
 test("approved COD return restores stock and refunds exactly once on receipt", async () => {
   const order = await fixture("out_for_delivery");
   await move(order, "delivered");
+  const { Coupon, CouponRedemption } = require("../../models/Coupon");
+  const coupon = await Coupon.create({ code: "NEWYEARSMASH", discountType: "fixed", discountValue: 10,
+    usageLimit: 1, startDate: new Date(0), expiryDate: new Date(Date.now() + 60000) });
+  order.coupon = coupon._id;
+  await Order.updateOne({ _id: order.id }, { coupon: coupon._id });
+  await require("../../services/Paymentservice").createCouponRedemption(order);
   const ret = await ReturnService.generateReturn(order.user, { orderId: order.id, reasonForreturning: "other" });
   const update = status => ReturnService.updateReturnStatus(ret._id, status);
   await expect(update("received")).rejects.toMatchObject({ statusCode: 409 });
@@ -170,6 +176,8 @@ test("approved COD return restores stock and refunds exactly once on receipt", a
   expect((await Order.findById(order.id)).orderStatus).toBe("returned");
   expect((await Product.findById(order.items[0].product)).stock).toBe(7);
   expect((await Wallet.findOne({ user: order.user })).balance).toBe(200);
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(0);
+  expect(await CouponRedemption.exists({ order: order.id })).toBeNull();
 });
 
 test("admin returns preserve stored order references when population cannot find the order", async () => {

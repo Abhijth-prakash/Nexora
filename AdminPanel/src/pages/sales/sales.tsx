@@ -339,6 +339,7 @@ const Sales = () => {
                   Order health
                 </h2>
                 <p className="mb-4 text-xs text-gray-600">
+                  <span className="block">Placed orders by order date · {data.pendingPayments ?? 0} pending payments excluded</span>
                   {data.returnRequests.total} return requests filed in this period · {data.returnRequests.completed} completed
                 </p>
 
@@ -357,7 +358,7 @@ const Sales = () => {
                       bar: "bg-red-500",
                     },
                     {
-                      label: "Returned orders",
+                      label: "Returned orders by order date",
                       pct: rates.returnedPct,
                       count: rates.returned,
                       bar: "bg-amber-500",

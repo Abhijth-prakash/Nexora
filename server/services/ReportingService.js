@@ -134,7 +134,9 @@ function facets(view, range) {
     totals: [{ $match: { paid: true } }, { $group: {
       _id: range ? { $gte: ["$date", range.from] } : true, ...totals,
     } }],
-    statuses: [...current, { $match: { paymentStatus: { $ne: "pending" } } },
+    pending: [...current, { $match: { orderStatus: "payment_pending", paymentStatus: "pending" } },
+      { $count: "count" }],
+    statuses: [...current, { $match: Order.placedFilter() },
       { $group: { _id: "$orderStatus", count: { $sum: 1 } } }],
     issues: [...current, { $match: { issue: { $ne: null } } }, { $group: {
       _id: "$issue", count: { $sum: 1 }, example: { $first: "$_id" },
@@ -142,7 +144,7 @@ function facets(view, range) {
   };
   if (view === "dashboard") return {
     ...common,
-    recent: [{ $match: { paymentStatus: { $ne: "pending" } } }, { $sort: { createdAt: -1, _id: -1 } },
+    recent: [{ $match: Order.placedFilter() }, { $sort: { createdAt: -1, _id: -1 } },
       { $limit: 5 }, customerLookup, { $project: {
         itemCount: 1, createdAt: 1, orderStatus: 1, amount: "$collected", name: { $first: "$customer.name" },
       } }],
@@ -230,7 +232,7 @@ class ReportingService {
       ]);
       const statuses = Object.fromEntries(data.statuses.map(row => [row._id, row.count]));
       const common = {
-        returnRequests,
+        returnRequests, pendingPayments: data.pending[0]?.count ?? 0,
         cur: summary(data.totals.find(row => row._id)),
         prev: range ? summary(data.totals.find(row => !row._id)) : null,
         statuses, totalOrders: data.statuses.reduce((sum, row) => sum + row.count, 0),

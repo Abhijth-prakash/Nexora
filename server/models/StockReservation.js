@@ -58,6 +58,9 @@ const stockReservationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Checkout replaces all active holds for a customer. Serialize concurrent inserts.
+stockReservationSchema.index({ user: 1 }, { unique: true, partialFilterExpression: { status: "reserved" } });
+
 module.exports = mongoose.model(
   "StockReservation",
   stockReservationSchema

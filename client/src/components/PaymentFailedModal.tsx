@@ -2,6 +2,7 @@ interface Props {
   type: "failed" | "cancelled" | "verification";
   message: string;
   retrying: boolean;
+  canSwitch?: boolean;
   onRetry?: () => void;
   onClose: () => void;
   onViewOrders?: () => void;
@@ -17,6 +18,7 @@ const PaymentFailedModal = ({
   type,
   message,
   retrying,
+  canSwitch,
   onRetry,
   onClose,
   onViewOrders,
@@ -80,7 +82,7 @@ const PaymentFailedModal = ({
             onClick={onClose}
             className="w-full rounded-xl bg-[#12142B]/[0.06] px-5 py-3 text-sm font-semibold text-[#12142B] transition hover:bg-[#12142B]/10"
           >
-            {isVerification ? "Close" : "Choose another method"}
+            {isVerification || !canSwitch ? "Close" : "Choose another method"}
           </button>
         </div>
       </div>

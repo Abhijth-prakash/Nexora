@@ -79,6 +79,7 @@ test("reopening the same order list refreshes a collection confirmed elsewhere",
     <Route path="/away" element={<Link to="/">Reopen</Link>} />
   </Routes>)
   await screen.findByText("Collection unconfirmed")
+  expect(screen.getByRole("link", { name: "Confirm COD collection" })).toBeVisible()
   await user.click(screen.getByText("Leave"))
   paid = true
   await user.click(screen.getByText("Reopen"))

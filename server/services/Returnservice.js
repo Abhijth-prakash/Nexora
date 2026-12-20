@@ -1,3 +1,4 @@
+const CouponService = require("./CouponService");
 const { invalidateProducts, reservationProductIds } = require("../src/redis");
 const mongoose = require("mongoose");
 
@@ -535,6 +536,12 @@ class ReturnService {
           "Failed to complete return refund"
         );
       }
+
+      const purchase = await Order.findOne({
+        _id: claimed.order, user: claimed.user, orderStatus: "returned",
+        return: claimed._id, totalAmount: amount, coupon: { $ne: null },
+      }).session(session);
+      if (purchase) await CouponService.releaseRedemption(purchase, session);
 
       logger.info(
         `Refund of ${amount} credited to user ${claimed.user} for return ${returnId}`

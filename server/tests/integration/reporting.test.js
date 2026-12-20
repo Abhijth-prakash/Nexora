@@ -178,3 +178,15 @@ test("request totals include rejected requests and use request dates independent
   expect(previous.returnRequests).toEqual({ total: 1, completed: 0 });
   expect(previous.totalOrders).toBe(0);
 });
+
+test("pending and failed drafts are distinct from placed orders and return requests", async () => {
+  await Order.create([sale(), ...["failed", "pending"].map(paymentStatus =>
+    sale({ orderStatus: "payment_pending", paymentStatus }))]);
+  for (const report of [await dashboard(), await sales()]) {
+    expect(report.totalOrders).toBe(1);
+    expect(report.pendingPayments).toBe(1);
+    expect(report.statuses).toEqual({ confirmed: 1 });
+    expect(report.returnRequests).toEqual({ total: 0, completed: 0 });
+    expect(report.cur.net).toBe(100);
+  }
+});
