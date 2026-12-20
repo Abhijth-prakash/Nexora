@@ -277,7 +277,7 @@ static async releaseUserReservations(user) {
         const previous = reservation.orderId && await Order.findById(reservation.orderId)
           .select("+razorpayCreating").session(session);
         if (previous) {
-          if (previous.razorpayCreating || previous.razorpayOrderId || previous.orderStatus !== "payment_pending") {
+          if (!["pending", "failed"].includes(previous.paymentStatus) || previous.razorpayCreating || previous.razorpayOrderId || previous.orderStatus !== "payment_pending") {
             throw new ConflictError("Finish or resolve the existing payment before starting another checkout.");
           }
           previous.orderStatus = "cancelled";
@@ -576,6 +576,9 @@ static async GenerateOrder(user, data) {
       user,
     };
   } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.user) {
+      throw new ConflictError("Another checkout is active. Refresh before continuing.");
+    }
     logger.error("Failed to verify checkout details", { error });
     throw error;
   } finally {
@@ -641,8 +644,8 @@ static async expireReservation(reservationId) {
         await Order.updateOne(
           {
             _id: reservation.orderId,
-            paymentStatus: "pending",
-            orderStatus: { $ne: "cancelled" },
+            paymentStatus: { $in: ["pending", "failed"] },
+            orderStatus: "payment_pending",
           },
           {
             $set: {
@@ -779,7 +782,9 @@ static async getOrders(user, page = 1, search = "", filters) {
 //getorderFOr admin
 static async getOrdersAdmin({ page, limit, search, status, payment }) {
   try {
-    const query = { paymentStatus: { $ne: "pending" } };
+    const query = payment || status === "payment_pending" ? {} : Order.placedFilter();
+    if (!payment && status === "payment_pending") query.paymentStatus = "pending";
+    if (payment === "pending" && !status) query.orderStatus = "payment_pending";
 
     if (payment) query.paymentStatus = payment;
     if (status) query.orderStatus = status;
@@ -822,7 +827,7 @@ static async getOrdersAdmin({ page, limit, search, status, payment }) {
     const totalOrders = await Order.countDocuments(query);
 
     // stat cards (all orders, ignoring search / filters)
-    const base = { paymentStatus: { $ne: "pending" } };
+    const base = Order.placedFilter();
     const total = await Order.countDocuments(base);
     const confirmed = await Order.countDocuments({ ...base, orderStatus: "confirmed" });
     const shipped = await Order.countDocuments({ ...base, orderStatus: "shipped" });

@@ -21,6 +21,10 @@ function availableCoupons(now) {
 class CouponService {
     static async releaseCancelledOrder(order, session) {
         if (order.orderStatus !== "cancelled" || !order.coupon) return false;
+        return this.releaseRedemption(order, session);
+    }
+
+    static async releaseRedemption(order, session) {
         const removed = await CouponRedemption.deleteOne({
             order: order._id, coupon: order.coupon, user: order.user,
         }, { session });

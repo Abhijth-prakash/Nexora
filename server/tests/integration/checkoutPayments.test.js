@@ -258,3 +258,100 @@ test("historical coupon repair is dry by default and leaves active orders alone"
   expect((await releaseCancelledCoupon(coupon.code, true)).matched).toBe(0);
   expect(await CouponRedemption.countDocuments({ coupon: coupon.id })).toBe(1);
 });
+
+test("concurrent checkouts leave one active draft and expiry releases failed drafts once", async () => {
+  const { user, orderId } = await walletCheckout(600, false);
+  const { address, items } = await Order.findById(orderId);
+  await Cart.updateOne({ user }, { "items.0.quantity": 2 });
+  const start = () => OrderService.GenerateOrder(user, { addressId: address });
+  const results = await Promise.allSettled([start(), start(), start()]);
+  expect(results.some(result => result.status === "fulfilled")).toBe(true);
+  expect(await Order.countDocuments({ user, orderStatus: "payment_pending" })).toBe(1);
+  expect((await Product.findById(items[0].product)).stock).toBe(8);
+  const reservation = await StockReservation.findOneAndUpdate({ user }, { expiresAt: new Date(0) });
+  await Order.updateOne({ _id: reservation.orderId }, { paymentStatus: "failed" });
+  await Promise.all([1, 2].map(() => OrderService.expireReservation(reservation._id)));
+  expect((await Order.findById(reservation.orderId)).orderStatus).toBe("cancelled");
+  expect((await Product.findById(items[0].product)).stock).toBe(10);
+});
+
+test.each(["wallet", "cod", "retry"])("verified Razorpay failure permits %s only after resolution", async method => {
+  const { user, orderId, pay } = await walletCheckout(600);
+  const otp = "123456";
+  const provider = "order_test";
+  await Order.updateOne({ _id: orderId }, { razorpayOrderId: provider, paymentMethod: "razorpay",
+    otp, otpExpiry: new Date(Date.now() + 60000) });
+  const payments = jest.spyOn(razorpay.orders, "fetchPayments");
+  const attempt = { order_id: provider, id: "pay_one", status: "failed", amount: 54900, currency: "INR" };
+  for (const items of [[], [attempt, { ...attempt, status: "authorized" }]]) {
+    payments.mockResolvedValue({ items });
+    await expect(pay()).rejects.toThrow();
+  }
+  payments.mockResolvedValue({ items: [attempt] });
+  expect(await PaymentService.getPaymentStatus(user, orderId)).toMatchObject({ canSwitchPayment: true, status: "failed" });
+  if (method === "wallet") await Promise.all([pay(), pay()]);
+  if (method === "cod") await PaymentService.verifyCodOtp(user, { orderId, otp });
+  if (method === "retry") {
+    await PaymentService.razorpayService(orderId, user);
+    await expect(pay()).rejects.toThrow();
+    payments.mockResolvedValue({ items: [attempt, { ...attempt, id: "pay_two", status: "captured" }] });
+    expect((await PaymentService.getPaymentStatus(user, orderId)).isPaid).toBe(true);
+  }
+  expect((await Order.findById(orderId)).paymentStatus).toBe(method === "cod" ? "cod" : "paid");
+  expect((await Wallet.findOne({ user })).balance).toBe(method === "wallet" ? 51 : 600);
+});
+
+test("COD sends the saved OTP to the account email and accepts it once", async () => {
+  const { user, orderId } = await walletCheckout(600);
+  const account = await require("../../models/User").create({ _id: user, name: "Customer", email: "otp@example.com" });
+  const send = jest.spyOn(require("../../utils/mail"), "sendCodConfirmationOtpEmail").mockResolvedValue(true);
+  await PaymentService.SendCodOtp(user, orderId);
+  const { otp } = await Order.findById(orderId);
+  expect(send).toHaveBeenCalledWith(account.email, expect.anything(), account.name, orderId);
+  expect(String(send.mock.calls[0][1])).toBe(otp);
+  await PaymentService.verifyCodOtp(user, { orderId, otp });
+  await expect(PaymentService.verifyCodOtp(user, { orderId, otp })).rejects.toThrow();
+});
+
+test("stock validation enforces zero and exactly 29 available units", async () => {
+  const product = await productFixture();
+  const check = quantity => OrderService.StockValidation(id(), { productId: product.id, quantity });
+  await Product.updateOne({ _id: product.id }, { stock: 0 });
+  await expect(check(1)).rejects.toThrow(/Insufficient stock/);
+  await Product.updateOne({ _id: product.id }, { stock: 29 });
+  await expect(check(29)).resolves.toMatchObject({ items: [{ quantity: 29 }] });
+  await expect(check(30)).rejects.toThrow(/Insufficient stock/);
+});
+
+test("a cancelled and refunded single-use coupon cannot be restored twice", async () => {
+  const { Coupon, CouponRedemption } = require("../../models/Coupon");
+  const service = require("../../services/CouponService");
+  const coupon = await Coupon.create({ code: "NEWYEARSMASH", discountType: "fixed", discountValue: 10,
+    usageLimit: 1, startDate: new Date(0), expiryDate: new Date(Date.now() + 60000) });
+  const order = await placedOrder();
+  order.coupon = coupon._id;
+  await order.save();
+  await PaymentService.createCouponRedemption(order);
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(1);
+  await OrderService.cancelOrder(order.user, { orderId: order.id, cancelReason: "Changed mind" });
+  const cancelled = await Order.findById(order.id);
+  expect(cancelled).toMatchObject({ orderStatus: "cancelled", paymentStatus: "refunded" });
+  await expect(mongoose.connection.transaction(session => service.releaseCancelledOrder(cancelled, session)))
+    .resolves.toBe(false);
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(0);
+  expect(await CouponRedemption.countDocuments({ coupon: coupon.id })).toBe(0);
+  await expect(service.validateCoupon(order.user, coupon.id, { subtotal: 600, items: [{ available: true }] }))
+    .resolves.toMatchObject({ discount: 10 });
+});
+
+test("a changed reservation amount blocks wallet and COD without consuming the hold", async () => {
+  const { user, orderId, pay } = await walletCheckout(600);
+  await StockReservation.updateOne({ orderId }, { totalAmount: 1 });
+  const otp = "123456";
+  await Order.updateOne({ _id: orderId }, { otp, otpExpiry: new Date(Date.now() + 60000) });
+  await expect(pay()).rejects.toThrow(/reservation/i);
+  await expect(PaymentService.verifyCodOtp(user, { orderId, otp })).rejects.toThrow();
+  expect((await Wallet.findOne({ user })).balance).toBe(600);
+  expect((await Order.findById(orderId)).orderStatus).toBe("payment_pending");
+  expect(await StockReservation.exists({ orderId })).toBeTruthy();
+});

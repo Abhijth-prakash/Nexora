@@ -31,6 +31,7 @@ function setup({ paidAfter = false, retryAfter = true, balance = 600, failBalanc
       statusReads += 1
       return { data: {
         order, orderStatus: order.orderStatus, isPaid: paidAfter && statusReads > 1,
+        razorpayOrderId: statusReads > 1 ? "provider-order" : null, canSwitchPayment: statusReads > 1 && retryAfter,
         reservationValid: retryAfter || statusReads === 1, retrySafe: retryAfter || statusReads === 1,
       } }
     }
@@ -91,6 +92,10 @@ test("loads the persisted summary by order reference and closes Razorpay before 
   expect(await screen.findByRole("alertdialog")).toHaveTextContent("Payment failed")
   expect(close).toHaveBeenCalledTimes(1)
   expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
+  fireEvent.click(screen.getByRole("button", { name: "Choose another method" }))
+  for (const name of ["Cash on Delivery", "Nexora Wallet"]) {
+    expect(screen.getByRole("radio", { name })).toBeEnabled()
+  }
 })
 
 test("a success callback wins over dismissal and a stale failure", async () => {
@@ -210,4 +215,8 @@ test("closing Razorpay checks payment status before allowing a retry", async () 
   expect(await screen.findByRole("alertdialog")).toHaveTextContent("Payment cancelled")
   expect(api.mock.calls.filter(([r]) => r.url?.endsWith("/payment-status"))).toHaveLength(2)
   expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled()
+  fireEvent.click(screen.getByRole("button", { name: "Choose another method" }))
+  for (const name of ["Cash on Delivery", "Nexora Wallet"]) {
+    expect(screen.getByRole("radio", { name })).toBeEnabled()
+  }
 })

@@ -217,7 +217,7 @@ const Orders = () => {
               Order Management
             </h1>
             <p className="mt-1.5 text-sm text-[#8a7568]">
-              Summary counts exclude pending payments and ignore list filters.
+              Summary counts cover placed orders and ignore list filters.
             </p>
           </div>
 
@@ -487,7 +487,10 @@ const Orders = () => {
                               to={{ pathname: `/admin/orders/${order._id}`, search: params.toString() }}
                               className="inline-flex h-9 items-center rounded-lg border border-orange-100 bg-[#fff5f0] px-3.5 text-xs font-bold text-[#ff5a1f] transition hover:bg-[#ff5a1f] hover:text-white"
                             >
-                              View
+                              {orderStatus === "delivered" && order.paymentMethod === "cod" &&
+                                order.paymentStatus === "cod" && !order.refundedAmount && !order.razorpay_payment_id &&
+                                order.items.every(item => item.status === "active")
+                                ? "Confirm COD collection" : "View"}
                             </Link>
                           </td>
                         </tr>

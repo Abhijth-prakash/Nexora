@@ -13,6 +13,7 @@ type Common = {
   cur: Summary
   statuses: Partial<Record<Baseorder["orderStatus"], number>>
   totalOrders: number
+  pendingPayments: number
   returnRequests: { total: number; completed: number }
   issues: { reason: string; count: number; example: string }[]
 }

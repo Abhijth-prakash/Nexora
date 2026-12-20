@@ -120,6 +120,7 @@ const orderSchema = new mongoose.Schema(
     codCollectionConfirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", select: false },
     codCollectionConfirmedAt: { type: Date, select: false },
 
+    razorpayFailureCount: { type: Number, default: 0 },
     razorpayCreating: { type: Boolean, default: false, select: false },
     razorpayOrderId: {
       type: String,
@@ -218,6 +219,11 @@ const orderSchema = new mongoose.Schema(
 // Indexes
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ orderDate: -1 });
+
+orderSchema.statics.placedFilter = () => ({
+  orderStatus: { $ne: "payment_pending" },
+  paymentStatus: { $nin: ["pending", "failed"] },
+});
 
 // Get populated order
 orderSchema.statics.getCart = function (filter = {}) {

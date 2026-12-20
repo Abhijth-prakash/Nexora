@@ -120,6 +120,7 @@ export type PaymentStatusResponse = {
   orderStatus: string;
   reservationValid: boolean;
   retrySafe?: boolean;
+  canSwitchPayment?: boolean;
   expiresAt: string | null;
   order: Baseorder;
   amount?: number;
