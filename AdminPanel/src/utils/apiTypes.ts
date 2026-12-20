@@ -42,6 +42,7 @@ export type UnBlockUserresponse = null
 
 export type GetCategoryResponse = {
   categories:Basecategory[]
+  globalTotal: number
   totalCategries:number
   totalPages:number
 }
@@ -89,6 +90,7 @@ export type GetCouponsResponse = {
   coupons: BaseCoupon[];
   totalPages: number;
   currentPage: number;
+  summary: { total: number; active: number };
   totalCoupons: number;
 };
 

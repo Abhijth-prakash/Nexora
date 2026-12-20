@@ -81,7 +81,7 @@ const getPaymentBadge = (status: string) => {
   switch (status) {
     case "cod":
       return {
-        label: "Cash on delivery",
+        label: "Collection unconfirmed",
         icon: <CreditCard size={16} />,
         style: "bg-amber-50 text-amber-700 border-amber-200",
       };
@@ -174,12 +174,14 @@ const Order = () => {
 
   const [requestedOrderId, setRequestedOrderId] = useState<string>();
   const detailRequested = requestedOrderId === orderId;
-  const hasCachedOrder = orders?.some(item => item._id === orderId);
+  const order = orders?.find(item => item._id === orderId);
+  // A pending COD order in the list may have been delivered since that read.
+  const needsRefresh = !order || order.paymentStatus === "cod";
   useEffect(() => {
-    if (orderId && !hasCachedOrder && !detailRequested) {
+    if (orderId && needsRefresh && !detailRequested) {
       void dispatch(getOrders({ page: 1, search: orderId ?? "" })).finally(() => setRequestedOrderId(orderId));
     }
-  }, [dispatch, orderId, hasCachedOrder, detailRequested]);
+  }, [dispatch, orderId, needsRefresh, detailRequested]);
 
   useEffect(() => {
     if (isStale) {
@@ -187,8 +189,6 @@ const Order = () => {
     }
   }, [dispatch, isStale]);
 
-  // Find the selected order
-  const order = orders?.find((item) => item._id === orderId);
 
   // the item currently targeted by a modal
   const cancelTarget = order?.items.find((i) => i._id === cancelItemId);
@@ -309,7 +309,7 @@ const Order = () => {
   };
 
   // Loading state
-  if ((loading || !detailRequested) && !hasCachedOrder) {
+  if ((!detailRequested && needsRefresh) || (loading && !order)) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8"><DetailSkeleton label="Loading order details" /></main>
     );
@@ -995,7 +995,7 @@ const Order = () => {
                   <span className="text-gray-500">Payment method</span>
 
                   <span className="font-medium text-gray-900 capitalize">
-                    {order.paymentMethod || "N/A"}
+                    {order.paymentMethod === "cod" ? "Cash on delivery" : order.paymentMethod || "N/A"}
                   </span>
                 </div>
 
@@ -1003,7 +1003,7 @@ const Order = () => {
                   <span className="text-gray-500">Payment status</span>
 
                   <span className="font-medium text-gray-900 capitalize">
-                    {order.paymentStatus.replaceAll("_", " ")}
+                    {paymentBadge.label}
                   </span>
                 </div>
 

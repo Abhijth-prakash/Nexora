@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
-import { TableRowsSkeleton } from "../../loading/skeleton";
+import { Skeleton, TableRowsSkeleton } from "../../loading/skeleton";
 import { clearAdminSession } from "../../redux/features/adminSlice";
 import { useAppDispatch } from "../../redux/hooks";
 import ConcernReplyForm from "./ConcernReplyForm";
@@ -152,6 +152,7 @@ const CustomerConcerns = () => {
   const updating = useRef(false);
 
   const loading =
+    search.trim() !== query.search ||
     completed?.query !== query ||
     completed?.revision !== revision;
 
@@ -452,10 +453,10 @@ const CustomerConcerns = () => {
                         {card.label}
                       </p>
 
-                      <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                        {result?.summary[card.key] ??
-                          "—"}
-                      </p>
+                      <div className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                        {loading ? <Skeleton width={60} height={32} /> :
+                          listError ? "—" : result?.summary[card.key] ?? "—"}
+                      </div>
                     </div>
 
                     <div
@@ -787,7 +788,7 @@ const CustomerConcerns = () => {
                             role="alert"
                             className="text-sm font-semibold text-red-600"
                           >
-                            {listError}
+                            Unable to load records. <span>{listError}</span>
                           </p>
 
                           <button
@@ -919,7 +920,8 @@ const CustomerConcerns = () => {
                           </div>
 
                           <p className="font-semibold text-slate-700">
-                            No concerns found.
+                            {query.search || query.status || query.concernType || query.read
+                              ? "No matching results." : "No records available."}
                           </p>
 
                           <p className="mt-1 text-sm text-slate-400">

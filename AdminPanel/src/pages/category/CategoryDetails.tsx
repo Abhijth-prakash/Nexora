@@ -20,25 +20,9 @@ const CategoryDetails = () => {
   } = useAppSelector((state) => state.categoryData);
 
   const [sub, setSub] = useState(false);
-  const [editid, setEditid] = useState('')
   const [form, setForm] = useState(false)
   const [remove,setRemove] =useState(false)
   const [subId,setSubId] = useState("")
-
-
-      const editHandle = () => {
-        if(category){
-        setEditid(category?._id)
-        setForm(true)
-        }
-      
-    }
-
-    // add or edit close
-    const onCLose = () => {
-        setForm(false)
-        setEditid('')
-    }
 
 
     //adding subcategory
@@ -68,20 +52,20 @@ const CategoryDetails = () => {
   const listItems = subCategories.map((item) => (
     <div
       key={item._id}
-      className="grid grid-cols-[minmax(0,1fr)_120px_140px_80px] items-center border-b border-[#f0e4df] px-6 py-4 transition last:border-b-0 hover:bg-[#fffaf8]"
+      className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-[#f0e4df] sm:grid-cols-[minmax(0,1fr)_120px_140px_80px] sm:gap-0 px-6 py-4 transition last:border-b-0 hover:bg-[#fffaf8]"
     >
       {/* Subcategory */}
-      <div className="flex min-w-0 items-center gap-4">
+      <div className="col-span-full flex min-w-0 items-center gap-4 sm:col-span-1">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fff0ed] text-sm font-bold text-[#ff624d]">
           {item.name.charAt(0).toUpperCase()}
         </div>
 
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-[#171717]">
+          <p className="text-sm font-semibold text-[#171717]">
             {item.name}
           </p>
 
-          <p className="mt-0.5 truncate text-xs text-gray-400">
+          <p className="mt-0.5 text-xs text-gray-400">
             {item.slug}
           </p>
         </div>
@@ -135,13 +119,13 @@ const CategoryDetails = () => {
   }, [id, dispatch]);
 
   if (id && category?._id !== id && (loading || !error)) {
-    return <main className="min-h-screen bg-[#faf7f5] px-4 py-6 sm:px-6 lg:px-8">
+    return <main className="min-h-screen bg-[#faf7f5] wrap-anywhere px-4 py-6 max-lg:pt-16 sm:px-6 lg:px-8">
       <DetailSkeleton label="Loading category details" />
     </main>;
   }
 
   if (!category || category._id !== id) {
-    return <main className="min-h-screen bg-[#faf7f5] px-4 py-6 sm:px-6 lg:px-8">
+    return <main className="min-h-screen bg-[#faf7f5] wrap-anywhere px-4 py-6 max-lg:pt-16 sm:px-6 lg:px-8">
       <p role="alert" className="rounded-xl bg-white p-6 text-red-700">{error || "Category unavailable."}</p>
       <button type="button" onClick={() => { if (id) void dispatch(getCategory(id)); }}
         className="mt-3 rounded-xl bg-[#ff624d] px-4 py-2 text-sm font-semibold text-white">
@@ -151,9 +135,16 @@ const CategoryDetails = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#faf7f5] px-4 py-6 sm:px-6 lg:px-8">
+    <div className="min-h-screen w-full bg-[#faf7f5] wrap-anywhere px-4 py-6 max-lg:pt-16 sm:px-6 lg:px-8">
 
-        {form && <CategoryForm onClose={onCLose} page={1} filter={""} search=""  editid={editid} ></CategoryForm>}
+        {form && (
+          <CategoryForm
+            category={category}
+            editid={category._id}
+            onClose={() => setForm(false)}
+            onSaved={() => dispatch(getCategory(category._id))}
+          />
+        )}
 
         {remove && category&& <SubcategoryDelete close={close} id={category?._id} subId={subId} ></SubcategoryDelete>}
 
@@ -189,7 +180,7 @@ const CategoryDetails = () => {
           </div>
 
           <button  
-            onClick={editHandle}
+            onClick={() => setForm(true)}
           className="inline-flex w-fit items-center justify-center rounded-xl bg-[#ff624d] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#e95340] hover:shadow-md">
             Edit Category
           </button>
@@ -226,7 +217,7 @@ const CategoryDetails = () => {
           </div>
 
           {/* Category Details */}
-          <div className="grid grid-cols-1 gap-8 px-6 py-7 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-8 px-6 py-7 sm:grid-cols-2 xl:grid-cols-4">
 
             {/* Name */}
             <div>
@@ -315,7 +306,7 @@ const CategoryDetails = () => {
               Slug
             </p>
 
-            <span className="inline-flex rounded-lg bg-[#f7f3f1] px-3 py-1.5 font-mono text-xs text-gray-600">
+            <span className="inline-block max-w-full rounded-lg bg-[#f7f3f1] px-3 py-1.5 font-mono text-xs text-gray-600">
               {category?.slug}
             </span>
 
@@ -363,9 +354,8 @@ const CategoryDetails = () => {
           </div>
 
           {subCategories.length > 0 ? (
-            <div className="overflow-x-auto">
-              <div className="min-w-[35rem]">
-                <div className="grid grid-cols-[minmax(0,1fr)_120px_140px_80px] items-center border-b border-[#eee2dd] bg-[#fffaf8] px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+            <>
+                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_120px_140px_80px] items-center border-b border-[#eee2dd] bg-[#fffaf8] px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
 
                   <span>
                     Subcategory
@@ -384,9 +374,8 @@ const CategoryDetails = () => {
                   </span>
 
                 </div>
-                {listItems}
-              </div>
-            </div>
+              {listItems}
+            </>
           ) : (
             <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-16 text-center">
 

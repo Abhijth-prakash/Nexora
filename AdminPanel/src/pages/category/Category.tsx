@@ -1,5 +1,7 @@
-import { ListSkeleton } from "../../loading/skeleton"
-import { useEffect, useState } from "react"
+import ListFeedback from "../../components/ListFeedback"
+import { useListRequest } from "../../utils/useListRequest"
+import { ListSkeleton, Skeleton } from "../../loading/skeleton"
+import { useCallback, useState } from "react"
 import { Link } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
 import {
@@ -17,7 +19,8 @@ const Category = () => {
     categories,
     loading,
     error,
-    lastQuery,
+    globalTotal,
+    totalCategries,
     page,
     totalPages,
   } = useAppSelector((state) => state.categoryData)
@@ -33,9 +36,11 @@ const Category = () => {
   const [search, setSearch] = useState("")
   const [filter, setFilter] = useState("")
 
-  useEffect(() => {
-    void dispatch(getCategories({ page, search, filter }))
-  }, [dispatch, page, search, filter])
+  const load = useCallback(() => dispatch(getCategories({ page, search: search.trim(), filter })),
+    [dispatch, page, search, filter])
+  const { waiting, refresh } = useListRequest(load)
+  const busy = waiting || loading
+  const filtered = Boolean(search.trim() || filter)
 
   const deleteHandle = (id: string) => {
     setShowdelete(true)
@@ -272,9 +277,11 @@ const Category = () => {
                     All Categories
                   </h2>
 
-                  <span className="rounded-lg bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-700">
-                    {categories.length}
-                  </span>
+                  <div className="rounded-lg bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-700">
+                    {busy ? <Skeleton width={40} height={16} /> : !error && (
+                      filtered ? `${totalCategries} of ${globalTotal ?? "—"} categories match` : globalTotal ?? totalCategries
+                    )}
+                  </div>
                 </div>
 
                 <p className="mt-1 text-sm text-slate-500">
@@ -377,41 +384,19 @@ const Category = () => {
                 </div>
 
                 {/* Categories */}
-                {!categories.length && (loading || (!lastQuery && !error)) ? (
+                {busy ? (
                   <ListSkeleton label="Loading categories" columns={{ count: 5, className: "md:grid-cols-5" }} image />
-                ) : categories.length > 0 ? (
+                ) : !error && categories.length > 0 ? (
                   <ul>{listItems}</ul>
                 ) : (
-                  <div className="flex min-h-[320px] flex-col items-center justify-center px-6 text-center">
-                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
-                      <svg
-                        viewBox="0 0 24 24"
-                        className="h-7 w-7"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M12 5v14M5 12h14" />
-                      </svg>
-                    </div>
-
-                    <h3 className="text-base font-bold text-slate-800">
-                      No categories yet
-                    </h3>
-
-                    <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">
-                      Create your first category to start organizing your
-                      products.
-                    </p>
-                  </div>
+                  <ListFeedback error={error} filtered={Boolean(search.trim() || filter)}
+                  retry={refresh} reset={() => { setSearch(""); setFilter(""); dispatch(resetpage()); }} />
                 )}
               </div>
             </div>
 
             {/* Pagination */}
-            {categories.length > 0 && (
+            {!busy && !error && categories.length > 0 && (
               <div className="flex flex-col gap-4 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <p className="text-sm text-slate-500">
                   Page{" "}
@@ -494,9 +479,8 @@ const Category = () => {
                 <CategoryForm
                   onClose={onCLose}
                   editid={editid}
-                  page={page}
-                  search={search}
-                  filter={filter}
+                  category={categories.find(item => item._id === editid)}
+                  onSaved={refresh}
                 />
               </div>
             </div>

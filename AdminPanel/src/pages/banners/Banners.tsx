@@ -15,7 +15,6 @@ import {
 import type {
   AdminBanner,
   AdminBannerQuery,
-  AdminBannerList,
 } from "../../utils/apiTypes";
 import BannerForm from "./BannerForm";
 
@@ -32,15 +31,15 @@ const initialQuery: AdminBannerQuery = {
 const Banners = () => {
   const dispatch = useAppDispatch();
 
-  const { error: listError, requestId } =
+  const { error, requestId, result: response } =
     useAppSelector((state) => state.banners);
 
   const [query, setQuery] = useState(initialQuery);
   const [search, setSearch] = useState("");
   const [revision, reload] = useState(0);
 
-  const [lastSuccess, setLastSuccess] = useState<{ query: AdminBannerQuery; result: AdminBannerList }>();
-  const allowed = Boolean(lastSuccess);
+  const [completed, setCompleted] = useState<{ query: AdminBannerQuery; revision: number }>();
+  const [allowed, setAllowed] = useState(false);
   const [denied, setDenied] = useState(false);
 
   const [dialog, setDialog] =
@@ -62,8 +61,9 @@ const Banners = () => {
 
     void request.then((action) => {
       if (!current) return;
+      setCompleted({ query, revision });
       if (getBanners.fulfilled.match(action)) {
-        setLastSuccess({ query, result: action.payload });
+        setAllowed(true);
 
         const lastPage = Math.max(
           1,
@@ -180,10 +180,9 @@ const Banners = () => {
     }
   };
 
-  const previousQuery = lastSuccess?.query;
-  const matchesQuery = previousQuery?.page === query.page &&
-    previousQuery.search === query.search && previousQuery.filter === query.filter;
-  const result = matchesQuery ? lastSuccess?.result ?? null : null;
+  const current = completed?.query === query && completed.revision === revision && !requestId;
+  const result = current ? response : null;
+  const listError = current ? error : null;
 
   const visibilityAction =
     dialog?.type === "visibility" &&
@@ -402,7 +401,7 @@ const Banners = () => {
                             role="alert"
                             className="text-sm font-semibold text-red-600"
                           >
-                            {listError.message}
+                            Unable to load records. <span>{listError.message}</span>
                           </p>
 
                           <button
@@ -576,7 +575,7 @@ const Banners = () => {
                           </div>
 
                           <p className="font-semibold text-slate-700">
-                            No banners found
+                            {query.search || query.filter ? "No matching results." : "No records available."}
                           </p>
 
                           <p className="mt-1 text-sm text-slate-400">

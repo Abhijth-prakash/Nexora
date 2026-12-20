@@ -164,7 +164,7 @@ const VariantForm = ({ onClose, id, category }: props) => {
         </header>
 
         {/* Scrollable form body */}
-        <form
+        <form noValidate
           onSubmit={handleSubmit(dataHandle)}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8"
         >

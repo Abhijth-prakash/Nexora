@@ -67,6 +67,9 @@ test("the guarded HTTP endpoint validates requests, advances fulfillment and rep
   await patch("out_for_delivery").expect(200);
   expect(await read()).toMatchObject({ allowedNextStatuses: ["delivered"], paymentStatus: "cod" });
   await patch("delivered").expect(200);
+  expect(await Order.collection.findOne({ _id: order._id })).toMatchObject({
+    orderStatus: "delivered", paymentMethod: "cod", paymentStatus: "paid",
+  });
   expect(await read()).toMatchObject({ orderStatus: "delivered", paymentMethod: "cod", paymentStatus: "paid",
     allowedNextStatuses: [], trackingDates: { shipped: expect.any(String), outForDelivery: expect.any(String), delivered: expect.any(String) } });
   const history = await OrderService.getOrders(String(order.user));
@@ -160,4 +163,17 @@ test("approved COD return restores stock and refunds exactly once on receipt", a
   expect((await Order.findById(order.id)).orderStatus).toBe("returned");
   expect((await Product.findById(order.items[0].product)).stock).toBe(7);
   expect((await Wallet.findOne({ user: order.user })).balance).toBe(200);
+});
+
+test("admin returns preserve stored order references when population cannot find the order", async () => {
+  const Return = require("../../models/Return");
+  const order = await fixture("delivered", "cod", "paid");
+  const missing = id();
+  const base = { user: order.user, reason: "other", status: "rejected" };
+  await Return.collection.insertMany([{ ...base, order: order._id }, { ...base, order: missing }, { ...base }]);
+  const admin = await Admin.create({ name: "Test Admin", email: "references@example.com", password: "TestOnly123!" });
+  const api = express();
+  api.use(cookieParser(), require("../../routes/admin/Return"), errorHandler);
+  const { body } = await request(api).get("/returns").set("Cookie", "adminToken=" + generateAdminToken({ id: admin.id })).expect(200);
+  expect(body.data.map(row => row.order?._id ?? row.order ?? null)).toEqual(expect.arrayContaining([order.id, String(missing), null]));
 });

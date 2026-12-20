@@ -1,5 +1,7 @@
+import ListFeedback from "../../components/ListFeedback"
+import { useListRequest } from "../../utils/useListRequest"
 import { ListSkeleton } from "../../loading/skeleton"
-import { useEffect, useState, useRef } from "react"
+import { useCallback, useEffect, useState, useRef } from "react"
 import { resetUserPage, addPage, getUser, minusPage } from "../../redux/features/userSlice"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
 import BlockUsers from "./BlockUsers"
@@ -66,7 +68,7 @@ const filters = [
 const ViewUsers = () => {
   const dispatch = useAppDispatch()
 
-  const { user, page, pages, loading, lastQuery, error } = useAppSelector(
+  const { user, page, pages, loading, error } = useAppSelector(
     (state) => state.UsersData
   )
 
@@ -76,7 +78,10 @@ const ViewUsers = () => {
   const [id, setId] = useState("")
   const [filter, setFilter] = useState("")
 
-  const busy = loading || (!error && lastQuery?.search.trim() !== search.trim())
+  const load = useCallback(() => dispatch(getUser({ page, search: search.trim(), filter })),
+    [dispatch, page, search, filter])
+  const { waiting, refresh } = useListRequest(load, search ? 300 : 0)
+  const busy = waiting || loading
   const [detailId, setDetailId] = useState("")
   const detail = user.find(item => item._id === detailId)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -84,17 +89,6 @@ const ViewUsers = () => {
   useEffect(() => {
     if (detailId) dialog.current?.showModal()
   }, [detailId])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      dispatch(getUser({ page, search: search.trim(), filter }, { signal: controller.signal }))
-    }, search ? 300 : 0)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [dispatch, page, search, filter])
 
   const columns = "md:grid-cols-[2fr_2.5fr_1.4fr_2fr]"
 
@@ -163,7 +157,7 @@ const ViewUsers = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 self-start rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur sm:self-auto">
+            {!busy && !error && (pages ?? 0) > 0 && (<div className="flex items-center gap-3 self-start rounded-2xl border border-slate-200/80 bg-white/80 px-4 py-3 shadow-sm backdrop-blur sm:self-auto">
               <div>
                 <p className="text-xs font-medium text-slate-500">
                   Current page
@@ -198,7 +192,7 @@ const ViewUsers = () => {
                   />
                 </svg>
               </div>
-            </div>
+            </div>)}
           </header>
 
           {/* Main panel */}
@@ -263,23 +257,9 @@ const ViewUsers = () => {
               {busy && <ListSkeleton label="Loading users" columns={{ count: 4, className: `md:grid ${columns}` }} image />}
 
               {/* Empty state */}
-              {!busy && error && <p role="alert" className="p-6">{error}</p>}
-              {!busy && !error && user.length === 0 && (
-                <div className="flex flex-1 flex-col items-center justify-center px-5 py-20 text-center">
-                  <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 text-orange-400 ring-8 ring-orange-50/60">
-                    <Icon className="h-7 w-7" strokeWidth={1.7}>
-                      <circle cx="11" cy="11" r="7" />
-                      <path d="m21 21-4.3-4.3" />
-                    </Icon>
-                  </div>
-
-                  <h3 className="text-base font-semibold text-slate-800">
-                    No users found
-                  </h3>
-                  <p className="mt-1 max-w-sm text-sm text-slate-500">
-                    There are no users to display for the current results.
-                  </p>
-                </div>
+              {!busy && (error || !user.length) && (
+                <ListFeedback error={error} filtered={Boolean(search.trim() || filter)}
+                  retry={refresh} reset={() => { setSearch(""); setFilter(""); dispatch(resetUserPage()); }} />
               )}
 
               {/* Users */}
@@ -385,7 +365,7 @@ const ViewUsers = () => {
             </div>
 
             {/* Pagination */}
-            <div className="border-t border-slate-100 bg-slate-50/60">
+            {!busy && !error && (pages ?? 0) > 0 && (<div className="border-t border-slate-100 bg-slate-50/60">
               <div className="h-1 w-full bg-slate-100">
                 <div
                   className="h-full rounded-r-full bg-orange-500 transition-all duration-300"
@@ -426,7 +406,7 @@ const ViewUsers = () => {
                   </button>
                 </div>
               </div>
-            </div>
+            </div>)}
           </section>
         </div>
       </main>

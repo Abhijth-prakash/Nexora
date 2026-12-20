@@ -614,7 +614,8 @@ class ReturnService {
   try {
     const returns = await Return.find()
       .populate("user", "name email")
-      .populate("order")
+      // Keep the recorded ID even if the referenced order no longer exists.
+      .populate({ path: "order", transform: (order, id) => order ?? id ?? null })
       .sort({ createdAt: -1 });
     logger.info(`returns fetched for admin`)
     return returns;

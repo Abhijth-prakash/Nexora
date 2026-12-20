@@ -159,3 +159,22 @@ test("today uses the saved sale price even after catalog prices change", async (
   expect(report.cur).toMatchObject({ gross: 100, discounts: 10, net: 90 });
   expect(report.trend.buckets).toEqual([{ key: today, orders: 1, revenue: 90 }]);
 });
+
+test("request totals include rejected requests and use request dates independently of order dates", async () => {
+  const [first, second] = await Order.insertMany([sale({ orderStatus: "returned" }), sale({ orderStatus: "returned" })]);
+  const record = { user: customer, reason: "other", createdAt: date };
+  await Return.insertMany([
+    { ...record, order: first.id, status: "refunded" },
+    { ...record, order: second.id, status: "received" },
+    { ...record, order: second.id, status: "rejected", createdAt: new Date(+date - 1) },
+  ]);
+  for (const report of [await dashboard(), await sales()]) {
+    expect(report.returnRequests).toEqual({ total: 3, completed: 2 });
+    expect(report.statuses.returned).toBe(2);
+  }
+  const day = await sales({ start: "2025-03-01", end: "2025-03-01" });
+  expect(day.returnRequests).toEqual({ total: 2, completed: 2 });
+  const previous = await sales({ start: "2025-02-28", end: "2025-02-28" });
+  expect(previous.returnRequests).toEqual({ total: 1, completed: 0 });
+  expect(previous.totalOrders).toBe(0);
+});

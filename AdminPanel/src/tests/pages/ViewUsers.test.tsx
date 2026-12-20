@@ -11,5 +11,5 @@ test("shows loading until an empty user list arrives", async () => {
 
   expect(screen.getByRole("status", { name: "Loading users" })).toBeVisible()
   await act(async () => { finish({ data: { data: { users: [], totalUsers: 0, currentPage: 1, totalPages: 1 } } }) })
-  expect(await screen.findByText("No users found")).toBeVisible()
+  expect(await screen.findByText("No records available.")).toBeVisible()
 })

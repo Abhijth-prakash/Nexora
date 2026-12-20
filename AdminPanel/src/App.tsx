@@ -52,10 +52,10 @@ function App() {
             <Route path="/admin/orders/returns" element={<OrderReturns></OrderReturns>}></Route>
             <Route path="/admin/orders/returns/:id" element={<RetunDetails></RetunDetails>}></Route>
             <Route path="/admin/sales" element={<Sales></Sales>}></Route>
+            <Route path="/admin/category/:id" element={<CategoryDetails></CategoryDetails>}></Route>
+            <Route path="/admin/products/:id" element={<ProductDetails></ProductDetails>}></Route>
+            <Route path="/admin/coupon/:id" element={<CouponDetails></CouponDetails>}></Route>
           </Route>
-          <Route path="/admin/category/:id" element={<CategoryDetails></CategoryDetails>}></Route>
-          <Route path="/admin/products/:id" element={<ProductDetails></ProductDetails>}></Route>
-          <Route path="/admin/coupon/:id" element={<CouponDetails></CouponDetails>}></Route>
         </Route>
       </Routes>
           <ToastContainer

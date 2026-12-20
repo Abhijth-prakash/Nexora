@@ -201,6 +201,17 @@ async function inventory() {
     alerts: products[0].alerts, lowStockThreshold: LOW_STOCK };
 }
 
+// Requests have their own lifecycle. An order can have a rejected request
+// followed by a new one, and either can fall outside the order date range.
+async function returnRequestCounts(range) {
+  const [counts] = await Return.aggregate([
+    ...(range ? [{ $match: { createdAt: { $gte: range.from, $lt: range.until } } }] : []),
+    { $group: { _id: null, total: { $sum: 1 },
+      completed: countIf({ $in: ["$status", ["received", "refunded"]] }) } },
+  ]);
+  return { total: counts?.total ?? 0, completed: counts?.completed ?? 0 };
+}
+
 class ReportingService {
   static async report({ view, start, end }) {
     const range = period(start, end);
@@ -214,9 +225,12 @@ class ReportingService {
         { $set: { date: { $ifNull: ["$orderDate", "$createdAt"] } } },
         ...financialStages(), { $facet: facets(view, range) },
       ];
-      const [[data], stock] = await Promise.all([Order.aggregate(pipeline), view === "dashboard" ? inventory() : null]);
+      const [[data], stock, returnRequests] = await Promise.all([
+        Order.aggregate(pipeline), view === "dashboard" ? inventory() : null, returnRequestCounts(range),
+      ]);
       const statuses = Object.fromEntries(data.statuses.map(row => [row._id, row.count]));
       const common = {
+        returnRequests,
         cur: summary(data.totals.find(row => row._id)),
         prev: range ? summary(data.totals.find(row => !row._id)) : null,
         statuses, totalOrders: data.statuses.reduce((sum, row) => sum + row.count, 0),

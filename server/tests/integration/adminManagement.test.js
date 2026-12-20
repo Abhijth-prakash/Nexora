@@ -57,3 +57,28 @@ test("authenticated product multipart upload reaches storage and persists its im
     upload.mockRestore();
   }
 });
+
+test("decimal edits and matching visible category pairs persist on the next product read", async () => {
+  const target = await Category.create({ name: "Sports" });
+  const sub = await Subcategory.findOne({ category: target.id });
+  const fields = { name: "Training shoe", description: "Fixture", brand: "Example", price: "10.01" };
+  const item = await Product.create({ ...fields, category: parent.id, subCategory: child.id });
+  const path = "/products/" + item.id;
+  const edit = values => request(app).patch(path).set("Cookie", cookie).field({ ...fields, ...values });
+  for (const price of ["", "-1", "NaN", "Infinity", "1.123"]) await edit({ price }).expect(400);
+  await edit({ category: target.id }).expect(400);
+  await edit({ category: target.id, subCategory: child.id }).expect(400);
+  const pair = { category: target.id, subCategory: sub.id };
+  await Subcategory.updateOne({ _id: sub.id }, { isVisible: false });
+  await edit(pair).expect(400);
+  await Subcategory.updateOne({ _id: sub.id }, { isVisible: true });
+  await Category.updateOne({ _id: target.id }, { isVisible: false });
+  await edit(pair).expect(400);
+  expect((await Product.findById(item.id)).category).toEqual(parent._id);
+  await Category.updateOne({ _id: target.id }, { isVisible: true });
+  await edit({ ...pair, price: "19.99" }).expect(200);
+  const response = await request(app).get(path).set("Cookie", cookie).expect(200);
+  expect(response.body.data).toMatchObject({
+    price: 19.99, category: { _id: target.id }, subCategory: { _id: sub.id },
+  });
+});

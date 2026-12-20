@@ -5,6 +5,8 @@ import axios from "axios";
 
 
 export type CategoryState = {
+  listRequestId?: string;
+  globalTotal?: number;
   categories: Basecategory[];
   category: Basecategory | null;
   loading: boolean;
@@ -43,9 +45,9 @@ const initialState: CategoryState = {
 //getcatergories
 export const getCategories = createAsyncThunk(
   "admin/categories/",
-  async ({page,search,filter}:{page:number,search:string,filter:string}, { rejectWithValue }) => {
+  async ({page,search,filter}:{page:number,search:string,filter:string}, { rejectWithValue, signal }) => {
     try {
-      const response = await Categroy_APi.getCategories(page,search,filter);
+      const response = await Categroy_APi.getCategories(page,search,filter,signal);
 
       return response.data;
     } catch (error) {
@@ -309,44 +311,53 @@ const categorySlice = createSlice({
     builder
 
       //getting categories
-      .addCase(getCategories.pending, (state) => {
+      .addCase(getCategories.pending, (state, action) => {
+        state.listRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
 
       .addCase(getCategories.fulfilled, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = undefined;
         state.loading = false;
         state.fetched = true;
         state.categories = action.payload.categories
+        state.globalTotal = action.payload.globalTotal
         state.totalCategries = action.payload.totalCategries
         state.totalPages = action.payload.totalPages
         state.lastQuery= action.meta.arg
-        if (state.totalPages > 0 && state.page > state.totalPages) {
-          state.page = state.totalPages
-        }
+        state.page = Math.min(state.page, Math.max(1, state.totalPages))
       })
 
       .addCase(getCategories.rejected, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = undefined;
         state.loading = false;
-        state.error = action.payload as string;
+        if (!action.meta.aborted) state.error = (action.payload as string) || "Failed to load categories.";
       })
 
 
       //getting aallcategories
-      .addCase(getallCategories.pending, (state) => {
+      .addCase(getallCategories.pending, (state, action) => {
+        state.listRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
 
       .addCase(getallCategories.fulfilled, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = undefined;
         state.loading = false;
         state.fetched = true;
         state.categories = action.payload
       })
 
       .addCase(getallCategories.rejected, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = undefined;
         state.loading = false;
-        state.error = action.payload as string;
+        if (!action.meta.aborted) state.error = (action.payload as string) || "Failed to load categories.";
       })
 
       //adding categories

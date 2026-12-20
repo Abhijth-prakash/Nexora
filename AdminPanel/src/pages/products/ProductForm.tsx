@@ -46,6 +46,9 @@ const imageUrlToFile = async (
   });
 };
 
+const relationId = (value?: string | { _id: string } | null) =>
+  typeof value === "string" ? value : value?._id ?? "";
+
 const ProductForm = ({ onClose, editId }: props) => {
   const dispatch = useAppDispatch();
 
@@ -59,11 +62,14 @@ const ProductForm = ({ onClose, editId }: props) => {
   const [subcategory, setSubCategory] = useState("");
   const [previmage, setPrevimage] = useState<string[]>([]);
 
-  // All images are File objects, including images converted from Redux URLs.
-  const [images, setImages] = useState<File[]>([]);
-
+  const [images, setImages] = useState<(File | string)[]>([]);
   const [formError, setFormError] = useState("");
-  const [clothing, setClothing] = useState(false);
+  const original = editId && product?._id === editId ? product : null;
+  const parent = categories.find(item => item._id === category);
+  const children = selectedParent?._id === category ? subCategories : [];
+  const child = children.find(item => item._id === subcategory);
+  const clothing = parent?.name.toLowerCase() === "clothing" ||
+    (category === relationId(original?.category) && !!original?.size?.length);
 
   // Image preview logic. Append new files to existing files.
   const fileHandle = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -114,8 +120,6 @@ const ProductForm = ({ onClose, editId }: props) => {
 
   // Fetch subcategories for the selected category.
   useEffect(() => {
-    setSubCategory("");
-
     if (category) {
       dispatch(getCategory(category));
     }
@@ -131,20 +135,11 @@ const ProductForm = ({ onClose, editId }: props) => {
   // Fill the form values when the product arrives.
   useEffect(() => {
     if (editId && product && product._id === editId) {
-      const productCategoryId =
-        typeof product.category === "string"
-          ? product.category
-          : product.category?._id;
-
-      const productCategory = categories.find(
-        (item) => item._id === productCategoryId
-      );
-
-      const isClothing =
-        productCategory?.name.toLowerCase() === "clothing" ||
-        (product.size?.length ?? 0) > 0;
-
-      setClothing(isClothing);
+      setCategory(relationId(product.category));
+      setSubCategory(relationId(product.subCategory));
+      const urls = (product.images ?? []).map((img: string | { url: string }) => typeof img === "string" ? img : img.url);
+      setPrevimage(urls);
+      setImages(urls);
 
       reset({
         name: product.name,
@@ -154,154 +149,53 @@ const ProductForm = ({ onClose, editId }: props) => {
         color: product.color ?? "",
         price: product.price,
         stock: product.stock,
-        ...(isClothing ? { size: product.size ?? [] } : {}),
+        size: product.size ?? [],
       });
     }
-  }, [editId, product, categories, reset]);
-
-  // Convert Redux image URLs into File objects and store them in images.
-  useEffect(() => {
-    if (!(editId && product && product._id === editId)) return;
-
-    let cancelled = false;
-
-    const productImages = (product.images ?? []).map(
-      (img: string | { url: string }) =>
-        typeof img === "string" ? img : img.url
-    );
-
-    // Keep the original URLs for displaying the previews.
-    setPrevimage(productImages);
-
-    const convertExistingImages = async () => {
-      try {
-        const imageFiles = await Promise.all(
-          productImages.map((url, index) => imageUrlToFile(url, index))
-        );
-
-        if (!cancelled) {
-          // Store all converted existing images as File objects.
-          setImages(imageFiles);
-        }
-      } catch (conversionError) {
-        console.error(
-          "Failed to convert existing product images:",
-          conversionError
-        );
-
-        if (!cancelled) {
-          setImages([]);
-
-          toast.error(
-            "Could not load existing images as files. Check image URL CORS access and try again."
-          );
-        }
-      }
-    };
-
-    void convertExistingImages();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [editId, product]);
+  }, [editId, product, reset]);
 
   const dataHandle = async (data: ProductFormData) => {
     try {
-
-      if (editId) {
-        if (images.length === 0) {
-          setFormError("Please select at least one image");
-          toast.error("Please select at least one image");
-          return;
-        }
-
-        const formData = new FormData();
-
-        formData.append("name", data.name);
-        formData.append("sku", data.sku ?? "");
-        formData.append("description", data.description);
-        formData.append("brand", data.brand);
-        formData.append("color", data.color ?? "");
-        formData.append("stock", String(data.stock));
-        formData.append("price", String(data.price));
-
-        if (clothing) {
-          formData.append("size", JSON.stringify(data.size ?? []));
-        }
-
-        // Append ALL images, including converted Redux images
-        // and newly selected images, exactly like add-product logic.
-        images.forEach((img) => {
-          formData.append("images", img);
-        });
-
-
-
-        await dispatch(
-          updateProduct({ id: editId, data: formData })
-        ).unwrap();
-
-        toast.success("Product updated successfully!");
-
-        if (query) dispatch(getProducts(query));
-        dispatch(getallCategories());
-
-        onClose();
+      const assign = !original || category !== relationId(original.category) ||
+        subcategory !== relationId(original.subCategory);
+      if (assign && (!parent?.isVisible || !child?.isVisible || !selectedParent?.isVisible)) {
+        setFormError("Select a visible category and a matching subcategory");
         return;
       }
 
-      // ---------- ADD MODE ----------
-
-      if (!category) {
-        setFormError("Please select a category");
-        toast.error("Please select a category");
+      // Unchanged images stay on the server, even when their URLs cannot be fetched.
+      const upload = !original || images.length !== (original.images?.length ?? 0) ||
+        images.some(image => typeof image !== "string");
+      if (upload && (!images.length || images.length > 5)) {
+        setFormError("Select between one and five images");
         return;
       }
-
-      if (!subcategory) {
-        setFormError("Please select a subcategory");
-        toast.error("Please select a subcategory");
-        return;
-      }
-
-      if (images.length === 0) {
-        setFormError("Please upload at least one image");
-        toast.error("Please upload at least one image");
-        return;
-      }
-
-      if (images.length > 5) {
-        setFormError("You can upload a maximum of 5 images");
-        toast.error("You can upload a maximum of 5 images");
-        return;
-      }
-
-    
-
       setFormError("");
-
       const formData = new FormData();
-
       formData.append("name", data.name);
-      if (data.sku) formData.append("sku", data.sku);
+      if (editId || data.sku) formData.append("sku", data.sku ?? "");
       formData.append("description", data.description);
       formData.append("brand", data.brand);
       formData.append("color", data.color ?? "");
       formData.append("stock", String(data.stock));
       formData.append("price", String(data.price));
-      formData.append("category", category);
-      formData.append("subCategory", subcategory);
-      formData.append("size", JSON.stringify(data.size));
-
-      // Same image upload logic as before.
-      images.forEach((img) => {
-        formData.append("images", img);
-      });
-
-      await dispatch(addProduct(formData)).unwrap();
-
-      toast.success("Product added successfully!");
+      formData.append("size", JSON.stringify(clothing ? data.size ?? [] : []));
+      if (assign) {
+        formData.append("category", category);
+        formData.append("subCategory", subcategory);
+      }
+      if (upload) {
+        const files = await Promise.all(images.map((image, index) =>
+          typeof image === "string" ? imageUrlToFile(image, index) : image));
+        files.forEach(file => formData.append("images", file));
+      }
+      if (editId) {
+        await dispatch(updateProduct({ id: editId, data: formData })).unwrap();
+        toast.success("Product updated successfully!");
+      } else {
+        await dispatch(addProduct(formData)).unwrap();
+        toast.success("Product added successfully!");
+      }
 
       if (query) dispatch(getProducts(query));
       dispatch(getallCategories());
@@ -365,83 +259,84 @@ const ProductForm = ({ onClose, editId }: props) => {
             {productLoading || !productError ? <DetailSkeleton label="Loading product form" layout="form" />
               : <p role="alert" className="text-red-700">{productError}</p>}
           </div>
-        ) : <form
+        ) : <form noValidate
           onSubmit={handleSubmit(dataHandle)}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-8"
         >
           <div className="space-y-6">
-            {/* Category and subcategory (add mode only) */}
-            {!editId && (
-              <>
-                <section>
-                  <div className="mb-3">
-                    <h3 className="text-sm font-semibold text-[#111111]">
-                      Product classification
-                    </h3>
+            <section>
+              <div className="mb-3">
+                <h3 className="text-sm font-semibold text-[#111111]">
+                  Product classification
+                </h3>
 
-                    <p className="mt-1 text-xs text-[#8A756B]">
-                      Choose where this product belongs.
-                    </p>
-                  </div>
+                <p className="mt-1 text-xs text-[#8A756B]">
+                  Choose where this product belongs.
+                </p>
+              </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className={labelClass}>Category</label>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="category" className={labelClass}>Category</label>
 
-                      <select
-                        name="category"
-                        value={category}
-                        onChange={(e) => {
-                          const selectedCategoryId = e.target.value;
+                  <select
+                    id="category"
+                    name="category"
+                    value={category}
+                    onChange={(e) => {
+                      setCategory(e.target.value);
+                      setSubCategory("");
+                      setFormError("");
+                    }}
+                    className={inputClass}
+                  >
+                    <option value="">Select category</option>
+                    {category && !parent?.isVisible && (
+                      <option value={category} disabled>
+                        {parent?.name ?? original?.category?.name ?? "Current category"}{parent ? " (hidden)" : ""}
+                      </option>
+                    )}
 
-                          setCategory(selectedCategoryId);
+                    {categories.filter(item => item.isVisible).map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                          const selectedCategory = categories.find(
-                            (item) => item._id === selectedCategoryId
-                          );
+                <div>
+                  <label htmlFor="subcategory" className={labelClass}>Subcategory</label>
 
-                          setClothing(
-                            selectedCategory?.name.toLowerCase() ===
-                              "clothing"
-                          );
-                        }}
-                        className={inputClass}
-                      >
-                        <option value="">Select category</option>
+                  <select
+                    id="subcategory"
+                    name="subcategory"
+                    value={subcategory}
+                    onChange={(e) => {
+                      setSubCategory(e.target.value);
+                      setFormError("");
+                    }}
+                    disabled={!parent?.isVisible || !selectedParent?.isVisible || selectedParent._id !== category}
+                    className={`${inputClass} disabled:cursor-not-allowed disabled:bg-[#F7F6F4] disabled:text-[#B5AAA4]`}
+                  >
+                    <option value="">Select subcategory</option>
+                    {subcategory && !child?.isVisible && (
+                      <option value={subcategory} disabled>
+                        {child?.name ?? original?.subCategory?.name ?? "Current subcategory"}{child ? " (hidden)" : ""}
+                      </option>
+                    )}
 
-                        {categories.filter(item => item.isVisible).map((item) => (
-                          <option key={item._id} value={item._id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    {children.filter(item => item.isVisible).map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </section>
 
-                    <div>
-                      <label className={labelClass}>Subcategory</label>
-
-                      <select
-                        name="subcategory"
-                        value={subcategory}
-                        onChange={(e) => setSubCategory(e.target.value)}
-                        disabled={!category}
-                        className={`${inputClass} disabled:cursor-not-allowed disabled:bg-[#F7F6F4] disabled:text-[#B5AAA4]`}
-                      >
-                        <option value="">Select subcategory</option>
-
-                        {selectedParent?._id === category && subCategories.filter(item => item.isVisible).map((item) => (
-                          <option key={item._id} value={item._id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </section>
-
-                <div className="h-px bg-[#E4E0DD]" />
-              </>
-            )}
+            <div className="h-px bg-[#E4E0DD]" />
 
             {/* Basic information */}
             <section>
@@ -544,7 +439,7 @@ const ProductForm = ({ onClose, editId }: props) => {
                 </h3>
 
                 <p className="mt-1 text-xs text-[#8A756B]">
-                  Set the product price, stock, and rating.
+                  Set the product price and stock.
                 </p>
               </div>
 
@@ -554,6 +449,8 @@ const ProductForm = ({ onClose, editId }: props) => {
 
                   <input
                     type="number"
+                    step="0.01"
+                    min="0"
                     {...register("price", {
                       required: "Price is required",
                       valueAsNumber: true,

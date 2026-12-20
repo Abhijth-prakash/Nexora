@@ -1,3 +1,4 @@
+import { returnIdLabel, returnOrderLabel, returnReasonLabel } from "../../utils/returnOrder";
 import { useEffect, useState } from "react";
 import { getAllReturns } from "../../redux/features/orderSlice";
 import { DetailSkeleton } from "../../loading/skeleton"
@@ -175,7 +176,7 @@ const RetunDetails = () => {
   return (
     <div className="flex min-h-screen bg-[#f8f8f8]">
 
-      <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12">
+      <main className="min-w-0 flex-1 wrap-anywhere px-4 py-6 sm:px-6 lg:px-8">
         <div className="w-full">
 
           {/* HEADER */}
@@ -196,7 +197,7 @@ const RetunDetails = () => {
                 </h1>
 
                 <p className="mt-2 text-sm text-gray-500">
-                  Return ID: #{returnRequest._id.slice(-8).toUpperCase()}
+                  Return ID: {returnIdLabel(returnRequest._id)}
                 </p>
               </div>
 
@@ -208,7 +209,7 @@ const RetunDetails = () => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
 
             {/* LEFT SECTION */}
             <div className="space-y-6">
@@ -237,8 +238,8 @@ const RetunDetails = () => {
                       Return reason
                     </p>
 
-                    <p className="mt-2 text-sm font-semibold capitalize text-gray-800">
-                      {returnRequest.reason?.replaceAll("_", " ")}
+                    <p className="mt-2 whitespace-pre-wrap text-sm font-semibold capitalize text-gray-800">
+                      {returnReasonLabel(returnRequest.reason)}
                     </p>
                   </div>
 
@@ -368,7 +369,7 @@ const RetunDetails = () => {
                           </p>
 
                           {returnRequest.rejectionReason && (
-                            <p className="mt-1 text-xs leading-5 text-gray-500">
+                            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-gray-500">
                               {returnRequest.rejectionReason}
                             </p>
                           )}
@@ -480,10 +481,7 @@ const RetunDetails = () => {
                 </div>
 
                 <p className="mt-5 break-all font-mono text-sm font-semibold text-gray-800">
-                  #
-                  {typeof returnRequest.order === "object"
-                    ? returnRequest.order?._id?.slice(-8).toUpperCase()
-                    : returnRequest.order?.slice(-8).toUpperCase() || "N/A"}
+                  {returnOrderLabel(returnRequest.order)}
                 </p>
               </section>
             </div>

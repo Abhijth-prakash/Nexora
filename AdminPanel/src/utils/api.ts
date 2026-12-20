@@ -61,8 +61,8 @@ export const user_APi = {
 
 //category
 export const Categroy_APi = {
-  getCategories: async (page:number,search:string,filter:string): Promise<ApiResponse<GetCategoryResponse>> =>{
-    const response = await ClientApi.get<ApiResponse<GetCategoryResponse>>("/admin/category",{params:{page,search,filter}})
+  getCategories: async (page:number,search:string,filter:string,signal?: AbortSignal): Promise<ApiResponse<GetCategoryResponse>> =>{
+    const response = await ClientApi.get<ApiResponse<GetCategoryResponse>>("/admin/category",{signal,params:{page,search,filter}})
     return response.data
   },
   getCategory: async (id:string): Promise<ApiResponse<GetCategoryByidResponse>> =>{
@@ -162,11 +162,12 @@ getCoupons: async (
   page: number,
   limit: number,
   search: string,
-  filter: string
+  filter: string,
+  signal?: AbortSignal
 ): Promise<ApiResponse<GetCouponsResponse>> => {
   const response = await ClientApi.get<ApiResponse<GetCouponsResponse>>(
     `/admin/coupon`,
-    { params: { page, limit, search, filter } }
+    { signal, params: { page, limit, search, filter } }
   );
   return response.data;
 },
@@ -218,12 +219,13 @@ export const orderApi = {
   page: number,
   search: string,
   status: string,
-  payment: string
+  payment: string,
+  signal?: AbortSignal
 ): Promise<ApiResponse<getOrderResponse>> => {
   const response = await ClientApi.get<ApiResponse<getOrderResponse>>(
     `/admin/orders`,
     {
-      params: { page, limit: 5, search, status, payment },
+      signal, params: { page, limit: 5, search, status, payment },
     }
   );
   return response.data;
@@ -256,10 +258,10 @@ updateReturnStatus: async (
   return response.data;
 },
 
-getAllReturns: async (): Promise<ApiResponse<getAllreturnResponse>> => {
+getAllReturns: async (signal?: AbortSignal): Promise<ApiResponse<getAllreturnResponse>> => {
   const response = await ClientApi.get<
     ApiResponse<getAllreturnResponse>
-  >("/admin/returns");
+  >("/admin/returns", { signal });
 
   return response.data;
 },

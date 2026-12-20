@@ -72,6 +72,15 @@ export const subCategorySchema = z.object({
 export type subCategoryData = z.infer<typeof subCategorySchema>
 
 
+const money = (label: string) => z.number(`Enter a valid ${label.toLowerCase()}`)
+  .min(0, `${label} cannot be negative`)
+  .max(100000000, `${label} cannot exceed 100000000`)
+  .refine(value => /^\d+(?:\.\d{1,2})?$/.test(String(value)),
+    `${label} can have up to two decimal places`)
+
+const stock = z.number("Enter a valid stock quantity")
+  .int("Stock must be a whole number").min(0, "Stock cannot be negative").max(1000000)
+
 export const productSchema = z.object({
   sku: z.string().trim().max(64).optional(),
   name: z.string().trim().min(1, "Name is required"),
@@ -82,9 +91,9 @@ export const productSchema = z.object({
 
   brand: z.string().trim().min(1, "Brand is required"),
 
-  stock: z.coerce.number().min(0, "Stock cannot be negative"),
+  stock,
 
-  price: z.coerce.number().min(0, "Price cannot be negative"),
+  price: money("Price"),
 
   size: z.array(z.string()).optional(),
 
@@ -98,9 +107,9 @@ export const updateproductSchema = z.object({
   sku: z.string().trim().max(64).optional(),
   name: z.string().trim().min(1, "Product name is required"),
   description: z.string().trim().min(1, "Product description is required"),
-  price: z.coerce.number().min(0, "Price cannot be negative"),
+  price: money("Price"),
   size: z.array(z.string().trim()).default([]).optional(),
-  stock: z.coerce.number().min(0, "Stock cannot be negative"),
+  stock,
   color: z.string().trim().optional(),
   brand: z.string().trim().min(1, "Brand is required"),
   rating: z.coerce.number().min(0).max(5).default(0),
@@ -120,26 +129,17 @@ export const variantValidation = z.object({
     .trim()
     .min(1, "Price is required")
     .transform(Number)
-    .pipe(z.number("Price must be a number").min(0, "Price must be at least 0")),
+    .pipe(money("Price")),
 
   stock: z
     .string()
     .trim()
     .min(1, "Stock is required")
     .transform(Number)
-    .pipe(z.number("Stock must be a number").min(0, "Stock must be at least 0")),
+    .pipe(stock),
 
-  rating: z
-    .string()
-    .trim()
-    .min(1, "Rating is required")
-    .transform(Number)
-    .pipe(
-      z
-        .number("Rating must be a number")
-        .min(0, "Rating must be at least 0")
-        .max(5, "Rating cannot exceed 5")
-    ),
+  rating: z.string().trim().min(1, "Rating is required").transform(Number)
+    .pipe(z.number("Enter a valid rating").min(0).max(5)).optional(),
 });
 
 export type VariantFormData = z.output<typeof variantValidation>;
@@ -164,20 +164,9 @@ export const couponSchema = z
       message: "Discount type must be percentage or fixed",
     }),
 
-    discountValue: z.coerce
-      .number()
-      .positive("Discount value must be greater than 0"),
-
-    maxDiscount: z.coerce
-      .number()
-      .min(0, "Maximum discount cannot be negative")
-      .nullable()
-      .optional(),
-
-    minOrderAmount: z.coerce
-      .number()
-      .min(0, "Minimum order amount cannot be negative")
-      .default(0),
+    discountValue: money("Discount value").positive("Discount value must be greater than 0"),
+    maxDiscount: money("Maximum discount").nullable().optional(),
+    minOrderAmount: money("Minimum order amount").default(0),
 
     expiryDate: z.coerce.date({
       message: "A valid expiry date is required",
@@ -223,7 +212,7 @@ export const couponSchema = z
         code: "custom",
         path: ["maxDiscount"],
         message:
-          "maxDiscount is only applicable to percentage coupons",
+          "Maximum discount applies only to percentage coupons",
       });
     }
   });

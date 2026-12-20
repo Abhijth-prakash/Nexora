@@ -1,6 +1,8 @@
+import ListFeedback from "../../components/ListFeedback"
+import { useListRequest } from "../../utils/useListRequest"
 import type { BaseCoupon } from "../../utils/BaseType";
-import { ListSkeleton } from "../../loading/skeleton"
-import { useEffect, useState } from "react";
+import { ListSkeleton, Skeleton } from "../../loading/skeleton"
+import { useCallback, useState } from "react";
 import CouponForm from "./CouponForm";
 import {
   activeToggle,
@@ -15,7 +17,6 @@ import CouponDelete from "./CouponDelete";
 import { Link } from "react-router-dom";
 
 const Coupon = () => {
-  const [fetched, setFetched] = useState(false);
   const [form, setForm] = useState(false);
   const [filter, setFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -40,28 +41,18 @@ const Coupon = () => {
     totalPages,
     Coupons,
     totalCoupons,
+    summary,
     loading,
     error,
   } = useAppSelector((state) => state.couponData);
 
   const limit = 5;
-  const refresh = () => {
-    void dispatch(getCoupons({ page, limit, search, filter })).unwrap()
-      .catch(() => toast.error("Coupon saved. Refresh the list to see changes."));
-  };
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void dispatch(getCoupons({ page, search, filter, limit })).finally(() => setFetched(true));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [dispatch, page, search, filter]);
-
-  const activeCoupons =
-    Coupons?.filter((coupon) => coupon.isActive).length ?? 0;
-
-  const inactiveCoupons = (Coupons?.length ?? 0) - activeCoupons;
+  const load = useCallback(() => dispatch(getCoupons({ page, limit, search: search.trim(), filter })),
+    [dispatch, page, search, filter]);
+  const { waiting, refresh } = useListRequest(load, search ? 300 : 0);
+  const busy = waiting || loading;
+  const filtered = Boolean(search.trim() || filter);
+  const count = (value?: number) => busy ? <Skeleton width={60} height={32} /> : error ? "—" : value ?? "—";
 
   return (
     <div className="flex min-h-screen w-full bg-[#f8f9fc] text-slate-800">
@@ -106,9 +97,9 @@ const Coupon = () => {
             <p className="text-sm font-medium text-slate-500">
               Total Coupons
             </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-              {totalCoupons}
-            </p>
+            <div className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
+              {count(summary?.total)}
+            </div>
             <p className="mt-1 text-xs text-slate-400">
               Coupons in your store
             </p>
@@ -118,11 +109,11 @@ const Coupon = () => {
             <p className="text-sm font-medium text-slate-500">
               Active Coupons
             </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-emerald-600">
-              {activeCoupons}
-            </p>
+            <div className="mt-2 text-3xl font-bold tracking-tight text-emerald-600">
+              {count(summary?.active)}
+            </div>
             <p className="mt-1 text-xs text-slate-400">
-              Active on this page
+              Enabled across the store
             </p>
           </div>
 
@@ -130,11 +121,11 @@ const Coupon = () => {
             <p className="text-sm font-medium text-slate-500">
               Inactive Coupons
             </p>
-            <p className="mt-2 text-3xl font-bold tracking-tight text-slate-700">
-              {inactiveCoupons}
-            </p>
+            <div className="mt-2 text-3xl font-bold tracking-tight text-slate-700">
+              {count(summary && summary.total - summary.active)}
+            </div>
             <p className="mt-1 text-xs text-slate-400">
-              Inactive on this page
+              Disabled across the store
             </p>
           </div>
         </section>
@@ -217,7 +208,7 @@ const Coupon = () => {
           <div className="flex flex-col justify-between gap-2 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:px-6">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                All Coupons
+                {filtered ? "Matching coupons" : "All Coupons"}
               </h2>
               <p className="mt-1 text-sm text-slate-500">
                 Manage coupon details and availability.
@@ -226,7 +217,7 @@ const Coupon = () => {
 
             <div className="inline-flex w-fit items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-500">
               <span className="h-2 w-2 rounded-full bg-orange-500" />
-              {totalCoupons} coupons
+              {busy ? <Skeleton width={64} height={14} /> : !error && `${totalCoupons} coupons`}
             </div>
           </div>
 
@@ -243,15 +234,9 @@ const Coupon = () => {
             </div>
 
             <div className="flex min-h-[260px] flex-col">
-              {(!fetched || loading) && !Coupons?.length ? (
+              {busy ? (
                 <ListSkeleton label="Loading coupons" columns={{ count: 8, className: "xl:grid-cols-[1.5fr_1fr_1.2fr_1.3fr_0.6fr_0.9fr_0.8fr_1.2fr]" }} />
-              ) : error ? (
-                <div className="flex flex-1 items-center justify-center px-5 py-16 text-center">
-                  <p className="text-sm font-medium text-red-600">
-                    {error}
-                  </p>
-                </div>
-              ) : Coupons?.length ? (
+              ) : !error && Coupons?.length ? (
                 Coupons.map((coupon) => {
                   const expired =
                     new Date(coupon.expiryDate).getTime() < Date.now();
@@ -447,36 +432,14 @@ const Coupon = () => {
                   );
                 })
               ) : (
-                <div className="flex flex-1 flex-col items-center justify-center px-5 py-20 text-center">
-                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-7 w-7"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4V8z" />
-                      <path d="M13 7v10" />
-                    </svg>
-                  </div>
-
-                  <h3 className="text-base font-semibold text-slate-800">
-                    No coupons found
-                  </h3>
-
-                  <p className="mt-1 max-w-sm text-sm text-slate-500">
-                    Try changing your search or filter to see available coupons.
-                  </p>
-                </div>
+                <ListFeedback error={error} filtered={Boolean(search.trim() || filter)}
+                  retry={refresh} reset={() => { setSearch(""); setFilter(""); dispatch(resetCouponPage()); }} />
               )}
             </div>
           </div>
 
           {/* Pagination */}
-          <div className="border-t border-slate-100 bg-slate-50/60">
+          {!busy && !error && totalPages > 0 && (<div className="border-t border-slate-100 bg-slate-50/60">
             <div className="h-1 w-full bg-slate-100">
               <div
                 className="h-full bg-orange-500 transition-all duration-300"
@@ -549,7 +512,7 @@ const Coupon = () => {
                 </button>
               </div>
             </div>
-          </div>
+          </div>)}
         </section>
       </main>
     </div>

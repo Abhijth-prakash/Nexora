@@ -96,7 +96,7 @@ const ProductDetails = () => {
 
   if (!product || product._id !== id) {
     return (
-      <main className="min-h-screen bg-[#f8f9fb] px-4 py-6 sm:px-6 lg:px-8">
+      <main className="min-h-screen bg-[#f8f9fb] wrap-anywhere px-4 py-6 max-lg:pt-16 sm:px-6 lg:px-8">
         {loading || !error ? <DetailSkeleton label="Loading product details" layout="product" />
           : <p role="alert" className="rounded-xl bg-white p-6 text-red-700">{error}</p>}
       </main>
@@ -104,7 +104,7 @@ const ProductDetails = () => {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[#f8f9fb] px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+    <div className="min-h-screen w-full bg-[#f8f9fb] wrap-anywhere px-4 py-6 max-lg:pt-16 sm:px-6 lg:px-8">
       {remove && product._id && (
         <VarientDelete
           variantId={variantId}
@@ -230,7 +230,7 @@ const ProductDetails = () => {
                 <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                   Product Name
                 </p>
-                <p className="mt-2 break-words text-sm font-semibold text-gray-900">
+                <p className="mt-2 text-sm font-semibold text-gray-900">
                   {product.name}
                 </p>
               </div>
@@ -239,7 +239,7 @@ const ProductDetails = () => {
                 <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                   Brand
                 </p>
-                <p className="mt-2 break-words text-sm font-semibold text-gray-900">
+                <p className="mt-2 text-sm font-semibold text-gray-900">
                   {product.brand}
                 </p>
               </div>
@@ -248,7 +248,7 @@ const ProductDetails = () => {
                 <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                   Color
                 </p>
-                <p className="mt-2 break-words text-sm font-semibold capitalize text-gray-900">
+                <p className="mt-2 text-sm font-semibold capitalize text-gray-900">
                   {product.color || "—"}
                 </p>
               </div>
@@ -275,7 +275,7 @@ const ProductDetails = () => {
                 <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                   Category
                 </p>
-                <p className="mt-2 break-words text-sm font-semibold text-gray-900">
+                <p className="mt-2 text-sm font-semibold text-gray-900">
                   {product.category?.name ?? "—"}
                 </p>
               </div>
@@ -284,7 +284,7 @@ const ProductDetails = () => {
                 <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                   Subcategory
                 </p>
-                <p className="mt-2 break-words text-sm font-semibold text-gray-900">
+                <p className="mt-2 text-sm font-semibold text-gray-900">
                   {product.subCategory?.name ?? "—"}
                 </p>
               </div>
@@ -293,7 +293,7 @@ const ProductDetails = () => {
                 <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
                   Description
                 </p>
-                <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-gray-600">
+                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-gray-600">
                   {product.description}
                 </p>
               </div>
@@ -389,7 +389,7 @@ const ProductDetails = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {product.variants.map((variant, index) => (
                 <article
                   key={variant._id ?? index}
@@ -425,7 +425,7 @@ const ProductDetails = () => {
 
                   {/* Variant Details */}
                   <div className="space-y-4 p-4">
-                    <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="text-xs text-gray-400">
                           Variant price
@@ -451,7 +451,7 @@ const ProductDetails = () => {
                     <div className="grid grid-cols-2 gap-3">
                       <div className="min-w-0 rounded-lg bg-gray-50 p-3">
                         <p className="text-xs text-gray-400">Color</p>
-                        <p className="mt-1 break-words text-sm font-medium capitalize text-gray-800">
+                        <p className="mt-1 text-sm font-medium capitalize text-gray-800">
                           {variant.color || "—"}
                         </p>
                       </div>
@@ -459,7 +459,7 @@ const ProductDetails = () => {
                       {(variant.size?.length ?? 0) > 0 ? (
                         <div className="min-w-0 rounded-lg bg-gray-50 p-3">
                           <p className="text-xs text-gray-400">Size</p>
-                          <p className="mt-1 break-words text-sm font-medium text-gray-800">
+                          <p className="mt-1 text-sm font-medium text-gray-800">
                             {variant.size?.join(", ")}
                           </p>
                         </div>

@@ -1,5 +1,7 @@
+import ListFeedback from "../../components/ListFeedback"
+import { useListRequest } from "../../utils/useListRequest"
 import { TableRowsSkeleton } from "../../loading/skeleton"
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import ProductForm from "./ProductForm";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -17,7 +19,7 @@ const Product = () => {
   // Hooks
   const dispatch = useAppDispatch();
 
-  const { products, page, totalPages, lastQuery, loading, error } = useAppSelector(
+  const { products, page, totalPages, loading, error } = useAppSelector(
     (state) => state.productData
   );
   const { categories } = useAppSelector((state) => state.categoryData);
@@ -76,12 +78,11 @@ const Product = () => {
     dispatch(getallCategories());
   }, [dispatch]);
 
-  useEffect(() => {
-    const request = dispatch(getProducts({ page, search: search.trim(), sort, filter }));
-    return () => request.abort();
-  }, [dispatch, page, search, sort, filter]);
+  const load = useCallback(() => dispatch(getProducts({ page, search: search.trim(), sort, filter })),
+    [dispatch, page, search, sort, filter]);
+  const { waiting, refresh } = useListRequest(load);
+  const loadingProducts = waiting || loading;
 
-  const loadingProducts = loading || (!lastQuery && !error);
   const listItems = products?.map((item) => (
     <tr
       key={item._id}
@@ -358,42 +359,18 @@ const Product = () => {
                 <tbody aria-busy={loadingProducts}>
                   {loadingProducts && <TableRowsSkeleton columns={7} image />}
                   {!loadingProducts && !error && listItems}
-                  {!loadingProducts && error && <tr><td colSpan={7} role="alert" className="p-5">{error}</td></tr>}
-
-                  {!loadingProducts && !error && products?.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-5 py-16 text-center">
-                        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
-                          <svg
-                            viewBox="0 0 24 24"
-                            className="h-6 w-6"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <circle cx="11" cy="11" r="7" />
-                            <path d="m21 21-4.3-4.3" />
-                          </svg>
-                        </div>
-
-                        <p className="font-semibold text-slate-700">
-                          No products found
-                        </p>
-
-                        <p className="mt-1 text-sm text-slate-400">
-                          Try changing your search or category filter.
-                        </p>
-                      </td>
-                    </tr>
+                  {!loadingProducts && (error || !products.length) && (
+                    <tr><td colSpan={7}>
+                      <ListFeedback error={error} filtered={Boolean(search.trim() || filter)}
+                  retry={refresh} reset={() => { setSearch(""); setFilter(""); dispatch(resetProductPage()); }} />
+                    </td></tr>
                   )}
                 </tbody>
               </table>
             </div>
 
             {/* Pagination */}
-            <div className="flex flex-col justify-between gap-4 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
+            {!loadingProducts && !error && totalPages > 0 && (<div className="flex flex-col justify-between gap-4 border-t border-slate-100 bg-slate-50/60 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
               <p className="text-sm text-slate-500">
                 Page{" "}
                 <span className="font-bold text-slate-800">{page}</span>
@@ -447,7 +424,7 @@ const Product = () => {
                   </svg>
                 </button>
               </div>
-            </div>
+            </div>)}
           </section>
         </div>
       </main>

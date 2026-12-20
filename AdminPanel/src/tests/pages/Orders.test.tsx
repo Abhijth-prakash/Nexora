@@ -1,3 +1,4 @@
+import { Link, Route, Routes } from "react-router-dom"
 import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import Orders from "../../pages/order/Orders"
@@ -54,4 +55,31 @@ test("COD delivery requires collection confirmation and reloads the saved paymen
   await user.selectOptions(select, "delivered")
   expect(await screen.findByText("Paid", { selector: "span" })).toBeVisible()
   expect(api.mock.calls.map(([request]) => request.method)).toEqual(["get", "patch", "get"])
+})
+
+test("delivery alone cannot turn historical COD into a paid badge", async () => {
+  setup("delivered", [])
+  expect(await screen.findByText("Collection unconfirmed")).toBeVisible()
+  expect(screen.getByText("Cash on delivery")).toBeVisible()
+  expect(screen.queryByText("Paid", { selector: "span" })).toBeNull()
+})
+
+test("reopening the same order list refreshes a collection confirmed elsewhere", async () => {
+  const user = userEvent.setup()
+  let paid = false
+  mockApi((method, url) => {
+    if (url !== "/admin/orders") return unexpectedRequest(method, url)
+    return { data: { orders: [{ _id: "abc12345", items: [], paymentMethod: "cod", orderStatus: "delivered",
+      paymentStatus: paid ? "paid" : "cod", orderDate: "2026-12-01", totalAmount: 500 }],
+      currentPage: 1, totalPages: 1, totalOrders: 1, stats: {} } }
+  })
+  renderApp(<Routes>
+    <Route path="/" element={<><Orders /><Link to="/away">Leave</Link></>} />
+    <Route path="/away" element={<Link to="/">Reopen</Link>} />
+  </Routes>)
+  await screen.findByText("Collection unconfirmed")
+  await user.click(screen.getByText("Leave"))
+  paid = true
+  await user.click(screen.getByText("Reopen"))
+  expect(await screen.findByText("Paid", { selector: "span" })).toBeVisible()
 })

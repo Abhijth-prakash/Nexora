@@ -100,8 +100,13 @@ describe("admin category product counts", () => {
     await Category.insertMany(Array.from({ length: 9 }, (_, i) => ({ name: `Fixture empty ${i}` })));
     const page = await CategoryService.getcategories(1, "", "");
     expect(page.categories.length).toBe(8);
+    expect(page).toMatchObject({ globalTotal: 11, totalCategries: 11 });
+    const lastPage = await CategoryService.getcategories(2, "", "");
+    expect(lastPage.globalTotal).toBe(11);
+    expect(lastPage.categories).toHaveLength(3);
     expect(page.totalPages).toBe(2);
     const search = await CategoryService.getcategories(1, "Footwear", "notvisible");
+    expect(search).toMatchObject({ globalTotal: 11, totalCategries: 1 });
     expect(search.categories[0].productCount).toBe(25);
     expect((await CategoryService.getallcategories()).find(c => c.name === "Footwear").productCount).toBe(25);
     await expectCounts(categoryA, 25, { Sneakers: 22, Boots: 3 });

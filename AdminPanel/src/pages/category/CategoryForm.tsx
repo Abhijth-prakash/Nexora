@@ -1,12 +1,10 @@
-import { DetailSkeleton } from "../../loading/skeleton"
+import type { Basecategory } from "../../utils/BaseType"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { CategorySchema, type categoryData } from "../../utils/validation"
-import { useAppDispatch, useAppSelector } from "../../redux/hooks"
+import { useAppDispatch } from "../../redux/hooks"
 import {
     addCategory,
-    getCategories,
-    getCategory,
     updateCategory
 } from "../../redux/features/categorySlice"
 import { toast } from "react-toastify"
@@ -14,31 +12,16 @@ import { useEffect, useState } from "react"
 
 export type props = {
     onClose: () => void
+    category?: Basecategory
     editid: string
-    page: number
-    search: string
-    filter: string
+    onSaved: () => void
 }
 
-const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
+const CategoryForm = ({ onClose, editid, category, onSaved }: props) => {
     const dispatch = useAppDispatch()
-
-    const { categories, error } = useAppSelector(
-        state => state.categoryData
-    )
-
-    const category =
-        editid &&
-        categories.find(item => item._id === editid)
-
-    const [ready, setReady] = useState(false)
     const [image, setImage] = useState<File | null>(null)
     const [preview, setPreview] = useState<string>("")
     const [isSubmitting, setIsSubmitting] = useState(false)
-
-    useEffect(() => {
-        void dispatch(getCategories({ page, search, filter })).finally(() => setReady(true))
-    }, [])
 
     const {
         register,
@@ -119,8 +102,6 @@ const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
                 ).unwrap()
 
                 toast.success("Category updated successfully")
-                dispatch(getCategory(editid))
-                onClose()
 
             } else {
                 await dispatch(addCategory(buildFormData(data))).unwrap()
@@ -128,7 +109,7 @@ const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
                 toast.success("Category added successfully")
             }
 
-            dispatch(getCategories({ page, search, filter }))
+            onSaved()
             onClose()
 
         } catch (error) {
@@ -178,10 +159,9 @@ const CategoryForm = ({ onClose, editid, page, search, filter }: props) => {
                     </div>
 
                     {/* Form */}
-                    {editid && !category ? (
+                    {editid && category?._id !== editid ? (
                         <div className="p-6">
-                            {ready ? <p role="alert" className="text-red-700">{error || "Category unavailable."}</p>
-                                : <DetailSkeleton label="Loading category form" layout="form" />}
+                            <p role="alert" className="text-red-700">Category unavailable.</p>
                         </div>
                     ) : <form
                         onSubmit={handleSubmit(handleData)}

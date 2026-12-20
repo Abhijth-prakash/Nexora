@@ -1,9 +1,11 @@
+import { returnReasonLabel } from "../../utils/returnOrder";
+import { useListRequest } from "../../utils/useListRequest"
 import { DetailSkeleton } from "../../loading/skeleton"
-import { useEffect, useMemo, useCallback } from "react";
+import { useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import { getOrders } from "../../redux/features/orderSlice";
+import { getOrderDetail } from "../../redux/features/orderSlice";
 import type { Baseorder } from "../../utils/BaseType";
 import {
   Package,
@@ -74,7 +76,7 @@ const PAYMENT_STYLES: Record<
   Baseorder["paymentStatus"],
   { label: string; className: string; icon: ReactNode }
 > = {
-  cod: { label: "COD", className: "bg-amber-50 text-amber-700 ring-amber-100", icon: <CreditCard size={14} /> },
+  cod: { label: "Collection unconfirmed", className: "bg-amber-50 text-amber-700 ring-amber-100", icon: <CreditCard size={14} /> },
   paid: { label: "Paid", className: "bg-emerald-50 text-emerald-700 ring-emerald-100", icon: <CheckCircle2 size={14} /> },
   pending: { label: "Payment pending", className: "bg-amber-50 text-amber-700 ring-amber-100", icon: <Clock size={14} /> },
   failed: { label: "Failed", className: "bg-red-50 text-red-700 ring-red-100", icon: <XCircle size={14} /> },
@@ -150,7 +152,7 @@ const Panel = ({
     className={`rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6 ${className}`}
   >
     {title && (
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-gray-900">{title}</h2>
         {right}
       </div>
@@ -342,19 +344,12 @@ const Order = () => {
   const dispatch = useAppDispatch();
   const { id } = useParams();
 
-  const { orders, loading, error } = useAppSelector(
-    (state) => state.orderData
-  );
+  const { search } = useLocation();
+  const { detail: order, detailError: error } = useAppSelector(state => state.orderData);
+  const pending = new URLSearchParams(search).get("payment") === "pending";
+  const load = useCallback(() => dispatch(getOrderDetail({ id: id ?? "", pending })), [dispatch, id, pending]);
+  const { waiting: loading, refresh } = useListRequest(load);
 
-  const load = useCallback(() =>
-    dispatch(getOrders({ page: 1, search: id ?? "", status: "", payment: "" })), [dispatch, id]);
-
-  useEffect(() => {
-    const request = load();
-    return () => request.abort();
-  }, [load]);
-
-  const order = orders?.find((o) => o._id === id) as Baseorder | undefined;
   const timeline = useMemo(() => (order ? buildTimeline(order) : []), [order]);
 
   const renderBody = () => {
@@ -373,7 +368,7 @@ const Order = () => {
           </h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-gray-500">{error}</p>
           <button
-            onClick={load}
+            onClick={refresh}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gray-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#ff5a1f]"
           >
             <RefreshCw size={15} />
@@ -394,7 +389,7 @@ const Order = () => {
             This order doesn't exist or may have been removed.
           </p>
           <Link
-            to="/admin/orders"
+            to={{ pathname: "/admin/orders", search }}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gray-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#ff5a1f]"
           >
             <ArrowLeft size={15} />
@@ -429,7 +424,7 @@ const Order = () => {
         <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <Link
-              to="/admin/orders"
+              to={{ pathname: "/admin/orders", search }}
               className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 transition hover:text-[#ff5a1f]"
             >
               <ArrowLeft size={14} />
@@ -502,7 +497,7 @@ const Order = () => {
                         cancelled ? "bg-red-50/30" : ""
                       }`}
                     >
-                      <div className="flex gap-4 sm:gap-5">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
                         <div
                           className={`h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-50 sm:h-28 sm:w-28 ${
                             cancelled ? "opacity-60 grayscale" : ""
@@ -528,7 +523,7 @@ const Order = () => {
                                 {d.brand}
                               </p>
                             )}
-                            <h3 className="mt-0.5 line-clamp-2 text-sm font-bold text-gray-900 sm:text-base">
+                            <h3 className="mt-0.5 text-sm font-bold text-gray-900 sm:text-base">
                               {d.name}
                             </h3>
 
@@ -675,8 +670,8 @@ const Order = () => {
                         <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
                           Return reason
                         </p>
-                        <p className="mt-1.5 text-sm font-semibold capitalize text-gray-800">
-                          {returnRequest.reason.replaceAll("_", " ")}
+                        <p className="mt-1.5 whitespace-pre-wrap text-sm font-semibold capitalize text-gray-800">
+                          {returnReasonLabel(returnRequest.reason)}
                         </p>
                       </div>
                       <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5">
@@ -693,7 +688,7 @@ const Order = () => {
                     </div>
 
                     {returnRequest.description && (
-                      <p className="mb-5 rounded-xl bg-gray-50 px-4 py-3 text-xs leading-5 text-gray-600">
+                      <p className="mb-5 whitespace-pre-wrap rounded-xl bg-gray-50 px-4 py-3 text-xs leading-5 text-gray-600">
                         {returnRequest.description}
                       </p>
                     )}
@@ -796,7 +791,7 @@ const Order = () => {
                               })()}
                             </p>
                             {returnRequest.rejectionReason && (
-                              <p className="mt-1 text-xs leading-5 text-gray-500">
+                              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-gray-500">
                                 {returnRequest.rejectionReason}
                               </p>
                             )}
@@ -885,7 +880,7 @@ const Order = () => {
               </dl>
 
               {order.cancelRefund && order.cancelRefund.amount > 0 && (
-                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-xs">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-xs">
                   <span className="flex items-center gap-2 text-gray-500">
                     <Wallet size={14} />
                     Cancellation refund
@@ -908,7 +903,7 @@ const Order = () => {
               )}
 
               <div className="mt-5 space-y-3 rounded-xl bg-gray-50 p-4 text-xs">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-gray-500">
                     <CreditCard size={14} />
                     Method
@@ -919,31 +914,31 @@ const Order = () => {
                 </div>
 
                 {order.razorpayOrderId && (
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="flex items-center gap-2 text-gray-500">
                       <Hash size={14} />
                       Razorpay order
                     </span>
-                    <span className="truncate font-mono font-semibold text-gray-800">
+                    <span className="font-mono font-semibold text-gray-800">
                       {order.razorpayOrderId}
                     </span>
                   </div>
                 )}
 
                 {order.razorpay_payment_id && (
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="flex items-center gap-2 text-gray-500">
                       <Hash size={14} />
                       Payment ID
                     </span>
-                    <span className="truncate font-mono font-semibold text-gray-800">
+                    <span className="font-mono font-semibold text-gray-800">
                       {order.razorpay_payment_id}
                     </span>
                   </div>
                 )}
 
                 {isCod && (
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="flex items-center gap-2 text-gray-500">
                       <ShieldCheck size={14} />
                       Delivery OTP
@@ -975,11 +970,11 @@ const Order = () => {
                   <User size={20} />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-gray-900">
+                  <p className="text-sm font-semibold text-gray-900">
                     {user?.name || "Customer"}
                   </p>
                   {user?.email && (
-                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-gray-400">
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-400">
                       <Mail size={12} />
                       {user.email}
                     </p>
@@ -1036,7 +1031,7 @@ const Order = () => {
   return (
     <div className="flex min-h-screen bg-[#f8f8f8]">
 
-      <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12">
+      <main className="min-w-0 flex-1 wrap-anywhere px-4 py-6 sm:px-6 lg:px-8">
         <div className="w-full max-w-none">{renderBody()}</div>
       </main>
     </div>

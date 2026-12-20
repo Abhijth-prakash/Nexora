@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Image, Menu, MessageSquare, X } from "lucide-react"
-import { NavLink, useLocation, useNavigate } from "react-router-dom"
+import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom"
 import { useAppDispatch } from "../redux/hooks"
 import { toast } from "react-toastify"
 import { Logout } from "../redux/features/adminSlice"
@@ -18,6 +18,7 @@ const AdminSidebar = () => {
 
   const drawer = useRef<HTMLDialogElement>(null)
   const { key } = useLocation()
+  const inReturns = useMatch("/admin/orders/returns/*")
   useEffect(() => {
     drawer.current?.close()
   }, [key])
@@ -152,7 +153,6 @@ const AdminSidebar = () => {
           {/* PRODUCTS */}
           <NavLink
             to="/admin/products"
-            end
             className={navClass}
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
@@ -187,7 +187,7 @@ const AdminSidebar = () => {
           {/* ORDERS */}
           <NavLink
             to="/admin/orders"
-            end
+            end={Boolean(inReturns)}
             className={navClass}
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
@@ -222,7 +222,6 @@ const AdminSidebar = () => {
           {/* RETURNS */}
           <NavLink
             to="/admin/orders/returns"
-            end
             className={navClass}
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
@@ -257,7 +256,6 @@ const AdminSidebar = () => {
           {/* COUPONS */}
           <NavLink
             to="/admin/coupon"
-            end
             className={navClass}
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">
@@ -288,7 +286,6 @@ const AdminSidebar = () => {
           {/* CATEGORIES */}
           <NavLink
             to="/admin/category"
-            end
             className={navClass}
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white">

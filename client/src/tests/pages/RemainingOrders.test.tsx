@@ -1,6 +1,6 @@
 import { act, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom"
+import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom"
 import Order from "../../pages/orders/Order"
 import OrderSuccess from "../../components/OrderSuccess"
 import { PaymentRoutes } from "../../components/ProtectedRoutes"
@@ -90,3 +90,25 @@ test.each(["confirmed", "out_for_delivery", "cancelled", "delivered"])(
     else expect(invoice).not.toBeInTheDocument()
   },
 )
+
+test("reopening cached COD details checks for a confirmed collection", async () => {
+  const user = userEvent.setup()
+  let paid = false
+  mockApi((method, url) => {
+    if (url === "/auth/user") return { data: { user: { _id: "customer" } } }
+    if (url !== "/users/order") return unexpectedRequest(method, url)
+    return { data: { orders: [{ ...order, paymentMethod: "cod", paymentStatus: paid ? "paid" : "cod",
+      orderStatus: paid ? "delivered" : "out_for_delivery" }], totalPages: 1, currentPage: 1, totalOrders: 1 } }
+  })
+  const path = "/users/orders/" + order._id
+  renderApp(<Routes>
+    <Route path="/users/orders/:orderId" element={<><Order /><Link to="/away">Leave</Link></>} />
+    <Route path="/away" element={<Link to={path}>Reopen</Link>} />
+  </Routes>, { initialEntries: [path] })
+  await screen.findAllByText("Collection unconfirmed")
+  await user.click(screen.getByText("Leave"))
+  paid = true
+  await user.click(screen.getByText("Reopen"))
+  expect((await screen.findAllByText("Paid")).length).toBeGreaterThan(0)
+  expect(screen.queryByText("Collection unconfirmed")).toBeNull()
+})

@@ -13,6 +13,7 @@ export type CouponType = {
   Coupons :BaseCoupon[]
   page:number
   totalPages:number,
+  summary?: { total: number; active: number }
   totalCoupons:number
   Coupon:BaseCoupon |null
 };
@@ -67,14 +68,15 @@ export const getCoupons = createAsyncThunk(
       search: string;
       filter: string;
     },
-    { rejectWithValue }
+    { rejectWithValue, signal }
   ) => {
     try {
       const response = await Coupon_Api.getCoupons(
         page,
         limit,
         search,
-        filter
+        filter,
+        signal
       );
 
       return response.data
@@ -244,6 +246,7 @@ const CouponSlice = createSlice({
         state.Coupons=action.payload.coupons
         state.totalPages = action.payload.totalPages
         state.page = Math.min(state.page, Math.max(1, state.totalPages))
+        state.summary = action.payload.summary
         state.totalCoupons = action.payload.totalCoupons
       })
 
@@ -252,10 +255,11 @@ const CouponSlice = createSlice({
         if (state.listRequestId !== action.meta.requestId) return;
         state.listRequestId = undefined;
         state.loading = false;
+        if (action.meta.aborted) return;
         state.error =
           (action.payload as string) ||
           action.error.message ||
-          "Failed to add coupon. Please try again.";
+          "Failed to load coupons. Please try again.";
       })
 
       //activetoggle

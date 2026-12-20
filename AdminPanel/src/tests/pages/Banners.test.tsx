@@ -44,6 +44,6 @@ test("shows a banner load error and lets the admin retry", async () => {
   renderApp(<Banners />)
   expect(await screen.findByText("Banners unavailable")).toBeVisible()
   await userEvent.setup().click(screen.getByRole("button", { name: /try again|retry/i }))
-  expect(await screen.findByText("No banners found")).toBeVisible()
+  expect(await screen.findByText("No records available.")).toBeVisible()
   expect(attempts).toBe(2)
 })

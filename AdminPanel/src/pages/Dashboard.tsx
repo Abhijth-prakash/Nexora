@@ -13,7 +13,7 @@ const STATUS_META: Record<OrderStatus, { label: string; badge: string; bar: stri
   delivered: { label: "Delivered", badge: "bg-green-50 text-green-600", bar: "bg-green-500" },
   cancelled: { label: "Cancelled", badge: "bg-red-50 text-red-500", bar: "bg-red-400" },
   return_requested: { label: "Return Requested", badge: "bg-purple-50 text-purple-600", bar: "bg-purple-500" },
-  returned: { label: "Returned", badge: "bg-gray-100 text-gray-600", bar: "bg-gray-400" },
+  returned: { label: "Returned orders", badge: "bg-gray-100 text-gray-600", bar: "bg-gray-400" },
 }
 
 const timeAgo = (iso?: string) => {
@@ -158,7 +158,7 @@ const Dashboard = () => {
           <StatCard
             label="Orders"
             value={totalOrders.toLocaleString("en-IN")}
-            sub={`${data?.statuses.confirmed ?? 0} to ship · ${data?.statuses.return_requested ?? 0} return requests`}
+            sub={`${data?.statuses.confirmed ?? 0} to ship · ${data?.returnRequests.total ?? 0} return requests · ${data?.returnRequests.completed ?? 0} completed`}
             loading={loading}
             tint="bg-purple-50 text-purple-600"
             icon={

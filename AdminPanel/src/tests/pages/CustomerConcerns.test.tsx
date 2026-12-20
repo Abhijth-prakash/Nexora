@@ -65,7 +65,7 @@ test("requests server pages, debounces search, applies filters and renders an em
   await user.selectOptions(screen.getByLabelText("Read state"), "unread")
   expect(await screen.findByText("First customer")).toBeVisible()
   await user.type(screen.getByLabelText("Search concerns"), "order")
-  expect(await screen.findByText("No concerns found.")).toBeVisible()
+  expect(await screen.findByText("No matching results.")).toBeVisible()
   expect(api.mock.calls.at(-1)?.[0].params).toMatchObject({ page: 1, search: "order", read: "unread" })
   expect(api.mock.calls.filter(([request]) => request.params.search)).toHaveLength(1)
 })
@@ -80,7 +80,7 @@ test("displays a list failure and recovers on retry", async () => {
   renderApp(<CustomerConcerns />)
   expect(await screen.findByRole("alert")).toHaveTextContent("Concerns temporarily unavailable")
   await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }))
-  expect(await screen.findByText("No concerns found.")).toBeVisible()
+  expect(await screen.findByText("No records available.")).toBeVisible()
 })
 
 test("validates a reply, disables duplicate sends, and returns to details after acceptance", async () => {

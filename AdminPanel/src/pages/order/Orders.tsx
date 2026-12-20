@@ -1,10 +1,11 @@
-import { TableRowsSkeleton } from "../../loading/skeleton"
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import ListFeedback from "../../components/ListFeedback"
+import { useListRequest } from "../../utils/useListRequest"
+import { Skeleton, TableRowsSkeleton } from "../../loading/skeleton"
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
   getOrders,
-  setPage,
   updateOrderStatus,
 } from "../../redux/features/orderSlice";
 import type { Baseorder } from "../../utils/BaseType";
@@ -86,7 +87,7 @@ const paymentBadge = (paymentStatus: PaymentStatus) => {
     case "paid":
       return { label: "Paid", cls: "bg-emerald-50 text-emerald-600" };
     case "cod":
-      return { label: "COD", cls: "bg-amber-50 text-amber-600" };
+      return { label: "Collection unconfirmed", cls: "bg-amber-50 text-amber-600" };
     case "failed":
       return { label: "Failed", cls: "bg-red-50 text-red-600" };
     case "refunded":
@@ -100,7 +101,7 @@ const paymentBadge = (paymentStatus: PaymentStatus) => {
 
 const paymentFilterLabel = (s: string) =>
   s === "cod"
-    ? "COD"
+    ? "COD collection unconfirmed"
     : s === "partially_refunded"
     ? "Partially refunded"
     : s.charAt(0).toUpperCase() + s.slice(1);
@@ -117,49 +118,42 @@ const formatPrice = (n: number) => `₹${(n ?? 0).toLocaleString("en-IN")}`;
 const Orders = () => {
   const dispatch = useAppDispatch();
 
-  const { orders, loading, error, page, pages, totalOrders, stats, lastQuery } =
+  const { orders, loading, error, pages, totalOrders, stats } =
     useAppSelector((state) => state.orderData);
-
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [payment, setPayment] = useState("");
+  const [params, setParams] = useSearchParams();
+  const search = params.get("search") ?? "";
+  const status = params.get("status") ?? "";
+  const payment = params.get("payment") ?? "";
+  const requestedPage = Number(params.get("page"));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 10000 ? requestedPage : 1;
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  // Fetch from the backend whenever page / search / filters change (debounced)
+  const changeQuery = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    for (const [key, value] of Object.entries(changes)) {
+      if (value && !(key === "page" && value === "1")) next.set(key, value);
+      else next.delete(key);
+    }
+    setParams(next, { replace: true });
+  };
+  const onSearchChange = (search: string) => changeQuery({ search });
+  const onStatusChange = (status: string) => changeQuery({ status });
+  const onPaymentChange = (payment: string) => changeQuery({ payment });
+  const goToPage = (page: number) => changeQuery({ page: String(page) });
+
+  const load = useCallback(() => dispatch(getOrders({ page, search: search.trim(), status, payment })),
+    [dispatch, page, search, status, payment]);
+  const { waiting, refresh } = useListRequest(load, search ? 300 : 0);
+  const lastPage = Math.max(1, pages ?? 1);
+  const outOfRange = !waiting && !loading && !error && page > lastPage;
   useEffect(() => {
-    const sameQuery =
-      lastQuery?.page === page &&
-      lastQuery?.search === search &&
-      lastQuery?.status === status &&
-      lastQuery?.payment === payment;
-
-    if (sameQuery) return;
-
-    const timer = setTimeout(() => {
-      dispatch(getOrders({ page, search, status, payment }));
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [dispatch, page, search, status, payment, lastQuery]);
-
-  // Any change to search / filters goes back to page 1
-  const onSearchChange = (value: string) => {
-    setSearch(value);
-    dispatch(setPage(1));
-  };
-
-  const onStatusChange = (value: string) => {
-    setStatus(value);
-    dispatch(setPage(1));
-  };
-
-  const onPaymentChange = (value: string) => {
-    setPayment(value);
-    dispatch(setPage(1));
-  };
-
-  const refresh = () =>
-    dispatch(getOrders({ page, search, status, payment }));
+    if (outOfRange) {
+      const next = new URLSearchParams(params);
+      next.set("page", String(lastPage));
+      setParams(next, { replace: true });
+    }
+  }, [outOfRange, lastPage, params, setParams]);
 
   // send the new status to the backend, wait for it, toast, then refresh
   const handleStatusChange = async (order: Baseorder, value: string) => {
@@ -181,16 +175,16 @@ const Orders = () => {
         typeof err === "string" ? err : "Failed to update order status"
       );
     } finally {
-      await refresh();
+      refresh();
       setUpdatingId(null);
     }
   };
 
   const totalPages = pages ?? 1;
-  const initialLoading = loading || (!lastQuery && !error);
-  const list = (orders || []) as Baseorder[];
+  const initialLoading = waiting || loading || outOfRange;
+  const list = initialLoading || error ? [] : orders;
   const from = totalOrders === 0 ? 0 : (page - 1) * PAGE_LIMIT + 1;
-  const to = Math.min(page * PAGE_LIMIT, totalOrders);
+  const to = Math.min((page - 1) * PAGE_LIMIT + list.length, totalOrders);
 
   const pageNumbers = useMemo(() => {
     const nums: number[] = [];
@@ -210,7 +204,7 @@ const Orders = () => {
   const selectBase =
     "h-12 w-full cursor-pointer appearance-none rounded-xl border border-gray-200 bg-white pl-4 pr-10 text-sm font-semibold text-gray-900 outline-none transition focus:border-[#ff5a1f]";
 
-  const hasFilters = Boolean(search || status || payment);
+  const hasFilters = Boolean(search.trim() || status || payment);
 
   return (
     <div className="flex min-h-screen bg-white">
@@ -223,16 +217,16 @@ const Orders = () => {
               Order Management
             </h1>
             <p className="mt-1.5 text-sm text-[#8a7568]">
-              View, track and manage all customer orders.
+              Summary counts exclude pending payments and ignore list filters.
             </p>
           </div>
 
           <button
             onClick={refresh}
-            disabled={loading}
+            disabled={initialLoading}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 text-xs font-semibold text-gray-700 transition hover:border-[#ff5a1f] hover:text-[#ff5a1f] disabled:opacity-50"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            <RefreshCw size={14} className={initialLoading ? "animate-spin" : ""} />
             Refresh
           </button>
         </div>
@@ -245,9 +239,9 @@ const Orders = () => {
               className="rounded-2xl border border-gray-200 bg-white px-5 py-4"
             >
               <p className="text-xs text-[#8a7568]">{card.label}</p>
-              <p className="mt-1 text-3xl font-extrabold tracking-tight text-black">
-                {card.value.toLocaleString("en-IN")}
-              </p>
+              <div className="mt-1 text-3xl font-extrabold tracking-tight text-black">
+                {initialLoading ? <Skeleton width={60} height={32} /> : error ? "—" : card.value.toLocaleString("en-IN")}
+              </div>
             </div>
           ))}
         </div>
@@ -310,38 +304,19 @@ const Orders = () => {
         {/* TABLE CARD */}
         <div className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6">
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-lg font-extrabold text-black">All Orders</h2>
+            <h2 className="text-lg font-extrabold text-black">{hasFilters ? "Matching orders" : "All Orders"}</h2>
             <p className="text-xs text-[#8a7568]">
-              {totalOrders.toLocaleString("en-IN")} orders
+              {!initialLoading && !error && `${totalOrders.toLocaleString("en-IN")} orders`}
             </p>
           </div>
 
 
-          {!loading && error && (
-            <div className="py-16 text-center">
-              <p className="text-sm font-semibold text-gray-800">
-                Couldn't load orders
-              </p>
-              <p className="mt-1 text-xs text-gray-400">{error}</p>
-              <button
-                onClick={refresh}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gray-900 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#ff5a1f]"
-              >
-                <RefreshCw size={14} />
-                Try again
-              </button>
-            </div>
+          {!initialLoading && (
+            <ListFeedback error={error} filtered={hasFilters} retry={refresh}
+              reset={() => setParams({}, { replace: true })} />
           )}
 
-          {!initialLoading && !error && list.length === 0 && (
-            <div className="py-20 text-center text-sm text-gray-400">
-              {hasFilters
-                ? "No orders match your search or filters."
-                : "No orders found."}
-            </div>
-          )}
-
-          {((initialLoading && !list.length) || (!error && list.length > 0)) && (
+          {(initialLoading || list.length > 0) && (
             <>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[920px] text-left">
@@ -358,8 +333,8 @@ const Orders = () => {
                     </tr>
                   </thead>
 
-                  <tbody aria-busy={initialLoading && !list.length}>
-                  {initialLoading && !list.length && <TableRowsSkeleton columns={8} />}
+                  <tbody aria-busy={initialLoading}>
+                  {initialLoading && <TableRowsSkeleton columns={8} />}
                     {list.map((order) => {
                       const badge = paymentBadge(order.paymentStatus);
                       const orderStatus = order.orderStatus;
@@ -509,7 +484,7 @@ const Orders = () => {
 
                           <td className="px-3 py-5">
                             <Link
-                              to={`/admin/orders/${order._id}`}
+                              to={{ pathname: `/admin/orders/${order._id}`, search: params.toString() }}
                               className="inline-flex h-9 items-center rounded-lg border border-orange-100 bg-[#fff5f0] px-3.5 text-xs font-bold text-[#ff5a1f] transition hover:bg-[#ff5a1f] hover:text-white"
                             >
                               View
@@ -523,7 +498,7 @@ const Orders = () => {
               </div>
 
               {/* PAGINATION */}
-              <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+              {!initialLoading && (<div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <p className="text-[11px] text-[#8a7568]">
                   Showing {from}–{to} of {totalOrders.toLocaleString("en-IN")}{" "}
                   orders
@@ -531,7 +506,7 @@ const Orders = () => {
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => dispatch(setPage(page - 1))}
+                    onClick={() => goToPage(page - 1)}
                     disabled={page === 1 || loading}
                     className="flex h-9 items-center gap-1 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 transition hover:border-[#ff5a1f] disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -542,8 +517,8 @@ const Orders = () => {
                   {pageNumbers.map((n) => (
                     <button
                       key={n}
-                      onClick={() => dispatch(setPage(n))}
-                      disabled={loading}
+                      onClick={() => goToPage(n)}
+                      disabled={initialLoading}
                       className={`h-9 w-9 rounded-lg text-xs font-bold transition ${
                         n === page
                           ? "bg-[#ff6b47] text-white"
@@ -555,7 +530,7 @@ const Orders = () => {
                   ))}
 
                   <button
-                    onClick={() => dispatch(setPage(page + 1))}
+                    onClick={() => goToPage(page + 1)}
                     disabled={pages === null || page === pages || loading}
                     className="flex h-9 items-center gap-1 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 transition hover:border-[#ff5a1f] disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -563,7 +538,7 @@ const Orders = () => {
                     <ChevronRight size={14} />
                   </button>
                 </div>
-              </div>
+              </div>)}
             </>
           )}
         </div>

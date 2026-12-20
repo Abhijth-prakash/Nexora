@@ -1,13 +1,15 @@
-import { TableRowsSkeleton } from "../../loading/skeleton"
+import ListFeedback from "../../components/ListFeedback"
+import { useListRequest } from "../../utils/useListRequest"
+import { returnIdLabel, returnOrderId, returnOrderLabel, returnReasonLabel } from "../../utils/returnOrder";
+import { Skeleton, TableRowsSkeleton } from "../../loading/skeleton"
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { getAllReturns, updateReturnStatus } from "../../redux/features/orderSlice";
 import {
   Search,
   ChevronDown,
-  RotateCcw,
   Clock,
   CheckCircle2,
   Wallet,
@@ -54,35 +56,15 @@ const OrderReturns = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  const { returns = [] } = useAppSelector(
+  const { returns = [], error } = useAppSelector(
     (state) => state.orderData
   );
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [loading, setLoading] = useState(true);
+  const load = useCallback(() => dispatch(getAllReturns()), [dispatch]);
+  const { waiting: loading, refresh } = useListRequest(load);
   const [returnUpdatingId, setReturnUpdatingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchReturns = async () => {
-      setLoading(true);
-
-      try {
-        await dispatch(getAllReturns()).unwrap();
-      } catch (error) {
-        toast.error(
-          typeof error === "string"
-            ? error
-            : "Failed to fetch return requests"
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchReturns();
-  }, [dispatch]);
-
 
   const handleReturnStatusChange = async (
     returnId: string,
@@ -117,7 +99,7 @@ const OrderReturns = () => {
       ).unwrap();
 
       toast.success(`Return status updated to ${newStatus.replaceAll("_", " ")}`);
-      await dispatch(getAllReturns()).unwrap();
+      refresh();
     } catch (error) {
       toast.error(
         typeof error === "string" ? error : "Failed to update return status"
@@ -142,18 +124,16 @@ const OrderReturns = () => {
     "Unknown";
 
   const filteredReturns = useMemo(() => {
+    if (loading || error) return [];
     return returns.filter((item: any) => {
-      const orderId =
-        typeof item.order === "object"
-          ? item.order?._id
-          : item.order;
+      const orderId = returnOrderId(item.order);
 
       const customer =
         typeof item.user === "object"
           ? item.user?.name
           : "";
 
-      const searchValue = search.toLowerCase();
+      const searchValue = search.trim().replace(/^#/, "").toLowerCase();
 
       const matchesSearch =
         orderId?.toLowerCase().includes(searchValue) ||
@@ -165,7 +145,7 @@ const OrderReturns = () => {
 
       return matchesSearch && matchesStatus;
     });
-  }, [returns, search, status]);
+  }, [returns, search, status, loading, error]);
 
   const totalReturns = returns.length;
 
@@ -188,9 +168,9 @@ const OrderReturns = () => {
 
   const statCards = [
     {
-      label: "Total Returns",
+      label: "Total return requests",
       value: totalReturns,
-      description: "All requests",
+      description: "All time",
       icon: Package,
       iconStyle: "bg-gray-100 text-gray-700",
     },
@@ -211,7 +191,7 @@ const OrderReturns = () => {
     {
       label: "Completed Returns",
       value: completedReturns,
-      description: "Processed returns",
+      description: "Received or refunded",
       icon: Wallet,
       iconStyle: "bg-emerald-50 text-emerald-600",
     },
@@ -256,9 +236,9 @@ const OrderReturns = () => {
                   </span>
                 </div>
 
-                <p className="mt-3 text-3xl font-extrabold tracking-tight text-black">
-                  {card.value.toLocaleString("en-IN")}
-                </p>
+                <div className="mt-3 text-3xl font-extrabold tracking-tight text-black">
+                  {loading ? <Skeleton width={60} height={32} /> : error ? "—" : card.value.toLocaleString("en-IN")}
+                </div>
 
                 <p className="mt-1 text-sm text-[#8a7568]">
                   {card.label}
@@ -316,7 +296,7 @@ const OrderReturns = () => {
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-black">
-                All Return Requests
+                {search.trim() || status ? "Matching return requests" : "All Return Requests"}
               </h2>
 
               <p className="mt-1 text-xs text-[#8a7568]">
@@ -325,27 +305,13 @@ const OrderReturns = () => {
             </div>
 
             <p className="text-xs text-[#8a7568]">
-              {filteredReturns.length.toLocaleString("en-IN")} requests
+              {!loading && !error && `${filteredReturns.length.toLocaleString("en-IN")} requests`}
             </p>
           </div>
 
-          {/* LOADING */}
-
-          {/* EMPTY STATE */}
-          {!loading && filteredReturns.length === 0 && (
-            <div className="py-20 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-orange-50">
-                <RotateCcw size={22} className="text-[#ff5a1f]" />
-              </div>
-
-              <p className="mt-4 text-sm font-semibold text-gray-800">
-                No return requests found
-              </p>
-
-              <p className="mt-1 text-xs text-gray-400">
-                Try changing your search or status filter.
-              </p>
-            </div>
+          {!loading && !filteredReturns.length && (
+            <ListFeedback error={error} filtered={Boolean(search.trim() || status)} retry={refresh}
+              reset={() => { setSearch(""); setStatus(""); }} />
           )}
 
           {/* RETURNS TABLE */}
@@ -383,11 +349,6 @@ const OrderReturns = () => {
                 <tbody aria-busy={loading && !filteredReturns.length}>
                   {loading && !filteredReturns.length && <TableRowsSkeleton columns={7} />}
                   {filteredReturns.map((item: any) => {
-                    const order =
-                      typeof item.order === "object"
-                        ? item.order
-                        : null;
-
                     const user =
                       typeof item.user === "object"
                         ? item.user
@@ -416,11 +377,11 @@ const OrderReturns = () => {
                         {/* RETURN / ORDER */}
                         <td className="px-5 py-5">
                           <p className="text-sm font-extrabold text-black">
-                            #{order?._id?.slice(-8).toUpperCase() || "N/A"}
+                            {returnOrderLabel(item.order)}
                           </p>
 
                           <p className="mt-1 text-xs text-[#8a7568]">
-                            Return ID: {item._id?.slice(-8) || "N/A"}
+                            Return ID: {returnIdLabel(item._id)}
                           </p>
                         </td>
 
@@ -444,15 +405,13 @@ const OrderReturns = () => {
                         </td>
 
                         {/* REASON */}
-                        <td className="px-3 py-5">
-                          <p className="max-w-[160px] truncate text-sm font-medium text-gray-700">
-                            {item.reason ||
-                              item.reasonForreturning ||
-                              "N/A"}
+                        <td className="min-w-44 px-3 py-5">
+                          <p className="max-w-60 whitespace-pre-wrap wrap-anywhere text-sm font-medium text-gray-700">
+                            {returnReasonLabel(item.reason || item.reasonForreturning)}
                           </p>
 
                           {item.description && (
-                            <p className="mt-1 max-w-[160px] truncate text-xs text-gray-400">
+                            <p className="mt-1 max-w-60 whitespace-pre-wrap wrap-anywhere text-xs text-gray-400">
                               {item.description}
                             </p>
                           )}

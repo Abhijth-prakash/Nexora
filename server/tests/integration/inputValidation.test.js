@@ -29,7 +29,7 @@ const escapeRegex = require("../../utils/escapeRegex");
 const schemas = require("../../utils/requestValidation");
 const {
   AddressValidation, Idvalidation, couponValidation, updateCouponValidation,
-  loginValidate, resetPassValidation,
+  loginValidate, resetPassValidation, VariantValidation,
 } = require("../../utils/validation");
 
 const id = "000000000000000000000001";
@@ -99,7 +99,10 @@ test("validates coupons, payment IDs, OTP strings and return status fields", () 
     expiryDate: new Date(Date.now() + 86400000).toISOString(),
   };
   expect(validate(couponValidation, coupon).code).toBe("SPRING");
-  invalid(couponValidation, { ...coupon, discountValue: 101 });
+  for (const discountValue of [101, -1, 0, 1.234, "NaN"]) {
+    invalid(couponValidation, { ...coupon, discountValue });
+    if (discountValue !== 101) invalid(updateCouponValidation, { discountValue });
+  }
   invalid(couponValidation, { ...coupon, expiryDate: "2020-01-01" });
   invalid(couponValidation, { ...coupon, discountType: "fixed", maxDiscount: 10 });
   expect(validate(updateCouponValidation, { isActive: false })).toEqual({ isActive: false });
@@ -236,4 +239,11 @@ test("returns HTTP 400 before calling services for malformed HTTP inputs", async
   expect((await summary.json()).data.quantity).toBe(2);
   const bodySummary = await post("/summary", { isBuyNow: true, buyNowItem: { productId: id, size: null } });
   expect((await bodySummary.json()).data.quantity).toBe(1);
+});
+
+test("variant prices use product precision and do not require a review rating", () => {
+  const input = { color: "blue", stock: "2", price: "10.01" };
+  expect(validate(VariantValidation, input)).toMatchObject({ price: 10.01, stock: 2, rating: 0 });
+  invalid(VariantValidation, { ...input, price: "12.345" });
+  invalid(VariantValidation, { ...input, rating: 6 });
 });

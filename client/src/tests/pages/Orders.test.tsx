@@ -41,7 +41,7 @@ test("debounces searches by displayed reference and restores the unfiltered list
   ])
 })
 
-test.each([["out_for_delivery", "cod", "Cash on delivery"], ["delivered", "paid", "Paid"]])(
+test.each([["out_for_delivery", "cod", "Collection unconfirmed"], ["delivered", "cod", "Collection unconfirmed"], ["delivered", "paid", "Paid"]])(
   "My Orders shows server payment status for a %s COD order", async (orderStatus, paymentStatus, label) => {
     mockApi((method, url) => {
       if (url === "/auth/user") return { data: { user: { _id: "user" } } }
@@ -53,5 +53,6 @@ test.each([["out_for_delivery", "cod", "Cash on delivery"], ["delivered", "paid"
     })
     renderApp(<Orders />)
     expect(await screen.findByText(label)).toBeVisible()
+    expect(screen.getByText("Cash on delivery")).toBeVisible()
   },
 )

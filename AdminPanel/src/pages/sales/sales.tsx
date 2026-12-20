@@ -338,6 +338,9 @@ const Sales = () => {
                 <h2 className="mb-4 text-sm font-extrabold text-black">
                   Order health
                 </h2>
+                <p className="mb-4 text-xs text-gray-600">
+                  {data.returnRequests.total} return requests filed in this period · {data.returnRequests.completed} completed
+                </p>
 
                 <div className="space-y-4">
                   {[
@@ -354,7 +357,7 @@ const Sales = () => {
                       bar: "bg-red-500",
                     },
                     {
-                      label: "Returns",
+                      label: "Returned orders",
                       pct: rates.returnedPct,
                       count: rates.returned,
                       bar: "bg-amber-500",

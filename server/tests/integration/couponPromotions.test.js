@@ -92,3 +92,19 @@ test("global and individual limits persist independently through admin edits", a
   }
   expect(await Coupon.findById(coupon.id)).toMatchObject({ usageLimit: null, perUserLimit: 4 });
 });
+
+test("admin coupon summary ignores pagination and search while totals count matches", async () => {
+  const admin = await Admin.create({ name: "Coupon admin", email: "counts@example.com", password: "fixture-password" });
+  const cookie = "adminToken=" + generateAdminToken({ id: admin.id });
+  await Coupon.insertMany(Array.from({ length: 8 }, (_, i) => ({
+    ...attributes, code: "SALE" + i, startDate: future(-60000), isActive: i < 6, expiryDate: future(60000),
+  })));
+  const list = async query => (await request(app).get("/api/admin/coupon")
+    .set("Cookie", cookie).query({ limit: 5, ...query }).expect(200)).body.data;
+  const summary = { total: 8, active: 6 };
+  const second = await list({ page: 2, filter: "active" });
+  expect(second).toMatchObject({ totalCoupons: 6, totalPages: 2, summary });
+  expect(second.coupons).toHaveLength(1);
+  expect(await list({ search: "SALE7" })).toMatchObject({ totalCoupons: 1, summary });
+  expect(await list({ search: "missing" })).toMatchObject({ coupons: [], totalCoupons: 0, summary });
+});

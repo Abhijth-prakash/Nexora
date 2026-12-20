@@ -218,7 +218,7 @@ export type BaseAddress = {
 export type BaseReturn = {
   _id: string;
 
-  order: string | Baseorder;
+  order: string | Baseorder | null;
   user: string | BaseUser;
 
   reason:

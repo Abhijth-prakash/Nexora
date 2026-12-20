@@ -1,5 +1,4 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import type { PayloadAction } from "@reduxjs/toolkit";
 import axios from "axios";
 import { orderApi } from "../../utils/api";
 import type { Baseorder, BaseReturn } from "../../utils/BaseType";
@@ -28,6 +27,9 @@ export type OrderState = {
     stats: OrderStats
     lastQuery: OrderQuery | null
     requestId?: string
+    detail?: Baseorder
+    detailRequestId?: string
+    detailError?: string
     returns:BaseReturn[]
 }
 
@@ -49,10 +51,10 @@ const initialState: OrderState = {
 export const getOrders = createAsyncThunk(
   "admin/getorders",
 
-  async ({page,search,status,payment}:{page:number,search:string,status:string,payment:string}, { rejectWithValue }) => {
+  async ({ page, search, status, payment }: OrderQuery, { rejectWithValue, signal }) => {
     try {
 
-      const response = await orderApi.getOrders(page,search,status,payment)
+      const response = await orderApi.getOrders(page,search,status,payment,signal)
       return response.data
 
     } catch (error) {
@@ -71,6 +73,21 @@ export const getOrders = createAsyncThunk(
   }
 )
 
+
+// The API supports ID search. Keep this lookup independent of list pagination and stats.
+export const getOrderDetail = createAsyncThunk(
+  "admin/getOrderDetail",
+  async ({ id, pending }: { id: string; pending: boolean }, { signal, rejectWithValue }) => {
+    try {
+      // The default listing excludes pending payments.
+      const response = await orderApi.getOrders(1, id, "", pending ? "pending" : "", signal)
+      return response.data.orders.find(order => order._id === id)
+    } catch (error) {
+      const message = axios.isAxiosError(error) && error.response?.data?.error?.message
+      return rejectWithValue(message || "Failed to fetch order details. Please try again.")
+    }
+  }
+)
 
 // ================= UPDATE ORDER STATUS =================
 
@@ -145,9 +162,9 @@ export const updateReturnStatus = createAsyncThunk(
 
 export const getAllReturns = createAsyncThunk(
   "admin/getAllReturns",
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, signal }) => {
     try {
-      const response = await orderApi.getAllReturns();
+      const response = await orderApi.getAllReturns(signal);
 
       return response.data;
     } catch (error) {
@@ -174,17 +191,27 @@ const orderSlice = createSlice({
 
     initialState,
 
-    reducers: {
-
-        setPage: (state, action: PayloadAction<number>) => {
-            state.page = action.payload
-        }
-
-    },
+    reducers: {},
 
     extraReducers: (build) => {
 
         build
+
+        .addCase(getOrderDetail.pending, (state, action) => {
+            state.detailRequestId = action.meta.requestId
+            state.detail = undefined
+            state.detailError = undefined
+        })
+        .addCase(getOrderDetail.fulfilled, (state, action) => {
+            if (state.detailRequestId !== action.meta.requestId) return
+            state.detailRequestId = undefined
+            state.detail = action.payload
+        })
+        .addCase(getOrderDetail.rejected, (state, action) => {
+            if (state.detailRequestId !== action.meta.requestId) return
+            state.detailRequestId = undefined
+            if (!action.meta.aborted) state.detailError = action.payload as string
+        })
 
         //get orders
         .addCase(getOrders.pending, (state, action) => {
@@ -240,5 +267,3 @@ const orderSlice = createSlice({
 
 
 export default orderSlice.reducer
-
-export const { setPage } = orderSlice.actions

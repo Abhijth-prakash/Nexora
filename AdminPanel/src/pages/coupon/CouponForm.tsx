@@ -43,6 +43,7 @@ const CouponForm = ({ onCLose, coupon: Coupon, refresh }: props) => {
     register,
     handleSubmit,
     watch,
+    setValue,
     reset,
     formState: { errors },
   } = useForm<CouponFormInput, unknown, CouponFormData>({
@@ -249,7 +250,11 @@ const CouponForm = ({ onCLose, coupon: Coupon, refresh }: props) => {
 
               <select
                 id="discountType"
-                {...register("discountType")}
+                {...register("discountType", {
+                  onChange: event => {
+                    if (event.target.value === "fixed") setValue("maxDiscount", null)
+                  },
+                })}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
               >
                 <option value="percentage">Percentage (%)</option>

@@ -128,11 +128,40 @@ describeRedis("Redis cache and reservation integration", () => {
   test("admin product mutations delete the detail and invalidate all lists", async () => {
     expect((await request("/product?id=" + product.id)).data.price).toBe(150);
     expect((await request("/products?limit=1")).data[0].price).toBe(150);
-    await ProductService.updateProduct(product.id, { price: 175 });
+    const { Category, Subcategory } = require("../../models/Category");
+    const { syncEntity } = require("../../src/elasticsearch/catalogIndex");
+    const { watchCatalog } = require("../../src/elasticsearch/catalogChanges");
+    const { affectsSearch } = require("../../src/elasticsearch/catalogSync");
+    const parent = await Category.create({ name: "Footwear" });
+    const child = await Subcategory.findOne({ category: parent.id });
+    const stream = watchCatalog(mongoose.connection.db);
+    try {
+      await stream.tryNext();
+      await ProductService.updateProduct(product.id, {
+        price: 175.25, category: parent.id, subCategory: child.id,
+      });
+      const event = await stream.tryNext();
+      expect(event.documentKey._id).toEqual(product._id);
+      expect(affectsSearch(event, "product")).toBe(true);
+      const client = {
+        bulk: jest.fn().mockResolvedValue({ errors: false }),
+        deleteByQuery: jest.fn().mockResolvedValue({}),
+      };
+      await syncEntity(client, "test-catalog", "product", event.documentKey._id);
+      expect(client.bulk.mock.calls[0][0].operations[1]).toMatchObject({
+        categoryId: parent.id, subCategoryId: child.id,
+      });
+    } finally {
+      await stream.close();
+    }
     expect(await observer.exists(detailKey(product.id))).toBe(0);
-    expect((await request("/product?id=" + product.id)).data.price).toBe(175);
-    expect((await request("/products?limit=1")).data[0].price).toBe(175);
-    expect((await request("/products?brand=Test&page=1&limit=1")).data[0].price).toBe(175);
+    expect((await request("/product?id=" + product.id)).data.price).toBe(175.25);
+    expect((await request("/products?limit=1")).data[0]).toMatchObject({
+      price: 175.25, category: { name: parent.name }, subCategory: { name: child.name },
+    });
+    await require("../../services/Categoryservice").UpdateCategory({ name: "New footwear" }, parent.id);
+    expect((await request("/products?limit=1")).data[0].category.name).toBe("New footwear");
+    expect((await request("/products?brand=Test&page=1&limit=1")).data[0].price).toBe(175.25);
   });
 
   test("review writes invalidate cached detail and list ratings and catalog facets follow price edits", async () => {

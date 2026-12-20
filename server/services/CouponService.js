@@ -230,7 +230,7 @@ class CouponService {
                 query.isActive = false;
             }
 
-            const [coupons, totalCoupons] = await Promise.all([
+            const [coupons, totalCoupons, [summary]] = await Promise.all([
                 Coupon.find(query)
                     .sort({ createdAt: -1 })
                     .skip(skip)
@@ -238,6 +238,11 @@ class CouponService {
                     .lean(),
 
                 Coupon.countDocuments(query),
+                Coupon.aggregate([{ $group: {
+                    _id: null,
+                    total: { $sum: 1 },
+                    active: { $sum: { $cond: ["$isActive", 1, 0] } },
+                } }]),
             ]);
 
             const totalPages = Math.ceil(totalCoupons / pageLimit);
@@ -249,6 +254,7 @@ class CouponService {
 
             return {
                 coupons,
+                summary: { total: summary?.total ?? 0, active: summary?.active ?? 0 },
                 totalPages,
                 currentPage,
                 totalCoupons,

@@ -14,39 +14,42 @@ const config = require('../config/config');
 const {uploadFile,destroyFile} = require('../config/cloudinary');
 const {Category,Subcategory} = require("../models/Category");
 
+async function validateAssignment({ category: parentId, subCategory: childId }) {
+    if (!parentId || !childId) {
+        throw new ValidationError('Select both a category and a subcategory');
+    }
+    const [category, subcategory] = await Promise.all([
+        Category.findById(parentId).select('isVisible').lean(),
+        Subcategory.findById(childId).select('category isVisible').lean(),
+    ]);
+    if (!category) {
+        throw new NotFoundError('category not found');
+    }
+
+    if (!subcategory) {
+        throw new NotFoundError('subcategory not found');
+    }
+
+    if (!category.isVisible || !subcategory.isVisible) {
+        throw new ValidationError('Cannot assign a hidden category or subcategory');
+    }
+
+    if (String(subcategory.category) !== String(category._id)) {
+        throw new ValidationError('Subcategory does not belong to the selected category');
+    }
+}
+
 class ProductService {
 
     //adding product
   static async addProduct(data, files = []) {
     try {
        
-        const [existingProduct, category, subcategory] = await Promise.all([
-            Product.findOne({ name: data.name }).select('_id').lean(),
-            Category.findById(data.category).select('isVisible').lean(),
-            Subcategory.findById(data.subCategory).select('category isVisible').lean(),
-        ]);
-
-      
+        const existingProduct = await Product.findOne({ name: data.name }).select('_id').lean();
         if (existingProduct) {
             throw new ConflictError('product already exists');
         }
-
-        if (!category) {
-            throw new NotFoundError('category not found');
-        }
-
-        if (!subcategory) {
-            throw new NotFoundError('subcategory not found');
-        }
-
-       
-        if (!category.isVisible || !subcategory.isVisible) {
-            throw new ValidationError('Cannot assign a hidden category or subcategory');
-        }
-
-        if (String(subcategory.category) !== String(category._id)) {
-            throw new ValidationError('Subcategory does not belong to the selected category');
-        }
+        await validateAssignment(data);
 
         const imageUrls = await Promise.all(
             files.map(async file => {
@@ -66,8 +69,8 @@ class ProductService {
             price: data.price,
             size: data.size,
             images: imageUrls,
-            category: category._id,
-            subCategory: subcategory._id
+            category: data.category,
+            subCategory: data.subCategory
         });
 
       
@@ -139,6 +142,8 @@ static async Delete(id){
 //update product
 static async updateProduct(id, data, files) {
     try {
+        const reassign = data.category !== undefined || data.subCategory !== undefined;
+        if (reassign) await validateAssignment(data);
         let imageUrls = [];
 
         if (files && files.length > 0) {
@@ -159,6 +164,11 @@ static async updateProduct(id, data, files) {
             color: data.color,
             brand: data.brand,
         };
+
+        if (reassign) {
+            updateData.category = data.category;
+            updateData.subCategory = data.subCategory;
+        }
 
         if (data.sku !== undefined) updateData.sku = data.sku;
 

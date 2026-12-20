@@ -54,7 +54,7 @@ const CouponDetails = () => {
 
   if (loading && !Coupon) {
     return (
-      <main className="min-h-screen w-full bg-[#f8f9fc] px-4 py-5 sm:px-6 lg:px-10">
+      <main className="min-h-screen w-full bg-[#f8f9fc] px-4 py-6 max-lg:pt-16 sm:px-6 lg:px-8">
         <DetailSkeleton label="Loading coupon details" />
       </main>
     );
@@ -130,13 +130,13 @@ const CouponDetails = () => {
     Coupon.usedCount >= Coupon.usageLimit;
 
   return (
-    <div className="min-h-screen w-full bg-[#f8f9fc] text-slate-800">
+    <div className="min-h-screen w-full bg-[#f8f9fc] wrap-anywhere text-slate-800">
       {/* Header */}
       <header className="w-full border-b border-slate-200 bg-white">
-        <div className="flex w-full flex-col gap-4 px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
+        <div className="flex w-full flex-col gap-4 px-4 py-6 max-lg:pt-16 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
             <Link
-              to="/admin"
+              to="/dashboard"
               className="transition hover:text-orange-500"
             >
               Administration
@@ -220,9 +220,9 @@ const CouponDetails = () => {
       </header>
 
       {/* Full-width Main Content */}
-      <main className="w-full px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+      <main className="w-full px-4 py-6 sm:px-6 lg:px-8">
         {/* Overview */}
-        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 2xl:grid-cols-4">
           {/* Discount Card */}
           <div className="relative overflow-hidden rounded-2xl bg-orange-500 p-6 text-white shadow-sm">
             <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10" />

@@ -87,7 +87,7 @@ const Orders = () => {
 
       case "cod":
         return {
-          label: "Cash on delivery",
+          label: "Collection unconfirmed",
           className: "bg-amber-50 text-amber-700 ring-amber-100",
           icon: <CreditCard size={14} />,
         };
@@ -401,12 +401,12 @@ const Orders = () => {
                                   <CreditCard size={14} />
 
                                   <span className="text-[10px] font-semibold uppercase tracking-wider">
-                                    Payment
+                                    Payment method
                                   </span>
                                 </div>
 
                                 <p className="mt-2 text-sm font-semibold capitalize text-gray-800">
-                                  {order.paymentMethod || "N/A"}
+                                  {order.paymentMethod === "cod" ? "Cash on delivery" : order.paymentMethod || "N/A"}
                                 </p>
                               </div>
                             </div>

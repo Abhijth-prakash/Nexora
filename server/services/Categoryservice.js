@@ -200,6 +200,7 @@ static async getcategories(page, search, filter) {
 
        
         const totalCategries = await Category.countDocuments(query)
+        const globalTotal = Object.keys(query).length ? await Category.countDocuments() : totalCategries
 
         // Total pages
         const totalPages = Math.ceil(
@@ -220,6 +221,7 @@ static async getcategories(page, search, filter) {
         return {
             categories: categories.map(category => withProductCount(category, categoryCounts)),
             totalCategries,
+            globalTotal,
             totalPages
         }
 

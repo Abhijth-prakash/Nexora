@@ -228,7 +228,12 @@ const Idvalidation = commonPatterns.objectId.required();
 
 
 
-const productPrice = Joi.number().min(0).max(100000000).required();
+// Joi precision() rounds during multipart coercion. Reject excess precision instead.
+const money = Joi.number().min(0).max(100000000)
+  .custom((value, helpers) => /^\d+(?:\.\d{1,2})?$/.test(String(value))
+    ? value : helpers.error("money.precision"))
+  .messages({ "money.precision": "{{#label}} can have up to two decimal places" });
+const productPrice = money.required();
 const productStock = Joi.number().integer().min(0).max(1000000).default(0);
 const productSizes = Joi.array().items(Joi.string().trim().max(40)).max(50).default([]);
 const productRating = Joi.number().min(0).max(5).default(0);
@@ -260,7 +265,9 @@ const UpdateProductValidation = Joi.object({
   ...productFields,
   brand: productBrand.allow("").default(""),
   color: productColor.allow("").default(""),
-}).required();
+  category: commonPatterns.objectId,
+  subCategory: commonPatterns.objectId,
+}).and("category", "subCategory").required();
 
 const VariantValidation = Joi.object({
   sku: catalogSku,
@@ -268,7 +275,7 @@ const VariantValidation = Joi.object({
   size: productSizes,
   price: productPrice,
   stock: productStock,
-  rating: productRating.required(),
+  rating: productRating,
 }).required();
 
 const couponFields = {
@@ -288,21 +295,9 @@ const couponFields = {
     .valid("percentage", "fixed")
     .required(),
 
-  discountValue: Joi.number()
-    .positive()
-    .max(100000000)
-    .required(),
-
-  maxDiscount: Joi.number()
-    .min(0)
-    .max(100000000)
-    .allow(null)
-    .optional(),
-
-  minOrderAmount: Joi.number()
-    .min(0)
-    .max(100000000)
-    .default(0),
+  discountValue: money.positive().required(),
+  maxDiscount: money.allow(null).optional(),
+  minOrderAmount: money.default(0),
 
   expiryDate: Joi.date().iso()
     .required(),
