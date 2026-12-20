@@ -3,6 +3,7 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
 import { Coupon_Api } from "../../utils/api";
 import type { CouponFormData } from "../../utils/validation";
+import type { CouponUsage } from "../../utils/apiTypes";
 import type { BaseCoupon } from "../../utils/BaseType";
 
 
@@ -10,6 +11,10 @@ export type CouponType = {
   loading: boolean;
   error: string | null;
   listRequestId?: string;
+  detailRequestId?: string;
+  usageRequestId?: string;
+  usage?: CouponUsage;
+  usageError?: string;
   Coupons :BaseCoupon[]
   page:number
   totalPages:number,
@@ -167,6 +172,18 @@ export const updateCoupon = createAsyncThunk(
 );
 
 
+export const getCouponUsage = createAsyncThunk(
+  "coupon/usage",
+  async ({ id, page }: { id: string; page: number }, { signal, rejectWithValue }) => {
+    try {
+      return await Coupon_Api.usage(id, page, signal);
+    } catch (error) {
+      const message = axios.isAxiosError(error) && error.response?.data?.error?.message;
+      return rejectWithValue(message || "Unable to load usage history.");
+    }
+  }
+);
+
 export const getCouponById = createAsyncThunk(
   "coupon/getCouponById",
   async (id: string, { rejectWithValue }) => {
@@ -318,13 +335,31 @@ const CouponSlice = createSlice({
       })
 
       //getbyid
-      .addCase(getCouponById.pending, (state) => {
+      .addCase(getCouponUsage.pending, (state, action) => {
+        state.usageRequestId = action.meta.requestId;
+        state.usageError = undefined;
+        state.usage = undefined;
+      })
+      .addCase(getCouponUsage.fulfilled, (state, action) => {
+        if (state.usageRequestId !== action.meta.requestId) return;
+        state.usageRequestId = undefined;
+        state.usage = action.payload;
+      })
+      .addCase(getCouponUsage.rejected, (state, action) => {
+        if (state.usageRequestId !== action.meta.requestId) return;
+        state.usageRequestId = undefined;
+        if (!action.meta.aborted) state.usageError = action.payload as string;
+      })
+      .addCase(getCouponById.pending, (state, action) => {
+        state.detailRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
         state.Coupon = null
       })
 
-      .addCase(getCouponById.fulfilled, (state,action) => {
+      .addCase(getCouponById.fulfilled, (state, action) => {
+        if (state.detailRequestId !== action.meta.requestId) return;
+        state.detailRequestId = undefined;
         state.loading = false;
         state.error = null;
         state.Coupon = action.payload
@@ -332,6 +367,8 @@ const CouponSlice = createSlice({
 
       
       .addCase(getCouponById.rejected, (state, action) => {
+        if (state.detailRequestId !== action.meta.requestId) return;
+        state.detailRequestId = undefined;
         state.loading = false;
         state.error =
           (action.payload as string) ||

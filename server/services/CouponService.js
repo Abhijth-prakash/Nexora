@@ -245,6 +245,12 @@ class CouponService {
                 } }]),
             ]);
 
+            const counts = await CouponRedemption.aggregate([
+                { $match: { coupon: { $in: coupons.map(coupon => coupon._id) } } },
+                { $group: { _id: "$coupon", total: { $sum: 1 } } },
+            ]);
+            const byId = new Map(counts.map(row => [String(row._id), row.total]));
+            for (const coupon of coupons) coupon.redemptionCount = byId.get(String(coupon._id)) ?? 0;
             const totalPages = Math.ceil(totalCoupons / pageLimit);
 
             logger.info("Coupons fetched successfully", {
@@ -268,7 +274,39 @@ class CouponService {
         }
     }
 
-    //get coupon by id
+    // Redemption history is independent of the checkout limit counter.
+    static async usage(id, { page, limit }) {
+        try {
+            if (!await Coupon.exists({ _id: id })) throw new NotFoundError("Coupon not found");
+            const [result] = await CouponRedemption.aggregate([
+                { $match: { coupon: new mongoose.Types.ObjectId(id) } },
+                { $sort: { redeemedAt: -1, _id: -1 } },
+                { $facet: {
+                    count: [{ $count: "total" }],
+                    records: [
+                        { $skip: (page - 1) * limit },
+                        { $limit: limit },
+                        { $lookup: { from: "orders", localField: "order", foreignField: "_id",
+                            pipeline: [{ $project: { orderStatus: 1, discountAmount: 1 } }], as: "orders" } },
+                        { $lookup: { from: "users", localField: "user", foreignField: "_id",
+                            pipeline: [{ $project: { name: 1 } }], as: "users" } },
+                        { $project: {
+                            redeemedAt: 1, orderId: "$order",
+                            customer: { $first: "$users.name" },
+                            orderStatus: { $first: "$orders.orderStatus" },
+                            discountAmount: { $ifNull: ["$discountAmount", { $first: "$orders.discountAmount" }] },
+                        } },
+                    ],
+                } },
+            ]);
+            const total = result.count[0]?.total ?? 0;
+            return { records: result.records, total, page, totalPages: Math.ceil(total / limit) };
+        } catch (error) {
+            logger.error("Failed to load coupon usage", { couponId: id, error: error.name });
+            throw error;
+        }
+    }
+
     static async getByid(id){
         try{
             const coupon =  await Coupon.findById(id)

@@ -47,3 +47,27 @@ test("shows a banner load error and lets the admin retry", async () => {
   expect(await screen.findByText("No records available.")).toBeVisible()
   expect(attempts).toBe(2)
 })
+
+test("cancel preserves a banner and confirmed deletion reloads the list", async () => {
+  let deleted = false
+  mockApi((method, url) => {
+    if (method === "get" && url === "/admin/banners") {
+      const banners = deleted ? [] : [{ _id: "banner", title: "Summer", image: { url: "/summer.png" }, isVisible: true }]
+      return { data: { banners, totalBanners: banners.length, page: 1, totalPages: 1, limit: 10 } }
+    }
+    if (method === "delete" && url === "/admin/banners/banner") {
+      deleted = true
+      return { data: { cleanupPending: false } }
+    }
+    return unexpectedRequest(method, url)
+  })
+  const user = userEvent.setup()
+  renderApp(<Banners />)
+  await user.click(await screen.findByRole("button", { name: "Delete" }))
+  await user.click(screen.getByRole("button", { name: "Cancel" }))
+  expect(deleted).toBe(false)
+  await user.click(screen.getByRole("button", { name: "Delete" }))
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete banner" }))
+  expect(await screen.findByText("No records available.")).toBeVisible()
+  expect(deleted).toBe(true)
+})

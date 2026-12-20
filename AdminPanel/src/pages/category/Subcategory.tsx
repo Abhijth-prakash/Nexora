@@ -1,33 +1,41 @@
 import { useForm } from "react-hook-form"
-import type { Basecategory } from "../../utils/BaseType"
+import type { Basecategory, BaseSubcategory } from "../../utils/BaseType"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { subCategorySchema, type subCategoryData } from "../../utils/validation"
 import { useAppDispatch } from "../../redux/hooks"
-import { addSubcategory, getCategory } from "../../redux/features/categorySlice"
+import { addSubcategory, getCategory, updateSubcategory } from "../../redux/features/categorySlice"
 import { toast } from "react-toastify"
 
 export type props = {
     onClose: () => void
     category: Basecategory
+    editing?: BaseSubcategory
 }
 
-const Subcategory = ({ onClose, category }: props) => {
+const Subcategory = ({ onClose, category, editing }: props) => {
 
     const dispatch = useAppDispatch()
 
     const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+        defaultValues: { subCategory: editing?.name ?? "" },
         resolver: zodResolver(subCategorySchema)
     })
 
     const dataHandle = async (data: subCategoryData) => {
         try {
-            await dispatch(addSubcategory({ categoryId: category._id, name: data.subCategory })).unwrap()
+            const categoryId = category._id
+            const name = data.subCategory
+            if (editing) {
+                await dispatch(updateSubcategory({ categoryId, subId: editing._id, changes: { name } })).unwrap()
+            } else {
+                await dispatch(addSubcategory({ categoryId, name })).unwrap()
+            }
             onClose()
-            toast.success("Subcategory added successfully")
+            toast.success(editing ? "Subcategory updated" : "Subcategory added successfully")
             void dispatch(getCategory(category._id))
 
         } catch (error) {
-            toast.error(typeof error === "string" ? error : "Failed to add subcategory")
+            toast.error(typeof error === "string" ? error : "Failed to save subcategory")
         }
     }
 
@@ -39,7 +47,7 @@ const Subcategory = ({ onClose, category }: props) => {
                 {/* Header */}
                 <div className="mb-6">
                     <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[#ff624d]">
-                        Add Subcategory
+                        {editing ? "Edit Subcategory" : "Add Subcategory"}
                     </p>
 
                     <h1 className="text-2xl font-bold text-gray-900">
@@ -47,7 +55,7 @@ const Subcategory = ({ onClose, category }: props) => {
                     </h1>
 
                     <p className="mt-1 text-sm text-gray-500">
-                        Add a new subcategory under this category.
+                        {editing ? "Update the subcategory name." : "Add a new subcategory under this category."}
                     </p>
                 </div>
 
@@ -95,7 +103,7 @@ const Subcategory = ({ onClose, category }: props) => {
                         <input
                             type="submit"
                             disabled={isSubmitting}
-                            value={isSubmitting ? "Adding…" : "Add Subcategory"}
+                            value={isSubmitting ? "Saving…" : editing ? "Save changes" : "Add Subcategory"}
                             className="cursor-pointer rounded-xl bg-[#ff624d] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#f4513b] hover:shadow-md"
                         />
 

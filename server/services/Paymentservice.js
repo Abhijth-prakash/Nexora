@@ -51,6 +51,7 @@ static async createCouponRedemption(order) {
         coupon: order.coupon,
         user: order.user,
         order: order._id,
+        discountAmount: order.discountAmount ?? 0,
       },
     },
     { upsert: true }
@@ -845,7 +846,7 @@ static async PayByWallet(user, data) {
       if (order.coupon) {
         const result = await CouponRedemption.updateOne(
           { coupon: order.coupon, user, order: order._id },
-          { $setOnInsert: { coupon: order.coupon, user, order: order._id } },
+          { $setOnInsert: { coupon: order.coupon, user, order: order._id, discountAmount: order.discountAmount ?? 0 } },
           { upsert: true, session }
         );
 

@@ -106,6 +106,21 @@ export const addCategory = createAsyncThunk(
   },
 );
 
+export const updateSubcategory = createAsyncThunk(
+  "admin/updateSubcategory",
+  async ({ categoryId, subId, changes }: {
+    categoryId: string; subId: string; changes: Partial<Pick<BaseSubcategory, "name" | "isVisible">>
+  }, { rejectWithValue }) => {
+    try {
+      const response = await Categroy_APi.updateSubcategory(categoryId, subId, changes);
+      return response.data;
+    } catch (error) {
+      const message = axios.isAxiosError(error) && error.response?.data?.error?.message;
+      return rejectWithValue(message || "Failed to update subcategory");
+    }
+  },
+);
+
 export const addSubcategory = createAsyncThunk(
   "admin/addSubcategory",
   async ({ categoryId, name }: { categoryId: string; name: string }, { rejectWithValue }) => {

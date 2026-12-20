@@ -46,6 +46,17 @@ export const saveBanner = createAsyncThunk<AdminBanner, { form: FormData; id?: s
   },
 )
 
+export const deleteBanner = createAsyncThunk<{ cleanupPending: boolean }, string, ThunkConfig>(
+  "banners/delete",
+  async (id, { rejectWithValue }) => {
+    try {
+      return await BannerApi.remove(id)
+    } catch (error) {
+      return rejectWithValue(getError(error, "Could not delete the banner. Please try again."))
+    }
+  },
+)
+
 export const setBannerVisibility = createAsyncThunk<AdminBanner, { id: string; isVisible: boolean }, ThunkConfig>(
   "banners/visibility",
   async ({ id, isVisible }, { rejectWithValue }) => {

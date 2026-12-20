@@ -26,6 +26,7 @@ const privateRoutes = [
   "get /users/view", "post /users/block", "post /users/unblock",
   "get /category", "get /category/id", "post /category/id/subcategories",
   "post /category/hide/id", "post /category/unhide/id", "delete /category/subCategory/id/sub",
+  "delete /banners/id", "patch /category/id/subcategories/sub", "get /coupon/id/usage",
   "get /banners", "post /banners", "patch /banners/id", "patch /banners/id/visible",
   "get /concerns", "get /concerns/id", "patch /concerns/id/read", "patch /concerns/id/status",
   "post /concerns/id/reply", "post /coupon", "get /coupon", "get /coupon/id",

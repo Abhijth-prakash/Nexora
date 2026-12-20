@@ -96,6 +96,13 @@ static update = BaseController.asyncHandler(async (req, res) => {
   );
 });
 
+static usage = BaseController.asyncHandler(async (req, res) => {
+  const id = BaseController.validateRequest(Idvalidation, req.params.id);
+  const query = BaseController.validateRequest(schemas.couponUsageQuery, req.query);
+  const result = await CouponService.usage(id, query);
+  BaseController.sendSuccessResponse(res, "Coupon usage fetched", result);
+});
+
 //getByid 
 static getByid = BaseController.asyncHandler(async (req, res) => {
   const id = BaseController.validateRequest(Idvalidation, req.params.id);

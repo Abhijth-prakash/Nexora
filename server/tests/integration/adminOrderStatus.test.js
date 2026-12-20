@@ -17,7 +17,7 @@ const { inconsistentCodOrders } = require("../../scripts/auditCodOrders");
 mongoFixture({ replicaSet: true });
 const app = express();
 app.use(cookieParser(), express.json());
-app.use("/api/admin", require("../../routes/admin/Orders"));
+app.use("/api/admin", require("../../routes/admin/Orders"), require("../../routes/admin/Return"));
 app.use(errorHandler);
 const id = () => new mongoose.Types.ObjectId();
 const move = (order, status) => OrderService.updateOrderStatus(order._id, status);
@@ -157,7 +157,14 @@ test("approved COD return restores stock and refunds exactly once on receipt", a
   const ret = await ReturnService.generateReturn(order.user, { orderId: order.id, reasonForreturning: "other" });
   const update = status => ReturnService.updateReturnStatus(ret._id, status);
   await expect(update("received")).rejects.toMatchObject({ statusCode: 409 });
-  for (const status of ["approved", "pickup_scheduled", "picked_up"]) await update(status);
+  const admin = await Admin.create({ name: "Admin", email: "pickup@example.com", password: "TestOnly123!" });
+  const cookie = "adminToken=" + generateAdminToken({ id: admin.id });
+  for (const status of ["approved", "pickup_scheduled", "picked_up"]) {
+    const response = await request(app).post("/api/admin/return/" + ret._id + "/status")
+      .set("Cookie", cookie).send({ status }).expect(200);
+    expect(response.body.data.status).toBe(status);
+    expect((await ReturnService.getReturns(order.user))[0].status).toBe(status);
+  }
   expect((await update("received")).status).toBe("refunded");
   await expect(update("received")).rejects.toMatchObject({ statusCode: 409 });
   expect((await Order.findById(order.id)).orderStatus).toBe("returned");

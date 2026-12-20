@@ -73,6 +73,11 @@ export const Categroy_APi = {
     const response = await ClientApi.post<ApiResponse<AddCategoryResponse>>("/admin/category",data, { headers: { "Content-Type": "multipart/form-data" } })
     return response.data
   },
+  updateSubcategory: async (categoryId: string, subId: string, changes: Partial<Pick<BaseSubcategory, "name" | "isVisible">>) => {
+    const response = await ClientApi.patch<ApiResponse<BaseSubcategory>>(
+      `/admin/category/${categoryId}/subcategories/${subId}`, changes)
+    return response.data
+  },
   addSubcategory: async (categoryId: string, name: string): Promise<ApiResponse<BaseSubcategory>> => {
     const response = await ClientApi.post<ApiResponse<BaseSubcategory>>(`/admin/category/${categoryId}/subcategories`, { name })
     return response.data
@@ -153,6 +158,11 @@ deleteVarient: async (id: string, variantId: string): Promise<ApiResponse<delete
 
 
 export const Coupon_Api = {
+  async usage(id: string, page: number, signal: AbortSignal) {
+    const { data } = await ClientApi.get<ApiResponse<import("./apiTypes").CouponUsage>>(
+      `/admin/coupon/${id}/usage`, { params: { page }, signal })
+    return data.data
+  },
   addCoupon: async (data:CouponFormData):  Promise<ApiResponse<addCouponResponse>> => {
     const response = await ClientApi.post<ApiResponse<addCouponResponse>>(`/admin/coupon`,data);
   return response.data;
@@ -282,6 +292,10 @@ export const BannerApi = {
     const { data } = id
       ? await ClientApi.patch<ApiResponse<AdminBanner>>(`/admin/banners/${id}`, form, options)
       : await ClientApi.post<ApiResponse<AdminBanner>>("/admin/banners", form, options)
+    return data.data
+  },
+  async remove(id: string) {
+    const { data } = await ClientApi.delete<ApiResponse<{ cleanupPending: boolean }>>(`/admin/banners/${id}`)
     return data.data
   },
   async setVisibility(id: string, isVisible: boolean) {

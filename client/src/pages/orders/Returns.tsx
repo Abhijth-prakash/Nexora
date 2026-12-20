@@ -24,7 +24,7 @@ import { UserProfile } from "../../redux/features/userSlice";
 // Same grouping as the return details page
 const STEPS = [
   { key: "requested", label: "Requested", statuses: ["requested", "pending"] },
-  { key: "approved", label: "Approved", statuses: ["approved"] },
+  { key: "approved", label: "Approved", statuses: ["approved", "pickup_scheduled"] },
   {
     key: "pickedUp",
     label: "Picked up",
@@ -47,6 +47,7 @@ const FILTERS = [
       "requested",
       "pending",
       "approved",
+      "pickup_scheduled",
       "picked_up",
       "pickup_completed",
       "in_transit",
@@ -103,6 +104,7 @@ const getItemImage = (item: any): string | null => {
 const getStatusStyle = (status?: string) => {
   switch (status) {
     case "approved":
+    case "pickup_scheduled":
     case "completed":
     case "refunded":
     case "returned":
@@ -185,7 +187,7 @@ const ProgressBar = ({ status }: { status?: string }) => {
                   done ? "text-gray-700" : "text-gray-300"
                 }`}
               >
-                {step.label}
+                {step.key === "approved" && status === "pickup_scheduled" ? "Pickup scheduled" : step.label}
               </span>
             </div>
 

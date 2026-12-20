@@ -298,7 +298,7 @@ const Coupon = () => {
                           Used
                         </p>
                         <p className="text-sm text-slate-600">
-                          {coupon.usedCount} / {coupon.usageLimit ?? "∞"}
+                          {coupon.redemptionCount ?? coupon.usedCount} / {coupon.usageLimit ?? "∞"}
                           <span className="block text-xs">{coupon.perUserLimit} per user</span>
                         </p>
                       </div>

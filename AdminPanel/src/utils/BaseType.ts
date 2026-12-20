@@ -86,6 +86,7 @@ export type BaseCoupon = {
   startDate: string;
   expiryDate: string;
   usageLimit?: number | null;
+  redemptionCount?: number;
   usedCount: number;
   perUserLimit: number;
   applicableCategories: string[];

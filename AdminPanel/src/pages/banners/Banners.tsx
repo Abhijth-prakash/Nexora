@@ -4,6 +4,7 @@ import { Navigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { clearAdminSession } from "../../redux/features/adminSlice";
 import {
+  deleteBanner,
   getBanners,
   saveBanner,
   setBannerVisibility,
@@ -20,7 +21,7 @@ import BannerForm from "./BannerForm";
 
 type BannerDialog =
   | { type: "form"; banner: AdminBanner | null }
-  | { type: "visibility"; banner: AdminBanner };
+  | { type: "visibility" | "delete"; banner: AdminBanner };
 
 const initialQuery: AdminBannerQuery = {
   page: 1,
@@ -141,11 +142,14 @@ const Banners = () => {
                 isVisible: !dialog.banner.isVisible,
               })
             )
+          : dialog.type === "delete"
+          ? await dispatch(deleteBanner(dialog.banner._id))
           : null;
 
       if (!action) return;
 
       if (
+        deleteBanner.rejected.match(action) ||
         saveBanner.rejected.match(action) ||
         setBannerVisibility.rejected.match(action)
       ) {
@@ -162,7 +166,10 @@ const Banners = () => {
         return;
       }
 
-      toast.success(
+      if (deleteBanner.fulfilled.match(action) && action.payload.cleanupPending) {
+        toast.warning("Banner deleted, but image cleanup needs attention.");
+      } else toast.success(
+        dialog.type === "delete" ? "Banner deleted" :
         dialog.type === "visibility"
           ? dialog.banner.isVisible
             ? "Banner hidden"
@@ -184,7 +191,7 @@ const Banners = () => {
   const result = current ? response : null;
   const listError = current ? error : null;
 
-  const visibilityAction =
+  const bannerAction = dialog?.type === "delete" ? "Delete" :
     dialog?.type === "visibility" &&
     dialog.banner.isVisible
       ? "Hide"
@@ -532,6 +539,10 @@ const Banners = () => {
                           >
                             Edit
                           </button>
+                          <button type="button" onClick={() => setDialog({ type: "delete", banner })}
+                            className="cursor-pointer rounded-lg bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100">
+                            Delete
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -695,8 +706,7 @@ const Banners = () => {
             />
           )}
 
-          {/* Visibility confirmation */}
-          {dialog?.type === "visibility" && (
+          {dialog && dialog.type !== "form" && (
             <div className="p-6">
               <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
                 <svg
@@ -721,18 +731,16 @@ const Banners = () => {
                 id="banner-dialog-title"
                 className="text-xl font-bold text-slate-900"
               >
-                {visibilityAction} banner?
+                {bannerAction} banner?
               </h2>
 
               <p className="mt-3 break-words text-sm leading-6 text-slate-500">
                 <span className="font-semibold text-slate-800">
                   {dialog.banner.title}
                 </span>{" "}
-                will be{" "}
-                {visibilityAction === "Hide"
-                  ? "hidden from"
-                  : "shown on"}{" "}
-                the customer homepage.
+                {dialog.type === "delete"
+                  ? "will be permanently deleted along with its image. This cannot be undone."
+                  : `will be ${bannerAction === "Hide" ? "hidden from" : "shown on"} the customer homepage.`}
               </p>
 
               {/* Banner preview */}
@@ -765,7 +773,7 @@ const Banners = () => {
                 >
                   {busy
                     ? "Updating..."
-                    : `${visibilityAction} banner`}
+                    : `${bannerAction} banner`}
                 </button>
               </div>
             </div>

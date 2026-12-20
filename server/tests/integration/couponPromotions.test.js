@@ -108,3 +108,47 @@ test("admin coupon summary ignores pagination and search while totals count matc
   expect(await list({ search: "SALE7" })).toMatchObject({ totalCoupons: 1, summary });
   expect(await list({ search: "missing" })).toMatchObject({ coupons: [], totalCoupons: 0, summary });
 });
+
+test("coupon usage is paginated, scoped to the coupon and keeps orphaned order references", async () => {
+  const { CouponRedemption } = require("../../models/Coupon");
+  const admin = await Admin.create({ name: "History Admin", email: "history@example.com", password: "fixture-password" });
+  const cookie = "adminToken=" + generateAdminToken({ id: admin.id });
+  const coupon = await Coupon.create({ ...attributes, code: "HISTORY", startDate: future(-60000), expiryDate: future(60000), usedCount: 9 });
+  const user = new mongoose.Types.ObjectId();
+  const order = new mongoose.Types.ObjectId();
+  const missing = new mongoose.Types.ObjectId();
+  await mongoose.connection.collection("orders").insertOne({ _id: order, orderStatus: "delivered", discountAmount: 18.75 });
+  await mongoose.connection.collection("users").insertOne({ _id: user, name: "Shopper", password: "private" });
+  await CouponRedemption.collection.insertMany([
+    { coupon: coupon._id, order, user, redeemedAt: future(-5000) },
+    { coupon: coupon._id, order: missing, user, redeemedAt: future(-10000), discountAmount: 4 },
+    { coupon: new mongoose.Types.ObjectId(), order: new mongoose.Types.ObjectId(), user, discountAmount: 1 },
+  ]);
+  const list = (page, id = coupon.id) => request(app).get("/api/admin/coupon/" + id + "/usage")
+    .query({ page, limit: 1 }).set("Cookie", cookie);
+  await list(0).expect(400);
+  await list(1, "bad").expect(400);
+  await list(1, missing).expect(404);
+  const first = (await list(1).expect(200)).body.data;
+  expect(first).toMatchObject({ total: 2, totalPages: 2, records: [
+    { orderId: String(order), customer: "Shopper", discountAmount: 18.75, orderStatus: "delivered" },
+  ] });
+  expect(JSON.stringify(first)).not.toContain("private");
+  expect((await list(2).expect(200)).body.data.records[0]).toMatchObject({ orderId: String(missing), discountAmount: 4 });
+  const result = await request(app).get("/api/admin/coupon").set("Cookie", cookie).expect(200);
+  expect(result.body.data.coupons[0]).toMatchObject({ redemptionCount: 2, usedCount: 9 });
+});
+
+test("repeated payment confirmation records the original discount once", async () => {
+  const PaymentService = require("../../services/Paymentservice");
+  const { CouponRedemption } = require("../../models/Coupon");
+  const coupon = await Coupon.create({ ...attributes, code: "ONCE", startDate: future(-60000), expiryDate: future(60000) });
+  const order = { _id: new mongoose.Types.ObjectId(), user: new mongoose.Types.ObjectId(),
+    coupon: coupon._id, discountAmount: 17.75 };
+  await PaymentService.createCouponRedemption(order);
+  await PaymentService.createCouponRedemption(order);
+  const records = await CouponRedemption.find({ coupon: coupon._id });
+  expect(records).toHaveLength(1);
+  expect(records[0].discountAmount).toBe(17.75);
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(1);
+});

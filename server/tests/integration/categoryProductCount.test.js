@@ -51,6 +51,21 @@ describe("admin category product counts", () => {
     expect(Object.fromEntries(byName)).toEqual(subCounts);
   }
 
+  test("direct storefront reads respect product, category and subcategory visibility", async () => {
+    const item = await Product.create(input("Visibility"));
+    const read = () => UserproductService.getProductByid(item.id);
+    await CategoryService.updateSubcategory(categoryA.id, first.id, { isVisible: false });
+    await expect(read()).rejects.toMatchObject({ statusCode: 404 });
+    await CategoryService.updateSubcategory(categoryA.id, first.id, { isVisible: true });
+    await CategoryService.hideCategory(categoryA.id);
+    await expect(read()).rejects.toMatchObject({ statusCode: 404 });
+    await CategoryService.unHidecategory(categoryA.id);
+    await ProductService.visibleToggle(item.id);
+    await expect(read()).rejects.toMatchObject({ statusCode: 404 });
+    await ProductService.visibleToggle(item.id);
+    expect((await read()).name).toBe("Visibility");
+  });
+
   test("rejects hidden assignments without changing existing associations or counts", async () => {
     await ProductService.addProduct(input("Existing"));
     await Category.updateOne({ _id: categoryA._id }, { isVisible: false });
@@ -174,14 +189,24 @@ describe("admin category product counts", () => {
       expect((await add(new mongoose.Types.ObjectId(), "Valid name")).status).toBe(404);
 
       await CategoryService.unHidecategory(parent.id);
-      const child = await Subcategory.findById(id);
-      child.name = "Renamed Gear";
-      child.isVisible = false;
-      await child.save();
+      const edit = (category, child, changes) => fetch(`${baseUrl}/${category}/subcategories/${child}`, {
+        method: "PATCH", headers, body: JSON.stringify(changes),
+      });
+      expect((await edit(categoryB.id, id, { name: "Invalid parent" })).status).toBe(404);
+      expect((await edit(categoryA.id, first.id, { name: second.name.toLowerCase() })).status).toBe(409);
+      for (const body of [{}, { name: " " }, { isVisible: "false" }, { category: categoryB.id }]) {
+        expect((await edit(parent.id, id, body)).status).toBe(400);
+      }
+      expect((await edit(parent.id, id, { name: "Renamed Gear" })).status).toBe(200);
+      expect((await Subcategory.findById(id)).slug).toBe("renamed-gear");
+      expect((await edit(parent.id, id, { isVisible: false })).status).toBe(200);
       expect((await list(parent.id)).map(sub => [sub.name, sub.isVisible, sub.productCount])).toEqual([["Renamed Gear", false, 0]]);
       expect((await list(categoryB.id)).some(sub => sub._id === id)).toBe(false);
       const tree = await UserproductService.getCategoryTree();
       expect(tree.find(cat => String(cat._id) === parent.id).subCategories).toEqual([]);
+      expect((await edit(parent.id, id, { isVisible: true })).status).toBe(200);
+      const visible = await UserproductService.getCategoryTree();
+      expect(visible.find(cat => String(cat._id) === parent.id).subCategories[0].name).toBe("Renamed Gear");
       const removed = await fetch(`${baseUrl}/subCategory/${parent.id}/${id}`, { method: "DELETE", headers });
       expect(removed.status).toBe(200);
       expect(await list(parent.id)).toEqual([]);
