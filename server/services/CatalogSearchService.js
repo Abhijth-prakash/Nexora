@@ -26,9 +26,13 @@ class CatalogSearchService {
     const filters = { category: category?.toLowerCase(), subCategory: subCategory?.toLowerCase(), sort };
     const primaryHits = await primary(q, filters);
     try {
-      const hits = primaryHits ?? await MongoCatalogSearchService.findCandidates(q, filters);
-      if (!hits.length) return [];
-      const results = await this.#hydrate(hits, filters);
+      let results = primaryHits?.length ? await this.#hydrate(primaryHits, filters) : [];
+      // Descriptions and newly published records can be absent from the search index.
+      if (!results.length) {
+        const hits = await MongoCatalogSearchService.findCandidates(q, filters);
+        if (!hits.length) return [];
+        results = await this.#hydrate(hits, filters);
+      }
       const start = (page - 1) * limit;
       return results.slice(start, start + limit);
     } catch (error) {

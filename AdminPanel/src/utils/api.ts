@@ -240,6 +240,12 @@ export const orderApi = {
   );
   return response.data;
 },
+confirmCodCollection: async (id: string) => {
+  const response = await ClientApi.patch<ApiResponse<null>>(
+    `/admin/orders/${id}/cod-collection`, { collected: true }
+  );
+  return response.data;
+},
 updateOrderStatus: async (
   id: string,
   status: string

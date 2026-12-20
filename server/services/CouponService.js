@@ -19,6 +19,19 @@ function availableCoupons(now) {
 }
 
 class CouponService {
+    static async releaseCancelledOrder(order, session) {
+        if (order.orderStatus !== "cancelled" || !order.coupon) return false;
+        const removed = await CouponRedemption.deleteOne({
+            order: order._id, coupon: order.coupon, user: order.user,
+        }, { session });
+        if (!removed.deletedCount) return false;
+
+        // Serialize against other redemptions on this coupon, including concurrent cancellations.
+        await Coupon.updateOne({ _id: order.coupon, usedCount: { $gt: 0 } },
+            { $inc: { usedCount: -1 } }, { session });
+        return true;
+    }
+
     // add coupon
     static async addCoupon(data) {
         try {

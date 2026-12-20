@@ -117,6 +117,9 @@ const orderSchema = new mongoose.Schema(
       enum: ["razorpay", "cod", "wallet"],
     },
 
+    codCollectionConfirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", select: false },
+    codCollectionConfirmedAt: { type: Date, select: false },
+
     razorpayCreating: { type: Boolean, default: false, select: false },
     razorpayOrderId: {
       type: String,

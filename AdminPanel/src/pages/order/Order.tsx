@@ -1,11 +1,12 @@
 import { returnReasonLabel } from "../../utils/returnOrder";
 import { useListRequest } from "../../utils/useListRequest"
 import { DetailSkeleton } from "../../loading/skeleton"
-import { useMemo, useCallback } from "react";
+import { toast } from "react-toastify";
+import { useMemo, useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import { getOrderDetail } from "../../redux/features/orderSlice";
+import { confirmCodCollection, getOrderDetail } from "../../redux/features/orderSlice";
 import type { Baseorder } from "../../utils/BaseType";
 import {
   Package,
@@ -349,6 +350,23 @@ const Order = () => {
   const pending = new URLSearchParams(search).get("payment") === "pending";
   const load = useCallback(() => dispatch(getOrderDetail({ id: id ?? "", pending })), [dispatch, id, pending]);
   const { waiting: loading, refresh } = useListRequest(load);
+
+  const [confirming, setConfirming] = useState(false);
+  const confirmCollection = async () => {
+    if (!order || confirming || !window.confirm(
+      `Confirm only after verifying cash collection of ${formatPrice(order.totalAmount)} for order #${order._id}. This marks it paid and affects reporting. Continue?`
+    )) return;
+    setConfirming(true);
+    try {
+      await dispatch(confirmCodCollection(order._id)).unwrap();
+      toast.success("COD collection confirmed");
+    } catch (reason) {
+      toast.error(typeof reason === "string" ? reason : "Could not confirm collection.");
+    } finally {
+      setConfirming(false);
+      refresh();
+    }
+  };
 
   const timeline = useMemo(() => (order ? buildTimeline(order) : []), [order]);
 
@@ -936,6 +954,15 @@ const Order = () => {
                     </span>
                   </div>
                 )}
+
+                {isCod && order.orderStatus === "delivered" && order.paymentStatus === "cod" &&
+                  !order.refundedAmount && !order.razorpay_payment_id &&
+                  order.items.every(item => item.status === "active") && (
+                    <button type="button" disabled={confirming} onClick={confirmCollection}
+                      className="rounded-lg bg-gray-900 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-50">
+                      {confirming ? "Confirming…" : "Confirm COD collection"}
+                    </button>
+                  )}
 
                 {isCod && (
                   <div className="flex flex-wrap items-center justify-between gap-3">

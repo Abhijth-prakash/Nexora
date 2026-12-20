@@ -109,7 +109,7 @@ subcategorySchema.pre("save", function () {
 
 subcategorySchema.index(
   { category: 1, name: 1 },
-  { unique: true }
+  { unique: true, name: "unique_parent_child_name_ci", collation: { locale: "en", strength: 2 } }
 );
 
 module.exports = {

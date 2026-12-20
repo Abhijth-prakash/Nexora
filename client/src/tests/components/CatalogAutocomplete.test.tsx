@@ -57,3 +57,19 @@ test("ignores a superseded request and shows the current search error", async ()
   expect(screen.getByRole("status")).toHaveTextContent("Search is temporarily unavailable")
   expect(screen.queryByRole("option")).not.toBeInTheDocument()
 })
+
+test("same-named subcategories show their parent and retain distinct destinations", async () => {
+  mockApi(() => ({ data: ["Clothing", "Fitness"].map(detail => ({
+    kind: "subcategory", categoryId: detail, subCategoryId: detail + "-child", name: "General", detail,
+  })) }))
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+  renderApp(<Routes>
+    <Route path="/" element={<CatalogAutocomplete onSelect={jest.fn()} />} />
+    <Route path="/category/products/:id" element={<Destination />} />
+  </Routes>)
+  await user.type(screen.getByRole("combobox"), "General")
+  await act(async () => { jest.advanceTimersByTime(250) })
+  expect(screen.getByText("Clothing / General")).toBeVisible()
+  await user.click(screen.getByText("Fitness / General"))
+  expect(screen.getByRole("heading")).toHaveTextContent("/category/products/Fitness?subCategory=Fitness-child")
+})

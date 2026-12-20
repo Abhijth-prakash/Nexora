@@ -16,6 +16,16 @@ const { mongoFixture } = require("../setup/mongo");
 
 describe("admin category product counts", () => {
   mongoFixture();
+  test("case variants cannot race within a parent but different parents can share names", async () => {
+    const firstParent = await Category.create({ name: "Parent One" });
+    const other = await Category.create({ name: "Parent Two" });
+    const attempts = await Promise.allSettled(["Sports", "sports"].map(name =>
+      CategoryService.addSubcategory(firstParent.id, name)));
+    expect(attempts.filter(row => row.status === "fulfilled")).toHaveLength(1);
+    expect(attempts.find(row => row.status === "rejected").reason.statusCode).toBe(409);
+    await CategoryService.addSubcategory(other.id, "sports");
+    expect(await Subcategory.countDocuments({ category: { $in: [firstParent.id, other.id] }, name: "General" })).toBe(2);
+  });
   let categoryA;
   let categoryB;
   let first;

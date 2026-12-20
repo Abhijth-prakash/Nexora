@@ -195,3 +195,66 @@ test("COD collection follows OTP and fulfillment without debiting the customer's
   }
   expect(await Wallet.findOne({ user })).toMatchObject({ balance: 600, transactions: [] });
 });
+
+test.each(["full", "last item"])("only %s cancellation releases coupon usage once under contention", async mode => {
+  const { Coupon, CouponRedemption } = require("../../models/Coupon");
+  const coupon = await Coupon.create({ code: "TEST" + id(), discountType: "fixed", discountValue: 10,
+    startDate: new Date(0), expiryDate: new Date(Date.now() + 60000), usageLimit: 2 });
+  const order = await placedOrder("cod");
+  order.coupon = coupon._id;
+  await order.save();
+  await PaymentService.createCouponRedemption(order);
+  await PaymentService.createCouponRedemption({ _id: id(), coupon: coupon._id, user: id() });
+  const args = { orderId: order.id, cancelReason: "Changed mind" };
+  const cancelItem = index => OrderService.cancelOrderItem(order.user, { ...args, itemId: order.items[index].id });
+  if (mode === "last item") await cancelItem(0);
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(2);
+  const eligible = () => require("../../services/CouponService").validateCoupon(
+    order.user, coupon.id, { subtotal: 600, items: [{ available: true }] }
+  );
+  await expect(eligible()).rejects.toMatchObject({ statusCode: 409 });
+  const cancel = () => mode === "full" ? OrderService.cancelOrder(order.user, args) : cancelItem(1);
+  const attempts = await Promise.allSettled([cancel(), cancel()]);
+  expect(attempts.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(1);
+  expect(await CouponRedemption.countDocuments({ coupon: coupon.id })).toBe(1);
+  expect(await CouponRedemption.countDocuments({ coupon: coupon.id, user: order.user })).toBe(0);
+  await expect(eligible()).resolves.toMatchObject({ discount: 10 });
+});
+
+test.each(["cod", "wallet", "razorpay"])("%s confirms the redemption before cancellation and cannot recreate it", async method => {
+  const { Coupon, CouponRedemption } = require("../../models/Coupon");
+  const coupon = await Coupon.create({ code: method, discountType: "fixed", discountValue: 10,
+    startDate: new Date(0), expiryDate: new Date(Date.now() + 60000) });
+  const { user, orderId, pay } = await walletCheckout(600);
+  const otp = "123456";
+  const saved = await Order.findByIdAndUpdate(orderId, { coupon: coupon._id, discountAmount: 10,
+    otp, otpExpiry: new Date(Date.now() + 60000) }, { returnDocument: "after" });
+  if (method === "cod") await PaymentService.verifyCodOtp(user, { orderId, otp });
+  if (method === "wallet") await pay();
+  if (method === "razorpay") await PaymentService.finalizeRazorpayPayment(saved, "fixture");
+  expect(await CouponRedemption.findOne({ order: orderId })).toMatchObject({ discountAmount: 10 });
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(1);
+  await OrderService.cancelOrder(user, { orderId, cancelReason: "Changed mind" });
+  if (method === "razorpay") await expect(PaymentService.finalizeRazorpayPayment(saved, "fixture")).rejects.toThrow();
+  expect(await CouponRedemption.exists({ order: orderId })).toBeNull();
+  expect((await Coupon.findById(coupon.id)).usedCount).toBe(0);
+});
+
+test("historical coupon repair is dry by default and leaves active orders alone", async () => {
+  const { releaseCancelledCoupon } = require("../../scripts/releaseCancelledCoupon");
+  const { Coupon, CouponRedemption } = require("../../models/Coupon");
+  const coupon = await Coupon.create({ code: "HISTORY", discountType: "fixed", discountValue: 10,
+    startDate: new Date(0), expiryDate: new Date(Date.now() + 60000) });
+  for (const orderStatus of ["cancelled", "confirmed"]) {
+    const order = await placedOrder("cod");
+    order.orderStatus = orderStatus;
+    order.coupon = coupon._id;
+    await order.save();
+    await PaymentService.createCouponRedemption(order);
+  }
+  expect(await releaseCancelledCoupon(coupon.code)).toEqual({ dryRun: true, matched: 1, usedCount: 2 });
+  expect(await releaseCancelledCoupon(coupon.code, true)).toEqual({ dryRun: false, matched: 1, usedCount: 1 });
+  expect((await releaseCancelledCoupon(coupon.code, true)).matched).toBe(0);
+  expect(await CouponRedemption.countDocuments({ coupon: coupon.id })).toBe(1);
+});

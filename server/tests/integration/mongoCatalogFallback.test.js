@@ -69,15 +69,18 @@ describe("catalog suggestions with MongoDB fallback", () => {
     expect(search).not.toHaveBeenCalled();
   });
 
-  test("returns the hydrated Elasticsearch result and honors an empty provider result", async () => {
+  test("keeps ranked hits and checks MongoDB for description-only matches", async () => {
     jest.spyOn(catalog, "search")
       .mockResolvedValueOnce({ hits: { hits: [{ _source: { kind: "product", entityId: exact.id } }] } })
       .mockResolvedValueOnce({ hits: { hits: [] } });
     const fallback = jest.spyOn(MongoCatalogSearchService, "findCandidates");
     const response = await suggest({ q: "runner" }).expect(200);
     expect(response.body.data).toEqual([expect.objectContaining({ kind: "product", productId: exact.id, variantId: null, price: 100 })]);
-    expect((await suggest({ q: "runner" }).expect(200)).body.data).toEqual([]);
     expect(fallback).not.toHaveBeenCalled();
+    const result = await suggest({ q: "daily wear", category: parent.id, limit: 2, page: 2 }).expect(200);
+    expect(result.body.data).toHaveLength(2);
+    expect(result.body.data.every(item => item.kind === "product" && !item.name.includes("Hidden"))).toBe(true);
+    expect(fallback).toHaveBeenCalledTimes(1);
   });
 
   test("falls back on a connection failure, ranks names, and excludes hidden or mismatched products", async () => {
@@ -146,7 +149,7 @@ describe("catalog suggestions with MongoDB fallback", () => {
     Date.now.mockReturnValue(later);
     search.mockResolvedValueOnce({ hits: { hits: [] } });
     const recovered = await suggest({ q: "runner" }).expect(200);
-    expect(recovered.body.data).toEqual([]);
+    expect(recovered.body.data[0].productId).toBe(exact.id);
     expect(search).toHaveBeenCalledTimes(2);
   });
 });

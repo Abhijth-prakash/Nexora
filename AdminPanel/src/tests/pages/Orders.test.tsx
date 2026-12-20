@@ -1,3 +1,4 @@
+import Order from "../../pages/order/Order"
 import { Link, Route, Routes } from "react-router-dom"
 import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -82,4 +83,34 @@ test("reopening the same order list refreshes a collection confirmed elsewhere",
   paid = true
   await user.click(screen.getByText("Reopen"))
   expect(await screen.findByText("Paid", { selector: "span" })).toBeVisible()
+})
+
+test("historical COD requires confirmation and reloads the persisted payment badge", async () => {
+  let paid = false
+  const confirm = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true)
+  mockApi((method, url, config) => {
+    if (method === "get" && url === "/admin/orders") return { data: { orders: [{
+      _id: "historic", items: [], orderStatus: "delivered", paymentMethod: "cod",
+      paymentStatus: paid ? "paid" : "cod", totalAmount: 500, orderDate: "2026-10-01",
+    }] } }
+    if (method === "patch" && url === "/admin/orders/historic/cod-collection") {
+      expect(JSON.parse(config.data)).toEqual({ collected: true })
+      paid = true
+      return { data: null }
+    }
+    return unexpectedRequest(method, url)
+  })
+  try {
+    const user = userEvent.setup()
+    renderApp(<Routes><Route path="/orders/:id" element={<Order />} /></Routes>,
+      { initialEntries: ["/orders/historic"] })
+    const button = await screen.findByRole("button", { name: "Confirm COD collection" })
+    await user.click(button)
+    expect(paid).toBe(false)
+    await user.click(button)
+    expect(await screen.findByText("Paid")).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Confirm COD collection" })).toBeNull()
+  } finally {
+    confirm.mockRestore()
+  }
 })

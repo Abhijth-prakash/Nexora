@@ -130,9 +130,9 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
                   <img src={result.thumbnail} alt="" onError={event => { event.currentTarget.hidden = true }}
                     className="h-9 w-9 shrink-0 rounded object-cover" />}
                 <div className="min-w-0 flex-1">
-                  <div className="break-words text-sm font-semibold text-gray-900">{result.name}</div>
+                  <div className="break-words text-sm font-semibold text-gray-900">{result.kind === "subcategory" ? `${result.detail} / ${result.name}` : result.name}</div>
                   <div className="text-xs text-gray-600">
-                    {kindLabels[result.kind]}{"detail" in result && result.detail ? ` · ${result.detail}` : ""}
+                    {kindLabels[result.kind]}{result.kind === "product" && result.detail ? ` · ${result.detail}` : ""}
                   </div>
                 </div>
                 {result.kind === "product" &&

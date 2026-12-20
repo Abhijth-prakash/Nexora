@@ -41,7 +41,7 @@ function isCapturedForOrder(payment, order) {
 class PaymentService{
 
 
-static async createCouponRedemption(order) {
+static async createCouponRedemption(order, session) {
   if (!order.coupon) return;
 
   const result = await CouponRedemption.updateOne(
@@ -54,22 +54,33 @@ static async createCouponRedemption(order) {
         discountAmount: order.discountAmount ?? 0,
       },
     },
-    { upsert: true }
+    { upsert: true, session }
   );
 
   // count the coupon only the first time this order's redemption is created
   if (result.upsertedCount > 0) {
     await Coupon.updateOne(
       { _id: order.coupon._id || order.coupon },
-      { $inc: { usedCount: 1 } }
+      { $inc: { usedCount: 1 } },
+      { session }
     );
   }
+}
+
+// A cancellation must never see a confirmed order before its redemption exists.
+static async confirmWithCoupon(order, filter, update, options) {
+  if (!order.coupon) return Order.findOneAndUpdate(filter, update, options);
+  return mongoose.connection.transaction(async session => {
+    const confirmed = await Order.findOneAndUpdate(filter, update, { ...options, session });
+    if (confirmed) await PaymentService.createCouponRedemption(confirmed, session);
+    return confirmed;
+  });
 }
 
 // mark an order as paid through Razorpay and run all the follow-up work
 static async finalizeRazorpayPayment(order, razorpayPaymentId) {
   const now = new Date();
-  const paid = await Order.findOneAndUpdate({
+  const paid = await PaymentService.confirmWithCoupon(order, {
     _id: order._id,
     orderStatus: "payment_pending",
     paymentStatus: { $in: ["pending", "failed"] },
@@ -101,7 +112,6 @@ static async finalizeRazorpayPayment(order, razorpayPaymentId) {
     await CartService.deleteCart(order.user);
   }
 
-  await PaymentService.createCouponRedemption(paid);
   return paid;
 }
 
@@ -276,8 +286,6 @@ static async verifyPayment(user, data) {
 
     // Handle repeated verification requests (idempotent)
     if (order.paymentStatus === "paid") {
-      await PaymentService.createCouponRedemption(order);
-
       return await Order.getCart({
         _id: order._id,
         user,
@@ -598,7 +606,7 @@ static async verifyCodOtp(userId, data) {
       throw new ValidationError("Maximum OTP attempts exceeded");
     }
 
-    const verifiedOrder = await Order.findOneAndUpdate(
+    const verifiedOrder = await PaymentService.confirmWithCoupon(order,
       {
         _id: orderId,
         user: userId,
@@ -641,35 +649,6 @@ static async verifyCodOtp(userId, data) {
       // Clear cart (preserve for Buy Now)
       if (!verifiedOrder.isBuyNow) {
         await CartService.deleteCart(userId);
-      }
-
-      // Coupon redemption
-      if (verifiedOrder.coupon) {
-        const result = await CouponRedemption.updateOne(
-          {
-            order: verifiedOrder._id,
-          },
-          {
-            $setOnInsert: {
-              coupon: verifiedOrder.coupon,
-              user: verifiedOrder.user,
-              order: verifiedOrder._id,
-              discountAmount: verifiedOrder.discountAmount || 0,
-              redeemedAt: new Date(),
-            },
-          },
-          {
-            upsert: true,
-          }
-        );
-
-        // count the coupon only the first time this order's redemption is created
-        if (result.upsertedCount > 0) {
-          await Coupon.updateOne(
-            { _id: verifiedOrder.coupon },
-            { $inc: { usedCount: 1 } }
-          );
-        }
       }
 
       // Return populated order
@@ -843,22 +822,7 @@ static async PayByWallet(user, data) {
       if (!reservation) throw new ValidationError("Stock reservation expired. Return to checkout.");
       if (!order.isBuyNow) await CartService.deleteCart(user, session);
 
-      if (order.coupon) {
-        const result = await CouponRedemption.updateOne(
-          { coupon: order.coupon, user, order: order._id },
-          { $setOnInsert: { coupon: order.coupon, user, order: order._id, discountAmount: order.discountAmount ?? 0 } },
-          { upsert: true, session }
-        );
-
-        // count the coupon only the first time this order's redemption is created
-        if (result.upsertedCount > 0) {
-          await Coupon.updateOne(
-            { _id: order.coupon },
-            { $inc: { usedCount: 1 } },
-            { session }
-          );
-        }
-      }
+      await PaymentService.createCouponRedemption(order, session);
 
       paidOrder = order;
     });
