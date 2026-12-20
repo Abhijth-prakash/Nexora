@@ -24,6 +24,12 @@ class BannerController extends BaseController {
     BaseController.sendSuccessResponse(res, "Banner updated successfully", result);
   });
 
+  static deleteBanner = BaseController.asyncHandler(async (req, res) => {
+    const id = BaseController.validateRequest(Idvalidation, req.params.id);
+    const result = await BannerService.deleteBanner(id);
+    BaseController.sendSuccessResponse(res, "Banner deleted successfully", result);
+  });
+
   static visibleToggle = BaseController.asyncHandler(async (req, res) => {
     const id = BaseController.validateRequest(Idvalidation, req.params.id);
     const { isVisible } = BaseController.validateRequest(BannerVisibilityValidation, req.body || {});

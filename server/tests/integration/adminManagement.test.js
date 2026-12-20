@@ -44,7 +44,7 @@ test("admin search matches across pages with literal text, trimmed input and fil
 test("authenticated product multipart upload reaches storage and persists its image URL", async () => {
   const upload = jest.spyOn(require("cloudinary").v2.uploader, "upload").mockImplementation(async file => {
     expect(await readFile(file)).toEqual(png);
-    return { secure_url: "https://test.invalid/item.png" };
+    return { secure_url: upload.mock.calls.length === 1 ? "https://test.invalid/item.png" : "https://test.invalid/new.png" };
   });
   try {
     await request(app).post("/products").set("Cookie", cookie)
@@ -52,7 +52,15 @@ test("authenticated product multipart upload reaches storage and persists its im
         price: "10.5", stock: "5", category: parent.id, subCategory: child.id, size: '["S","M"]' })
       .attach("images", png, "product.png").expect(201);
     expect(upload).toHaveBeenCalledTimes(1);
-    expect((await Product.findOne({ name: "Catalog product" })).images).toEqual(["https://test.invalid/item.png"]);
+    const product = await Product.findOne({ name: "Catalog product" });
+    expect(product.images).toEqual(["https://test.invalid/item.png"]);
+    const edit = () => request(app).patch("/products/" + product.id).set("Cookie", cookie)
+      .field({ name: product.name, brand: product.brand, description: product.description, price: "10.50" });
+    await edit().attach("images", png, "replacement.png").expect(200);
+    await edit().expect(200);
+    expect(upload).toHaveBeenCalledTimes(2);
+    const storefront = await require("../../services/UserproductService").getProductByid(product.id);
+    expect(storefront.images).toEqual(["https://test.invalid/new.png"]);
   } finally {
     upload.mockRestore();
   }

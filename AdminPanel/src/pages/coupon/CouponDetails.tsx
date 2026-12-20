@@ -1,20 +1,31 @@
-import { DetailSkeleton } from "../../loading/skeleton"
-import { useEffect } from "react";
+import { useListRequest } from "../../utils/useListRequest";
+import { DetailSkeleton, TableRowsSkeleton } from "../../loading/skeleton"
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import { getCouponById } from "../../redux/features/CouponSlice";
+import { getCouponById, getCouponUsage } from "../../redux/features/CouponSlice";
 
 const CouponDetails = () => {
-  const { id } = useParams();
+  const { id = "" } = useParams();
+  return <CouponDetailContent key={id} id={id} />;
+};
+
+const CouponDetailContent = ({ id }: { id: string }) => {
   const dispatch = useAppDispatch();
 
-  const { Coupon, loading, error } = useAppSelector(
+  const { Coupon: saved, loading, error, usage, usageError } = useAppSelector(
     (state) => state.couponData
   );
 
+  const Coupon = saved?._id === id ? saved : null;
+  const [page, setPage] = useState(1);
+  const load = useCallback(() => dispatch(getCouponUsage({ id, page })), [dispatch, id, page]);
+  const { waiting, refresh } = useListRequest(load);
+
   useEffect(() => {
     if (id) {
-      dispatch(getCouponById(id));
+      const request = dispatch(getCouponById(id));
+      return () => request.abort();
     }
   }, [dispatch, id]);
 
@@ -305,14 +316,14 @@ const CouponDetails = () => {
             </div>
 
             <h2 className="mt-4 text-2xl font-bold text-slate-900">
-              {Coupon.usedCount}
+              {waiting ? "…" : usage?.total ?? "—"}
               <span className="ml-1 text-base font-medium text-slate-400">
                 / {Coupon.usageLimit ?? "∞"}
               </span>
             </h2>
 
             <p className="mt-2 text-sm text-slate-500">
-              Times redeemed
+              <a className="text-orange-700 hover:underline" href="#coupon-usage">View usage history</a>
             </p>
           </div>
 
@@ -656,6 +667,54 @@ const CouponDetails = () => {
               </div>
             </div>
           </aside>
+        </section>
+
+        <section id="coupon-usage" className="mt-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold">Usage history</h2>
+          {!waiting && usage && usage.total !== Coupon.usedCount && (
+            <p className="mt-2 text-sm text-amber-800">
+              {usage.total} recorded redemptions. The checkout limit counter shows {Coupon.usedCount}.
+            </p>
+          )}
+          {usageError && !waiting ? (
+            <p role="alert" className="mt-4 text-sm text-red-700">
+              {usageError} <button className="underline" onClick={refresh}>Try again</button>
+            </p>
+          ) : !waiting && !usage?.records.length ? (
+            <p className="mt-4 text-sm text-slate-500">No redemptions recorded.</p>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[36rem] text-left text-sm">
+                <thead className="text-slate-500">
+                  <tr><th>Redeemed</th><th>Customer</th><th>Order</th><th>Status</th><th>Discount</th></tr>
+                </thead>
+                <tbody aria-busy={waiting}>
+                  {waiting ? <TableRowsSkeleton columns={5} /> : usage?.records.map(row => (
+                    <tr key={row._id} className="border-t border-slate-100">
+                      <td className="py-3 pr-3">{formatDate(row.redeemedAt)}</td>
+                      <td className="pr-3">{row.customer || "Unavailable"}</td>
+                      <td className="pr-3">
+                        {row.orderId && row.orderStatus ? (
+                          <Link className="text-orange-700 hover:underline" to={`/admin/orders/${row.orderId}`}>
+                            #{row.orderId.slice(-8).toUpperCase()}
+                          </Link>
+                        ) : row.orderId ? `#${row.orderId.slice(-8).toUpperCase()}` : "Unavailable"}
+                      </td>
+                      <td className="pr-3 capitalize">{row.orderStatus?.replaceAll("_", " ") ?? "Unavailable"}</td>
+                      <td>{formatCurrency(row.discountAmount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!waiting && usage && usage.totalPages > 1 && (
+            <div className="mt-4 flex justify-end gap-4 text-sm">
+              <button disabled={page <= 1} className="disabled:opacity-40" onClick={() => setPage(page - 1)}>Previous</button>
+              Page {page} of {usage.totalPages}
+              <button disabled={page >= usage.totalPages} className="disabled:opacity-40" onClick={() => setPage(page + 1)}>Next</button>
+            </div>
+          )}
         </section>
       </main>
     </div>

@@ -9,6 +9,7 @@ router.use("/coupon", authenticateAdmin)
 
 router.post("/coupon", CouponController.addCoupon);
 router.get("/coupon", CouponController.getCoupons);
+router.get("/coupon/:id/usage", CouponController.usage);
 router.get("/coupon/:id", CouponController.getByid);
 router.patch("/coupon/:id/toggle", CouponController.activeToggle);
 router.patch("/coupon/:id", CouponController.update);

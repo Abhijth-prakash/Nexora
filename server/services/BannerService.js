@@ -44,14 +44,16 @@ const deleteImage = async (publicId) => {
         const result = await destroyFile(publicId);
 
         if (!["ok", "not found"].includes(result?.result)) {
-            logger.warn("Banner image deletion not confirmed");
-            return;
+            logger.warn("Banner image deletion not confirmed", { publicId });
+            return false;
         }
 
         logger.info("Banner image cleanup completed");
+        return true;
 
     } catch (error) {
         logger.warn("Failed to delete banner image", {
+            publicId,
             error: error.name,
             providerStatus: error.cause?.http_code,
         });
@@ -267,6 +269,30 @@ class BannerService {
 
 
     // Toggle banner visibility
+    static async deleteBanner(id) {
+        try {
+            // Only the winner of a concurrent delete may remove the stored asset.
+            const banner = await Banner.findByIdAndDelete(id);
+            if (!banner) throw new NotFoundError("Banner not found");
+            const publicId = banner.image?.public_id;
+            let cleanupPending = false;
+            try {
+                if (publicId && !await Banner.exists({ "image.public_id": publicId })) {
+                    cleanupPending = !await deleteImage(publicId);
+                }
+            } catch (error) {
+                // The banner is already deleted. Retain the asset if ownership is uncertain.
+                cleanupPending = true;
+                logger.warn("Could not verify banner image references", { publicId, error: error.name });
+            }
+            logger.info("Banner deleted", { bannerId: id, cleanupPending });
+            return { cleanupPending };
+        } catch (error) {
+            logger.error("Failed to delete banner", { bannerId: id, error: error.name });
+            throw error;
+        }
+    }
+
     static async visibleToggle(id, isVisible) {
         try {
             if (typeof isVisible !== "boolean") {

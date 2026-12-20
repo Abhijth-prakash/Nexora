@@ -37,7 +37,7 @@ const STEPS = [
     key: "approved",
     label: "Return approved",
     note: "Your return request has been approved.",
-    statuses: ["approved"],
+    statuses: ["approved", "pickup_scheduled"],
   },
   {
     key: "pickedUp",
@@ -484,7 +484,8 @@ const ReturnDetails = () => {
                         {STEPS.map((step, index) => {
                           const done = index <= currentStep;
                           const active = index === currentStep;
-                          const date = done ? stepDate(step.key) : null;
+                          const scheduled = active && ret.status === "pickup_scheduled";
+                          const date = done && !scheduled ? stepDate(step.key) : null;
 
                           return (
                             <li
@@ -520,7 +521,7 @@ const ReturnDetails = () => {
                                   <p className={`text-sm font-bold ${
                                     done ? "text-gray-900" : "text-gray-400"
                                   }`}>
-                                    {step.label}
+                                    {scheduled ? "Pickup scheduled" : step.label}
                                   </p>
 
                                   {active && (
@@ -533,7 +534,7 @@ const ReturnDetails = () => {
                                 <p className={`mt-1 text-xs ${
                                   done ? "text-gray-500" : "text-gray-300"
                                 }`}>
-                                  {done ? step.note : "Waiting for update"}
+                                  {scheduled ? "Your return pickup has been scheduled." : done ? step.note : "Waiting for update"}
                                 </p>
 
                                 {date && (

@@ -69,6 +69,30 @@ const matchingSubcategoryName = name => ({ $regex: `^${escapeRegex(name.trim())}
 
 class CategoryService {
 
+static async updateSubcategory(categoryId, subId, { name, isVisible }) {
+    try {
+        const child = await Subcategory.findOne({ _id: subId, category: categoryId });
+        if (!child || !await Category.exists({ _id: categoryId })) {
+            throw new NotFoundError("Subcategory not found in this category");
+        }
+        if (name !== undefined && name !== child.name) {
+            if (await Subcategory.exists({
+                _id: { $ne: subId }, category: categoryId, name: matchingSubcategoryName(name),
+            })) throw new ConflictError("Subcategory already exists in this category");
+            child.name = name;
+        }
+        if (isVisible !== undefined) child.isVisible = isVisible;
+        await child.save();
+        await invalidateAllProducts();
+        logger.info("Subcategory updated", { categoryId, subId });
+        return child;
+    } catch (error) {
+        if (error.code === 11000) throw new ConflictError("Subcategory already exists in this category");
+        logger.error("Failed to update subcategory", { categoryId, subId, error: error.name });
+        throw error;
+    }
+}
+
 static async addSubcategory(categoryId, name) {
     if (!await Category.exists({ _id: categoryId })) {
         throw new NotFoundError("Category not found");

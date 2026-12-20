@@ -159,7 +159,13 @@ describeRedis("Redis cache and reservation integration", () => {
     expect((await request("/products?limit=1")).data[0]).toMatchObject({
       price: 175.25, category: { name: parent.name }, subCategory: { name: child.name },
     });
-    await require("../../services/Categoryservice").UpdateCategory({ name: "New footwear" }, parent.id);
+    const categories = require("../../services/Categoryservice");
+    await categories.updateSubcategory(parent.id, child.id, { isVisible: false });
+    expect((await fetch(baseUrl + "/product?id=" + product.id)).status).toBe(404);
+    expect((await request("/products?limit=1")).data).toEqual([]);
+    await categories.updateSubcategory(parent.id, child.id, { name: "Walking", isVisible: true });
+    expect((await request("/product?id=" + product.id)).data.subCategory.name).toBe("Walking");
+    await categories.UpdateCategory({ name: "New footwear" }, parent.id);
     expect((await request("/products?limit=1")).data[0].category.name).toBe("New footwear");
     expect((await request("/products?brand=Test&page=1&limit=1")).data[0].price).toBe(175.25);
   });

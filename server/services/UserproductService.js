@@ -122,7 +122,7 @@ class UserproductService{
     //get product by id
     static async getProductByid(id) {
       try {
-        const product = await Product.findById(id);
+        const product = await Product.findOne({ _id: id, ...await catalogScope() });
     
         if (!product) {
           throw new NotFoundError("Product not found");

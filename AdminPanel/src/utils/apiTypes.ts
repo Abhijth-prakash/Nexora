@@ -86,6 +86,20 @@ export type getProductbyidResponse = BaseProduct
 
 export type addCouponResponse = null
 
+export type CouponUsage = {
+  records: {
+    _id: string;
+    orderId?: string;
+    orderStatus?: string;
+    customer?: string;
+    discountAmount?: number | null;
+    redeemedAt?: string;
+  }[];
+  total: number;
+  page: number;
+  totalPages: number;
+};
+
 export type GetCouponsResponse = {
   coupons: BaseCoupon[];
   totalPages: number;

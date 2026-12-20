@@ -13,6 +13,7 @@ function open(path: string) {
     if (url === "/admin/session") return { data: { admin: { _id: "admin" }, expiresAt: Date.now() + 60000 } }
     if (url === "/admin/returns") return { data: [record] }
     if (url === "/admin/orders") return { data: { orders: [] } }
+    if (url === "/admin/coupon/" + id + "/usage") return new Error("Unavailable")
     if (url.endsWith("/" + id)) return new Error("Unavailable")
     return unexpectedRequest(method, url)
   })

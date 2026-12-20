@@ -35,6 +35,11 @@ module.exports = {
   idBody: Joi.object({ id: Idvalidation }).required(),
   userIdBody: Joi.object({ userId: Idvalidation }).required(),
   createSubcategoryBody: Joi.object({ name: commonPatterns.name.required() }).required(),
+  updateSubcategoryBody: Joi.object({
+    name: commonPatterns.name.optional(),
+    isVisible: Joi.boolean().strict(),
+  }).min(1).required(),
+  couponUsageQuery: Joi.object({ page, limit: pageSize.default(10) }),
   subcategoryParams: Joi.object({ id: Idvalidation, subId: Idvalidation }).required(),
   variantParams: Joi.object({ id: Idvalidation, variantId: Idvalidation }).required(),
   orderItemParams: Joi.object({ orderId: Idvalidation, itemId: Idvalidation }).required(),

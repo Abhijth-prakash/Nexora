@@ -15,6 +15,7 @@ router.get('/category/:id', CategoryController.getCategory);
 
 router.post('/category', uploadImages, CategoryController.addCategory);
 router.post('/category/:id/subcategories', CategoryController.addSubcategory);
+router.patch("/category/:id/subcategories/:subId", CategoryController.updateSubcategory);
 router.post('/category/hide/:id', CategoryController.Hidecategory);
 router.post('/category/unhide/:id', CategoryController.unHidecategory);
 

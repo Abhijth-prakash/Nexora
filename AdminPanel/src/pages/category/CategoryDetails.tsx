@@ -2,7 +2,9 @@ import { DetailSkeleton } from "../../loading/skeleton"
 import { useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { useEffect, useState } from "react";
-import { getCategory } from "../../redux/features/categorySlice";
+import { toast } from "react-toastify";
+import type { BaseSubcategory } from "../../utils/BaseType";
+import { getCategory, updateSubcategory } from "../../redux/features/categorySlice";
 import Subcategory from "./Subcategory";
 
 import SubcategoryDelete from "./SubcategoryDelete";
@@ -19,6 +21,8 @@ const CategoryDetails = () => {
     subCategories,
   } = useAppSelector((state) => state.categoryData);
 
+  const [editing, setEditing] = useState<BaseSubcategory>();
+  const [changing, setChanging] = useState<string>();
   const [sub, setSub] = useState(false);
   const [form, setForm] = useState(false)
   const [remove,setRemove] =useState(false)
@@ -34,6 +38,7 @@ const CategoryDetails = () => {
 
   const onClose = () => {
     setSub(false);
+    setEditing(undefined);
   };
 
   //deleteing subcategory
@@ -49,10 +54,26 @@ const CategoryDetails = () => {
 
 
 
+  const changeVisibility = async (item: BaseSubcategory) => {
+    if (!category || changing) return;
+    setChanging(item._id);
+    try {
+      await dispatch(updateSubcategory({
+        categoryId: category._id, subId: item._id, changes: { isVisible: !item.isVisible },
+      })).unwrap();
+      toast.success(item.isVisible ? "Subcategory hidden" : "Subcategory visible");
+      void dispatch(getCategory(category._id));
+    } catch (error) {
+      toast.error(typeof error === "string" ? error : "Failed to update subcategory");
+    } finally {
+      setChanging(undefined);
+    }
+  };
+
   const listItems = subCategories.map((item) => (
     <div
       key={item._id}
-      className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-b border-[#f0e4df] sm:grid-cols-[minmax(0,1fr)_120px_140px_80px] sm:gap-0 px-6 py-4 transition last:border-b-0 hover:bg-[#fffaf8]"
+      className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-[#f0e4df] sm:grid-cols-[minmax(0,1fr)_84px_108px_148px] sm:gap-0 px-6 py-4 transition last:border-b-0 hover:bg-[#fffaf8]"
     >
       {/* Subcategory */}
       <div className="col-span-full flex min-w-0 items-center gap-4 sm:col-span-1">
@@ -104,7 +125,13 @@ const CategoryDetails = () => {
       </div>
 
       {/* Action */}
-      <div>
+      <div className="flex flex-wrap gap-3 max-sm:col-span-full">
+        <button type="button" onClick={() => { setEditing(item); setSub(true); }}
+          className="text-xs font-semibold text-orange-600 hover:underline">Edit</button>
+        <button type="button" disabled={Boolean(changing)} onClick={() => changeVisibility(item)}
+          className="text-xs font-semibold text-slate-700 hover:underline disabled:opacity-50">
+          {changing === item._id ? "Saving…" : item.isVisible ? "Hide" : "Show"}
+        </button>
         <button
         onClick={()=> deleteHandle(item._id)} 
         className="text-xs font-semibold text-red-500 transition hover:text-red-700">
@@ -152,6 +179,7 @@ const CategoryDetails = () => {
         <Subcategory
           onClose={onClose}
           category={category}
+          editing={editing}
         />
       )}
 
@@ -355,7 +383,7 @@ const CategoryDetails = () => {
 
           {subCategories.length > 0 ? (
             <>
-                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_120px_140px_80px] items-center border-b border-[#eee2dd] bg-[#fffaf8] px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                <div className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_84px_108px_148px] items-center border-b border-[#eee2dd] bg-[#fffaf8] px-6 py-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
 
                   <span>
                     Subcategory

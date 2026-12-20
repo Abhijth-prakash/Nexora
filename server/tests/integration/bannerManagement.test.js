@@ -75,6 +75,32 @@ describe("banner HTTP integration with isolated MongoDB", () => {
     expect(JSON.stringify(response.body)).not.toMatch(/private-provider-details|private-db-details/);
   }
 
+  test("deletion removes only the stored banner image once and refreshes the public list", async () => {
+    const { removed } = mockImages();
+    const banner = await seed("Winter");
+    const path = "/admin/banners/" + banner.id;
+    assertError(await request("/admin/banners/bad", { method: "DELETE" }), 400);
+    assertError(await request(path, { method: "DELETE", cookie: userCookie }), 401);
+    expect(removed).toEqual([]);
+    expect(assertSuccess(await request("/users/banners", { cookie: "" }))).toHaveLength(1);
+    expect(assertSuccess(await request(path, { method: "DELETE" }))).toEqual({ cleanupPending: false });
+    assertError(await request(path, { method: "DELETE" }), 404);
+    expect(removed).toEqual([oldImage.public_id]);
+    expect(assertSuccess(await request("/users/banners", { cookie: "" }))).toEqual([]);
+  });
+
+  test("deletion preserves a shared image and reports provider cleanup failure", async () => {
+    const { removed } = mockImages();
+    const first = await seed("First");
+    const second = await seed("Second");
+    assertSuccess(await request("/admin/banners/" + first.id, { method: "DELETE" }));
+    expect(removed).toEqual([]);
+    require("cloudinary").v2.uploader.destroy.mockRejectedValueOnce(providerFailure);
+    expect(assertSuccess(await request("/admin/banners/" + second.id, { method: "DELETE" })))
+      .toEqual({ cleanupPending: true });
+    expect(await Banner.exists({ _id: second.id })).toBeNull();
+  });
+
   test("every admin endpoint rejects a guest or user session", async () => {
     for (const cookie of ["", userCookie]) {
       for (const [method, path] of [
