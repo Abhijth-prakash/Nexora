@@ -276,6 +276,13 @@ static getOrdersAdmin = BaseController.asyncHandler(
 
 
 
+static confirmCodCollection = BaseController.asyncHandler(async (req, res) => {
+  const id = BaseController.validateRequest(Idvalidation, req.params.id);
+  BaseController.validateRequest(schemas.codCollection, req.body);
+  await OrderService.confirmCodCollection(id, req.admin._id);
+  return this.sendSuccessResponse(res, "COD collection confirmed", null, 200);
+});
+
 static updateOrderStatus = BaseController.asyncHandler(
   async (req, res) => {
     const id = BaseController.validateRequest(Idvalidation, req.params.id);

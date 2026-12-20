@@ -84,6 +84,7 @@ describeElastic("catalog search with isolated Elasticsearch and MongoDB", () => 
     expect((await suggestions("running sh")).some(item =>
       item.kind === "subcategory" && item.categoryId === category.id && item.subCategoryId === subcategory.id
     )).toBeTruthy();
+    expect((await suggestions("lightweight")).map(item => item.productId)).toEqual([runner.id]);
     expect(await suggestions("zzzz-not-in-catalog")).toEqual([]);
   });
 

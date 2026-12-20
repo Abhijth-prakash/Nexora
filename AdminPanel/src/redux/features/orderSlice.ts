@@ -91,6 +91,18 @@ export const getOrderDetail = createAsyncThunk(
 
 // ================= UPDATE ORDER STATUS =================
 
+export const confirmCodCollection = createAsyncThunk(
+  "admin/confirmCodCollection",
+  async (id: string, { rejectWithValue }) => {
+    try {
+      return (await orderApi.confirmCodCollection(id)).data
+    } catch (error) {
+      const message = axios.isAxiosError(error) && error.response?.data?.error?.message
+      return rejectWithValue(message || "Could not confirm COD collection. Refresh and verify the order.")
+    }
+  }
+)
+
 export const updateOrderStatus = createAsyncThunk(
   "admin/updateOrderStatus",
 

@@ -120,8 +120,8 @@ classification has been hidden or removed. Newly published entries become
 discoverable in Elasticsearch after indexing.
 
 On connection failures, timeouts, selected upstream availability responses,
-or a missing index, suggestions fall back to MongoDB. A successful Elasticsearch
-response with zero hits stays empty. The backend waits five seconds before
+or a missing index, suggestions fall back to MongoDB. An empty or entirely stale Elasticsearch
+result also checks MongoDB for description matches and unindexed entries. The backend waits five seconds before
 allowing one Elasticsearch recovery probe per process. Elasticsearch requests
 have no retries and a 500 ms deadline. If MongoDB is also unavailable, the
 endpoint returns the standard `503 SERVICE_UNAVAILABLE` response.
@@ -282,6 +282,23 @@ concern recipient. The API confirms SMTP acceptance and leaves the concern
 status unchanged. Replies use the existing SMTP settings and set
 `nexorastorekerala@gmail.com` as Reply-To.
 
+
+## Cancelled coupon reconciliation
+
+A whole-order cancellation releases the redemption in the cancellation transaction.
+An item cancellation does this only when it removes the last active item.
+For historical cancellations, supply an explicit `MongoUrl` for the intended
+replica set and run `node scripts/releaseCancelledCoupon.js NEWYEARSMASH` from
+the server directory. This defaults to a dry run. Review the matched count
+before using `--apply` for that coupon. The operation skips missing and
+mismatched orders and stops on counter drift. Repeating it leaves previously
+released orders alone. Normal expiry and eligibility rules still apply.
+
+For a historical delivered order with payment method and payment status
+both set to COD, verify the collection independently before using **Confirm COD
+collection** in Admin order details. This records the admin and confirmation
+time while preserving the original delivery date. Orders with refunds or
+cancelled items require separate review.
 
 ## Homepage coupon promotions
 

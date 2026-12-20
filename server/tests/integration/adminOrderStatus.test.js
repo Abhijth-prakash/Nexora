@@ -184,3 +184,22 @@ test("admin returns preserve stored order references when population cannot find
   const { body } = await request(api).get("/returns").set("Cookie", "adminToken=" + generateAdminToken({ id: admin.id })).expect(200);
   expect(body.data.map(row => row.order?._id ?? row.order ?? null)).toEqual(expect.arrayContaining([order.id, String(missing), null]));
 });
+
+test("historical COD collection needs explicit admin confirmation and can only win once", async () => {
+  const admin = await Admin.create({ name: "Collections", email: "collections@example.com", password: "TestOnly123!" });
+  const cookie = "adminToken=" + generateAdminToken({ id: admin.id });
+  const confirm = (order, collected = true) => request(app)
+    .patch("/api/admin/orders/" + order.id + "/cod-collection").set("Cookie", cookie).send({ collected });
+  const historical = await fixture("delivered");
+  for (const value of [false, "true", null]) await confirm(historical, value).expect(400);
+  for (const order of [await fixture("cancelled"), await fixture("out_for_delivery"),
+    await fixture("returned"), await fixture("delivered", "wallet"), await fixture("delivered", "razorpay")]) {
+    await confirm(order).expect(409);
+  }
+  const attempts = await Promise.all([confirm(historical), confirm(historical)]);
+  expect(attempts.map(response => response.status).sort()).toEqual([200, 409]);
+  const saved = await Order.findById(historical.id).select("+codCollectionConfirmedBy +codCollectionConfirmedAt");
+  expect(saved).toMatchObject({ paymentStatus: "paid", paymentMethod: "cod", orderStatus: "delivered",
+    codCollectionConfirmedBy: admin._id, codCollectionConfirmedAt: expect.any(Date) });
+  expect(await inconsistentCodOrders()).not.toContainEqual(expect.objectContaining({ _id: historical._id }));
+});

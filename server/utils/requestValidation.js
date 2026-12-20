@@ -108,6 +108,7 @@ module.exports = {
   adminOrdersQuery: Joi.object({ page, limit: pageSize.default(5), search,
     status: Joi.string().valid("", "payment_pending", ...orderStatuses).default(""),
     payment: Joi.string().valid("", ...payments).default("") }),
+  codCollection: Joi.object({ collected: Joi.boolean().strict().valid(true).required() }).required(),
   orderStatus: Joi.object({ status: Joi.string().valid(...orderStatuses).required() }).required(),
   cancellation: Joi.object({ cancelReason: Joi.string().trim().max(1000).required() }).required(),
   razorpayVerification: Joi.object({

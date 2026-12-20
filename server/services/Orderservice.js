@@ -846,6 +846,22 @@ static async getOrdersAdmin({ page, limit, search, status, payment }) {
   }
 }
 
+static async confirmCodCollection(orderId, adminId) {
+  const result = await Order.updateOne({
+    _id: orderId, orderStatus: "delivered", paymentMethod: "cod", paymentStatus: "cod",
+    "items.status": { $nin: ["cancelled", "returned", "return_requested"] },
+    refundedAmount: { $in: [null, 0] },
+    codCollectionConfirmedAt: null,
+    razorpay_payment_id: null,
+  }, { $set: {
+    paymentStatus: "paid", codCollectionConfirmedBy: adminId, codCollectionConfirmedAt: new Date(),
+  } }, { runValidators: true });
+  if (!result.modifiedCount) {
+    throw new ConflictError("Only unreconciled, fully delivered COD orders can be confirmed. Refresh and verify the order.");
+  }
+  logger.info("Historical COD collection confirmed", { orderId, adminId });
+}
+
 static async updateOrderStatus(orderId, status) {
   try {
     if (!mongoose.isValidObjectId(orderId)) throw new ValidationError("Invalid order");
@@ -1002,6 +1018,7 @@ static async cancelOrder(user, data, { source, expected } = {}) {
       order.trackingDates.cancelled = new Date();
       await order.save({ session });
 
+      await CouponService.releaseCancelledOrder(order, session);
       cancelledOrder = order;
       releasedReservation = reservation;
     });
@@ -1166,6 +1183,7 @@ static async cancelOrderItem(user, data) {
 
       await order.save({ session });
 
+      if (isLastActiveItem) await CouponService.releaseCancelledOrder(order, session);
       stockChange = reservation ? { reservation, item } : null;
       result = {
         order,

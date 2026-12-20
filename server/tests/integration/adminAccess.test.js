@@ -31,7 +31,7 @@ const privateRoutes = [
   "get /concerns", "get /concerns/id", "patch /concerns/id/read", "patch /concerns/id/status",
   "post /concerns/id/reply", "post /coupon", "get /coupon", "get /coupon/id",
   "patch /coupon/id/toggle", "patch /coupon/id", "delete /coupon/id",
-  "get /orders/report", "get /orders", "patch /orders/id/status", "post /return/id/status", "get /returns",
+  "get /orders/report", "get /orders", "patch /orders/id/status", "patch /orders/id/cod-collection", "post /return/id/status", "get /returns",
 ];
 const credentials = { email: "admin@example.com", password: "TestOnly123!" };
 let admin;
