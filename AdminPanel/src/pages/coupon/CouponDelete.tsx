@@ -2,16 +2,16 @@ import { useState } from "react";
 import { toast } from 'react-toastify'
 import {
   deleteCoupon,
-  getCoupons,
 } from "../../redux/features/CouponSlice";
 import { useAppDispatch } from "../../redux/hooks";
 
 export type props = {
   id: string;
   removeClose: () => void;
+  refresh: () => void;
 };
 
-const CouponDelete = ({ id, removeClose }: props) => {
+const CouponDelete = ({ id, removeClose, refresh }: props) => {
   const dispatch = useAppDispatch();
   const [loading, setLoading] = useState(false);
 
@@ -21,19 +21,11 @@ const CouponDelete = ({ id, removeClose }: props) => {
     setLoading(true);
 
     try {
-      const limit = 10;
-      const search = "";
-      const filter = "";
-      const page = 1;
-
       await dispatch(deleteCoupon(id)).unwrap();
 
       toast.success("Coupon deleted successfully!");
 
-      await dispatch(
-        getCoupons({ page, limit, search, filter })
-      ).unwrap();
-
+      refresh();
       removeClose();
     } catch (error) {
       toast.error(

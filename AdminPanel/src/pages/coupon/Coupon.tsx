@@ -1,3 +1,4 @@
+import type { BaseCoupon } from "../../utils/BaseType";
 import { ListSkeleton } from "../../loading/skeleton"
 import { useEffect, useState } from "react";
 import CouponForm from "./CouponForm";
@@ -6,9 +7,9 @@ import {
   addpage,
   getCoupons,
   minusPage,
+  resetCouponPage,
 } from "../../redux/features/CouponSlice";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import AdminSidebar from "../../components/Adminsidebar";
 import { toast } from "react-toastify";
 import CouponDelete from "./CouponDelete";
 import { Link } from "react-router-dom";
@@ -20,13 +21,13 @@ const Coupon = () => {
   const [search, setSearch] = useState("");
   const [remove, setRemove] = useState(false);
   const [id, setId] = useState("");
-  const [editId, setEditid] = useState("");
+  const [editing, setEditing] = useState<BaseCoupon>();
 
   const dispatch = useAppDispatch();
 
   const onCLose = () => {
     setForm(false);
-    setEditid("");
+    setEditing(undefined);
   };
 
   const removeClose = () => {
@@ -44,6 +45,10 @@ const Coupon = () => {
   } = useAppSelector((state) => state.couponData);
 
   const limit = 5;
+  const refresh = () => {
+    void dispatch(getCoupons({ page, limit, search, filter })).unwrap()
+      .catch(() => toast.error("Coupon saved. Refresh the list to see changes."));
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -60,10 +65,9 @@ const Coupon = () => {
 
   return (
     <div className="flex min-h-screen w-full bg-[#f8f9fc] text-slate-800">
-      <AdminSidebar />
 
       {remove && (
-        <CouponDelete removeClose={removeClose} id={id} />
+        <CouponDelete removeClose={removeClose} id={id} refresh={refresh} />
       )}
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
@@ -94,7 +98,7 @@ const Coupon = () => {
           </button>
         </header>
 
-        {form && <CouponForm onCLose={onCLose} editId={editId} />}
+        {form && <CouponForm onCLose={onCLose} coupon={editing} refresh={refresh} />}
 
         {/* Summary cards */}
         <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -165,7 +169,7 @@ const Coupon = () => {
                 type="text"
                 placeholder="Search coupon code..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { dispatch(resetCouponPage()); setSearch(e.target.value) }}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-11 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100"
               />
             </div>
@@ -173,7 +177,7 @@ const Coupon = () => {
             <div className="relative sm:w-64">
               <select
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+                onChange={(e) => { dispatch(resetCouponPage()); setFilter(e.target.value) }}
                 className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-10 text-sm font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100"
               >
                 <option value="">All coupons</option>
@@ -197,6 +201,7 @@ const Coupon = () => {
             <button
               type="button"
               onClick={() => {
+                dispatch(resetCouponPage());
                 setSearch("");
                 setFilter("");
               }}
@@ -308,7 +313,8 @@ const Coupon = () => {
                           Used
                         </p>
                         <p className="text-sm text-slate-600">
-                          {coupon.usedCount}
+                          {coupon.usedCount} / {coupon.usageLimit ?? "∞"}
+                          <span className="block text-xs">{coupon.perUserLimit} per user</span>
                         </p>
                       </div>
 
@@ -358,9 +364,7 @@ const Coupon = () => {
                                 activeToggle(coupon._id)
                               ).unwrap();
 
-                              dispatch(
-                                getCoupons({ page, search, filter, limit })
-                              );
+                              refresh();
 
                               toast.success(
                                 result.message ||
@@ -420,7 +424,7 @@ const Coupon = () => {
                             type="button"
                             onClick={() => {
                               setForm(true);
-                              setEditid(coupon._id);
+                              setEditing(coupon);
                             }}
                             className="rounded-lg border border-orange-100 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-600 transition hover:bg-orange-100"
                           >
@@ -498,7 +502,7 @@ const Coupon = () => {
                 coupons
               </p>
 
-              <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                 <button
                   disabled={page <= 1 || loading}
                   onClick={() => dispatch(minusPage())}

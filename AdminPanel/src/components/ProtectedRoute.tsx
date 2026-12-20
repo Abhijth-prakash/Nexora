@@ -1,19 +1,22 @@
-import { useEffect } from "react"
-import { Navigate, Outlet, useLocation } from "react-router-dom"
+import { useEffect, useId } from "react"
+import { Navigate, Outlet } from "react-router-dom"
 import { adminSessionEvent, checkAdminSession, clearAdminSession } from "../redux/features/adminSlice"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
+import { Skeleton } from "../loading/skeleton"
 import ClientApi from "../utils/api"
 
 const ProtectedRoute = () => {
   const dispatch = useAppDispatch()
-  const { key } = useLocation()
-  const { Authenticated, sessionEnded, verifiedKey, expiresAt } = useAppSelector(state => state.AdminData)
+  // Verify each entry into the protected route tree, including a fresh mount
+  // with an existing Redux store. Child routes share this guard instance.
+  const guardId = useId()
+  const { Authenticated, sessionEnded, verifiedGuardId, expiresAt } = useAppSelector(state => state.AdminData)
 
   useEffect(() => {
     if (sessionEnded) return
-    const request = dispatch(checkAdminSession(key))
+    const request = dispatch(checkAdminSession(guardId))
     return () => request.abort()
-  }, [dispatch, key, sessionEnded])
+  }, [dispatch, guardId, sessionEnded])
 
   useEffect(() => {
     let active = true
@@ -47,7 +50,17 @@ const ProtectedRoute = () => {
   }, [dispatch, expiresAt])
 
   if (sessionEnded) return <Navigate to="/" replace />
-  if (!Authenticated || verifiedKey !== key) return <p role="status">Checking admin session…</p>
+  if (!Authenticated || verifiedGuardId !== guardId || !expiresAt || expiresAt <= Date.now()) {
+    return (
+      <div role="status" aria-label="Checking admin session" className="flex min-h-screen gap-8 p-6">
+        <Skeleton className="hidden w-56 lg:block" />
+        <div className="flex-1 space-y-6">
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="h-32" />
+        </div>
+      </div>
+    )
+  }
   return <Outlet />
 }
 

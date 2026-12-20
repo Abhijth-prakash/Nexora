@@ -147,3 +147,17 @@ test("a stock restoration failure rolls back the admin cancellation and refund",
   expect(await Order.findById(order.id)).toMatchObject({ orderStatus: "confirmed", paymentStatus: "paid" });
   expect(await Wallet.exists({ user: order.user })).toBeNull();
 });
+
+test("approved COD return restores stock and refunds exactly once on receipt", async () => {
+  const order = await fixture("out_for_delivery");
+  await move(order, "delivered");
+  const ret = await ReturnService.generateReturn(order.user, { orderId: order.id, reasonForreturning: "other" });
+  const update = status => ReturnService.updateReturnStatus(ret._id, status);
+  await expect(update("received")).rejects.toMatchObject({ statusCode: 409 });
+  for (const status of ["approved", "pickup_scheduled", "picked_up"]) await update(status);
+  expect((await update("received")).status).toBe("refunded");
+  await expect(update("received")).rejects.toMatchObject({ statusCode: 409 });
+  expect((await Order.findById(order.id)).orderStatus).toBe("returned");
+  expect((await Product.findById(order.items[0].product)).stock).toBe(7);
+  expect((await Wallet.findOne({ user: order.user })).balance).toBe(200);
+});

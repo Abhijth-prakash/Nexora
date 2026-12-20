@@ -11,6 +11,7 @@ export type ProductState = {
      error: string | null
      page:number
      totalPages:number,
+     listRequestId?: string
      lastQuery:{
         page:number,
         search:string,
@@ -107,9 +108,9 @@ export const updateProduct = createAsyncThunk(
 //get products
 export const getProducts = createAsyncThunk(
     'admin/getproducts',
-    async ({page,search,sort,filter}:{page:number,search:string,sort:string,filter:string},{rejectWithValue})=>{
+    async ({page,search,sort,filter}:{page:number,search:string,sort:string,filter:string},{rejectWithValue, signal})=>{
         try{
-            const response = await Product_Api.getProducts(page,search,sort,filter)
+            const response = await Product_Api.getProducts(page,search,sort,filter,signal)
             return response.data
 
         }catch(error){
@@ -239,6 +240,7 @@ const productSlice = createSlice({
     name:"productslice",
     initialState,
     reducers:{
+        resetProductPage: state => { state.page = 1 },
         addpage:(state)=>{
             state.page+=1
         },
@@ -265,17 +267,24 @@ const productSlice = createSlice({
             })
 
             //get product
-            .addCase(getProducts.pending,(state,)=>{
+            .addCase(getProducts.pending, (state, action) => {
+                state.listRequestId = action.meta.requestId
+                state.error = null
                 state.loading = true
             })
-            .addCase(getProducts.fulfilled,(state,action)=>{
+            .addCase(getProducts.fulfilled, (state, action) => {
+                if (state.listRequestId !== action.meta.requestId) return
+                state.listRequestId = undefined
                 state.loading = false
                 state.totalPages = Number(action.payload.totalPages)
+                state.page = Math.min(state.page, Math.max(1, state.totalPages))
                 state.products = action.payload.products
                 state.lastQuery= action.meta.arg
 
             })
-            .addCase(getProducts.rejected,(state,action)=>{
+            .addCase(getProducts.rejected, (state, action) => {
+                if (state.listRequestId !== action.meta.requestId) return
+                state.listRequestId = undefined
                 state.loading = false
                 state.error = action.payload as string
             })
@@ -369,4 +378,4 @@ const productSlice = createSlice({
 
 
 export default productSlice.reducer
-export const{addpage,minupage} = productSlice.actions
+export const{resetProductPage,addpage,minupage} = productSlice.actions

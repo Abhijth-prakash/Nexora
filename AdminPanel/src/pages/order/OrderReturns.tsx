@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { getAllReturns, updateReturnStatus } from "../../redux/features/orderSlice";
-import AdminSidebar from "../../components/Adminsidebar";
 import {
   Search,
   ChevronDown,
@@ -223,7 +222,6 @@ const OrderReturns = () => {
 
   return (
     <div className="flex min-h-screen bg-white">
-      <AdminSidebar />
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:px-10">
 

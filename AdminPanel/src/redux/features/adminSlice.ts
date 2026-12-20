@@ -7,7 +7,7 @@ import { Admin_Api } from "../../utils/api";
 
 type AdminState = {
   sessionEnded: boolean
-  verifiedKey?: string
+  verifiedGuardId?: string
   expiresAt?: number
   admin: BaseAdmin | null
   loading: boolean,
@@ -28,7 +28,7 @@ const signedOut = { ...initialState, sessionEnded: true }
 
 export const checkAdminSession = createAsyncThunk(
   "admin/session",
-  async (_key: string, { signal }) => {
+  async (_guardId: string, { signal }) => {
     // A failed logout can leave the HttpOnly cookie intact. Storage can only deny access.
     let signedOutLocally = false
     try {
@@ -161,13 +161,13 @@ const adminSLice = createSlice({
 
 
         .addCase(checkAdminSession.pending, state => {
-          state.verifiedKey = undefined
+          state.verifiedGuardId = undefined
         })
         .addCase(checkAdminSession.fulfilled, (_, { payload, meta }) => ({
           ...initialState,
           admin: payload.admin,
           Authenticated: true,
-          verifiedKey: meta.arg,
+          verifiedGuardId: meta.arg,
           expiresAt: payload.expiresAt,
         }))
         .addCase(checkAdminSession.rejected, (state, action) =>

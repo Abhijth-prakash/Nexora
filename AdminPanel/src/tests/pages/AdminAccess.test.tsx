@@ -21,7 +21,7 @@ test.each(paths)("denies direct navigation to %s before mounting the page", asyn
   const api = mockApi((method, url) => url === "/admin/session"
     ? new Error("Authentication required") : unexpectedRequest(method, url))
   renderApp(<App />, { initialEntries: [path] })
-  expect(screen.getByText("Checking admin session…")).toBeVisible()
+  expect(screen.getByRole("status", { name: "Checking admin session" })).toBeVisible()
   expect(await screen.findByPlaceholderText(login)).toBeVisible()
   expect(api).toHaveBeenCalledTimes(1)
   expect(api.mock.calls[0][0].withCredentials).toBe(true)
@@ -111,17 +111,43 @@ test("a session change in another tab removes the private page", async () => {
   expect(store.getState().UsersData.user).toEqual([])
 })
 
-test("private navigation checks the session again before fetching the next page", async () => {
-  let checks = 0
-  mockApi((method, url) => {
-    if (url === "/admin/session") return ++checks === 1 ? session() : new Error("Session expired")
+test("private navigation keeps the sidebar mounted while the next page loads", async () => {
+  let finish!: (data: unknown) => void
+  const delayed = new Promise(resolve => { finish = resolve })
+  const api = mockApi((method, url) => {
+    if (url === "/admin/session") return session()
     if (url === "/admin/users/view") return users
+    if (url === "/admin/orders") return delayed
+    return unexpectedRequest(method, url)
+  })
+  renderApp(<App />, { initialEntries: ["/admin/users/view"] })
+  await screen.findByText("private@example.test")
+  const sidebar = screen.getByRole("complementary")
+  await userEvent.setup().click(screen.getByRole("link", { name: "Orders" }))
+  await waitFor(() => expect(api.mock.calls.some(([c]) => c.url === "/admin/orders")).toBe(true))
+  expect(screen.getByRole("complementary")).toBe(sidebar)
+  expect(screen.queryByRole("status", { name: "Checking admin session" })).toBeNull()
+  await act(async () => {
+    finish({ data: { orders: [], totalOrders: 0, currentPage: 1, totalPages: 1, stats: {} } })
+    await delayed
+  })
+  expect(screen.getByRole("complementary")).toBe(sidebar)
+  expect(api.mock.calls.filter(([c]) => c.url === "/admin/session")).toHaveLength(1)
+})
+
+test("a rejected page request after navigation clears the verified session", async () => {
+  const api = mockApi((method, url, config) => {
+    if (url === "/admin/session") return session()
+    if (url === "/admin/users/view") return users
+    if (url === "/admin/orders") throw new AxiosError("Expired", "ERR_BAD_REQUEST", config, undefined, {
+      status: 401, statusText: "Unauthorized", headers: {}, config, data: {},
+    })
     return unexpectedRequest(method, url)
   })
   const { store } = renderApp(<App />, { initialEntries: ["/admin/users/view"] })
   await screen.findByText("private@example.test")
   await userEvent.setup().click(screen.getByRole("link", { name: "Orders" }))
   expect(await screen.findByPlaceholderText(login)).toBeVisible()
-  expect(checks).toBe(2)
+  expect(api.mock.calls.filter(([c]) => c.url === "/admin/session")).toHaveLength(1)
   expect(store.getState().UsersData.user).toEqual([])
 })

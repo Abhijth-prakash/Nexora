@@ -1,9 +1,8 @@
 import { ListSkeleton } from "../../loading/skeleton"
-import { useEffect, useState } from "react"
-import { addPage, getUser, minusPage } from "../../redux/features/userSlice"
+import { useEffect, useState, useRef } from "react"
+import { resetUserPage, addPage, getUser, minusPage } from "../../redux/features/userSlice"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
 import BlockUsers from "./BlockUsers"
-import AdminSidebar from "../../components/Adminsidebar"
 
 /* ---------- small presentational helpers (no logic) ---------- */
 
@@ -71,28 +70,30 @@ const ViewUsers = () => {
     (state) => state.UsersData
   )
 
-  const busy = loading || (!lastQuery && !error)
   const [showBlockuser, setShowBlockuser] = useState(false)
   const [banned, setBanned] = useState(false)
   const [search, setSearch] = useState("")
   const [id, setId] = useState("")
   const [filter, setFilter] = useState("")
 
+  const busy = loading || (!error && lastQuery?.search.trim() !== search.trim())
+  const [detailId, setDetailId] = useState("")
+  const detail = user.find(item => item._id === detailId)
+  const dialog = useRef<HTMLDialogElement>(null)
+
   useEffect(() => {
-    const sameQuery =
-      lastQuery?.page === page &&
-      lastQuery?.search === search &&
-      lastQuery?.filter === filter
+    if (detailId) dialog.current?.showModal()
+  }, [detailId])
 
-    if (sameQuery) {
-      return
-    }
-
+  useEffect(() => {
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      dispatch(getUser({ page, search, filter }))
-    }, 300)
-
-    return () => clearTimeout(timer)
+      dispatch(getUser({ page, search: search.trim(), filter }, { signal: controller.signal }))
+    }, search ? 300 : 0)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
   }, [dispatch, page, search, filter])
 
   const columns = "md:grid-cols-[2fr_2.5fr_1.4fr_2fr]"
@@ -105,8 +106,6 @@ const ViewUsers = () => {
 
   return (
     <div className="flex min-h-screen w-full bg-[#f8f9fc] text-slate-800">
-      {/* Sidebar */}
-      <AdminSidebar />
 
       {/* Main content */}
       <main className="relative min-w-0 flex-1 overflow-hidden px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
@@ -117,7 +116,19 @@ const ViewUsers = () => {
         />
 
         <div className="relative w-full">
-          {/* Block / Unblock modal */}
+          <dialog ref={dialog} onClose={() => setDetailId("")} aria-labelledby="customer-title"
+            className="m-auto w-[90%] max-w-md rounded-xl bg-white p-6 text-slate-800 backdrop:bg-black/50">
+            <h2 id="customer-title" className="mb-4 text-lg font-bold">Customer details</h2>
+            {detail ? (
+              <div className="space-y-2 break-words">
+                <p>{detail.name}</p>
+                <p>{detail.email}</p>
+                <p>{detail.verified ? "Verified" : "Unverified"} · {detail.banned ? "Banned" : "Active"}</p>
+                <p className="text-xs text-slate-500">Customer ID {detail._id}</p>
+              </div>
+            ) : <p>Customer unavailable</p>}
+            <button type="button" className="mt-5 font-semibold text-orange-600" onClick={() => dialog.current?.close()}>Close</button>
+          </dialog>
           {showBlockuser && (
             <BlockUsers
               onClose={onclose}
@@ -160,7 +171,7 @@ const ViewUsers = () => {
                 <p className="text-xl font-bold leading-tight text-slate-900">
                   {page}
                   <span className="ml-1 text-sm font-medium text-slate-400">
-                    / {pages ?? 1}
+                    / {pages || 1}
                   </span>
                 </p>
               </div>
@@ -204,7 +215,7 @@ const ViewUsers = () => {
                   type="text"
                   placeholder="Search by name or email..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { dispatch(resetUserPage()); setSearch(e.target.value) }}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-11 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100"
                 />
               </div>
@@ -223,7 +234,7 @@ const ViewUsers = () => {
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setFilter(f.value)}
+                      onClick={() => { dispatch(resetUserPage()); setFilter(f.value) }}
                       className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 lg:flex-none ${
                         active
                           ? "bg-white text-orange-600 shadow-sm"
@@ -249,10 +260,11 @@ const ViewUsers = () => {
 
             <div className="flex min-h-[280px] flex-col">
               {/* Loading */}
-              {busy && !user.length && <ListSkeleton label="Loading users" columns={{ count: 4, className: `md:grid ${columns}` }} image />}
+              {busy && <ListSkeleton label="Loading users" columns={{ count: 4, className: `md:grid ${columns}` }} image />}
 
               {/* Empty state */}
-              {!busy && user.length === 0 && (
+              {!busy && error && <p role="alert" className="p-6">{error}</p>}
+              {!busy && !error && user.length === 0 && (
                 <div className="flex flex-1 flex-col items-center justify-center px-5 py-20 text-center">
                   <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-orange-50 text-orange-400 ring-8 ring-orange-50/60">
                     <Icon className="h-7 w-7" strokeWidth={1.7}>
@@ -271,16 +283,9 @@ const ViewUsers = () => {
               )}
 
               {/* Users */}
-              {user.length > 0 && (
+              {!busy && !error && user.length > 0 && (
                 <div className="flex flex-col divide-y divide-slate-100">
-                  {user
-                    .filter((item) =>
-                      item.name.toLowerCase().includes(search.toLowerCase())
-                    )
-                    .filter((item) =>
-                      item.email.toLowerCase().includes(search.toLowerCase())
-                    )
-                    .map((item) => (
+                  {user.map((item) => (
                       <div
                         key={item._id}
                         className={`group relative grid grid-cols-1 gap-4 px-5 py-4 transition-colors hover:bg-orange-50/40 sm:px-6 md:items-center md:gap-6 md:px-8 ${columns}`}
@@ -307,6 +312,7 @@ const ViewUsers = () => {
 
                             <button
                               type="button"
+                              onClick={() => setDetailId(item._id)}
                               className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-orange-600 transition hover:text-orange-700 focus:outline-none focus-visible:underline"
                             >
                               <Icon className="h-3.5 w-3.5">
@@ -393,7 +399,7 @@ const ViewUsers = () => {
                 <p className="text-sm text-slate-500">
                   Page{" "}
                   <span className="font-bold text-slate-800">{page}</span> of{" "}
-                  <span className="font-bold text-slate-800">{pages ?? 1}</span>
+                  <span className="font-bold text-slate-800">{pages || 1}</span>
                 </p>
 
                 <div className="flex items-center justify-between gap-3 sm:justify-end">
@@ -409,7 +415,7 @@ const ViewUsers = () => {
                   </button>
 
                   <button
-                    disabled={pages === null || page === pages || loading}
+                    disabled={!pages || page >= pages || loading}
                     onClick={() => dispatch(addPage())}
                     className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-orange-500/25 transition hover:bg-orange-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                   >

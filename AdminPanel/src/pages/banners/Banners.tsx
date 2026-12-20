@@ -2,7 +2,6 @@ import { TableRowsSkeleton } from "../../loading/skeleton"
 import { useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import AdminSidebar from "../../components/Adminsidebar";
 import { clearAdminSession } from "../../redux/features/adminSlice";
 import {
   getBanners,
@@ -195,8 +194,6 @@ const Banners = () => {
   return (
     <div className="flex min-h-screen w-full bg-[#f8f9fc] text-slate-800">
 
-      {/* Sidebar - always rendered */}
-      <AdminSidebar />
 
       {/* Main content */}
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">

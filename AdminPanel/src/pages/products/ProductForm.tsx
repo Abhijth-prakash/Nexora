@@ -49,11 +49,11 @@ const imageUrlToFile = async (
 const ProductForm = ({ onClose, editId }: props) => {
   const dispatch = useAppDispatch();
 
-  const { fetched, categories, subCategories } = useAppSelector(
+  const { categories, subCategories, category: selectedParent } = useAppSelector(
     (state) => state.categoryData
   );
 
-  const { product, loading: productLoading, error: productError } = useAppSelector((state) => state.productData);
+  const { product, lastQuery: query, loading: productLoading, error: productError } = useAppSelector((state) => state.productData);
 
   const [category, setCategory] = useState("");
   const [subcategory, setSubCategory] = useState("");
@@ -111,13 +111,6 @@ const ProductForm = ({ onClose, editId }: props) => {
       editId ? updateproductSchema : productSchema
     ) as Resolver<ProductFormData>,
   });
-
-  // Fetch categories.
-  useEffect(() => {
-    if (!fetched) {
-      dispatch(getallCategories());
-    }
-  }, [fetched, dispatch]);
 
   // Fetch subcategories for the selected category.
   useEffect(() => {
@@ -215,10 +208,6 @@ const ProductForm = ({ onClose, editId }: props) => {
 
   const dataHandle = async (data: ProductFormData) => {
     try {
-      const page = 1;
-      const search = "";
-      const filter = "";
-      const sort = "";
 
       if (editId) {
         if (images.length === 0) {
@@ -255,7 +244,7 @@ const ProductForm = ({ onClose, editId }: props) => {
 
         toast.success("Product updated successfully!");
 
-        dispatch(getProducts({ page, search, filter, sort }));
+        if (query) dispatch(getProducts(query));
         dispatch(getallCategories());
 
         onClose();
@@ -314,7 +303,7 @@ const ProductForm = ({ onClose, editId }: props) => {
 
       toast.success("Product added successfully!");
 
-      dispatch(getProducts({ page, search, filter, sort }));
+      if (query) dispatch(getProducts(query));
       dispatch(getallCategories());
 
       onClose();
@@ -324,8 +313,6 @@ const ProductForm = ({ onClose, editId }: props) => {
           ? error
           : "Failed to save product. Please try again."
       );
-
-      onClose();
     }
   };
 
@@ -422,7 +409,7 @@ const ProductForm = ({ onClose, editId }: props) => {
                       >
                         <option value="">Select category</option>
 
-                        {categories.map((item) => (
+                        {categories.filter(item => item.isVisible).map((item) => (
                           <option key={item._id} value={item._id}>
                             {item.name}
                           </option>
@@ -442,7 +429,7 @@ const ProductForm = ({ onClose, editId }: props) => {
                       >
                         <option value="">Select subcategory</option>
 
-                        {subCategories.map((item) => (
+                        {selectedParent?._id === category && subCategories.filter(item => item.isVisible).map((item) => (
                           <option key={item._id} value={item._id}>
                             {item.name}
                           </option>

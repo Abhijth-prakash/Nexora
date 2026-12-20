@@ -5,6 +5,7 @@ const OrderController = require('../../controllers/users/orderController')
 
 router.use("/orders", authenticateAdmin)
 
+router.get('/orders/report', OrderController.report)
 router.get('/orders',OrderController.getOrdersAdmin)
 router.patch("/orders/:id/status",OrderController.updateOrderStatus);
 

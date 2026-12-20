@@ -183,19 +183,16 @@ export const couponSchema = z
       message: "A valid expiry date is required",
     }),
 
-  usageLimit: z.preprocess(
-  (value) => (value === "" || value === null ? undefined : value),
-  z.number()
-    .int("Usage limit must be an integer")
-    .min(1, "Usage limit must be at least 1")
-    .optional()
-    .nullable()
-),
-    perUserLimit: z.coerce
-      .number()
+    usageLimit: z.number()
+      .int("Usage limit must be an integer")
+      .min(1, "Usage limit must be at least 1")
+      .max(1000000)
+      .nullable(),
+
+    perUserLimit: z.number()
       .int("Per-user limit must be an integer")
       .min(1, "Per-user limit must be at least 1")
-      .default(1),
+      .max(1000000),
 
     applicableCategories: z
       .array(

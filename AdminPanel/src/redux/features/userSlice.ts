@@ -10,6 +10,7 @@ type UserState = {
   pages: number | null
   totalUsers: number
   error: string | null
+  listRequestId?: string
   lastQuery: {
   page: number
   search: string
@@ -33,10 +34,10 @@ const initialState: UserState = {
 export const getUser = createAsyncThunk(
   "users/getUsers",
 
-  async ({page,search,filter}:{page:number,search:string,filter:string}, { rejectWithValue }) => {
+  async ({page,search,filter}:{page:number,search:string,filter:string}, { rejectWithValue, signal }) => {
     try {
 
-      const response = await user_APi.getusers(page,search,filter)
+      const response = await user_APi.getusers(page,search,filter,signal)
       return response.data
 
     } catch (error) {
@@ -116,6 +117,7 @@ const UserSlice = createSlice({
   initialState,
 
   reducers: {
+    resetUserPage: state => { state.page = 1 },
 
     addPage: (state) => {
       state.page += 1
@@ -136,21 +138,23 @@ const UserSlice = createSlice({
     builder
 
 
-      .addCase(getUser.pending, (state) => {
-
-        state.loading = true
+      .addCase(getUser.pending, (state, action) => {
+        state.listRequestId = action.meta.requestId
         state.error = null
+        state.loading = true
 
       })
 
 
       .addCase(getUser.fulfilled, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return
+        state.listRequestId = undefined
 
         state.loading = false
 
         state.user = action.payload.data.users
 
-        state.page = action.payload.data.currentPage
+        state.page = Math.min(action.payload.data.currentPage, Math.max(1, action.payload.data.totalPages))
 
         state.pages = action.payload.data.totalPages
 
@@ -160,12 +164,12 @@ const UserSlice = createSlice({
       })
 
       .addCase(getUser.rejected, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return
+        state.listRequestId = undefined
 
         state.loading = false
 
-        state.error =
-          (action.payload as string) ||
-          "Failed to get users"
+        if (!action.meta.aborted) state.error = (action.payload as string) || "Failed to get users"
 
 
       })
@@ -203,6 +207,7 @@ const UserSlice = createSlice({
 export default UserSlice.reducer
 
 export const {
+  resetUserPage,
   addPage,
   minusPage
 } = UserSlice.actions

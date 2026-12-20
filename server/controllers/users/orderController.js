@@ -1,3 +1,4 @@
+const ReportingService = require("../../services/ReportingService");
 const schemas = require("../../utils/requestValidation");
 const { Idvalidation } = require("../../utils/validation");
 const OrderService = require("../../services/Orderservice");
@@ -247,6 +248,13 @@ static getOrders = BaseController.asyncHandler(
 
 
 //getOrders for admin
+static report = BaseController.asyncHandler(async (req, res) => {
+  const query = BaseController.validateRequest(schemas.adminReport, req.query);
+  const report = await ReportingService.report(query);
+  BaseController.logAction("ADMIN_REPORT", req.admin, { view: query.view });
+  return BaseController.sendSuccessResponse(res, "Report generated", report);
+});
+
 static getOrdersAdmin = BaseController.asyncHandler(
   async (req, res) => {
 

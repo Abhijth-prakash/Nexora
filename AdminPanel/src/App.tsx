@@ -12,6 +12,7 @@ import { ToastContainer } from "react-toastify"
 import "react-toastify/dist/ReactToastify.css"
 import CategoryDetails from "./pages/category/CategoryDetails"
 import Product from "./pages/products/Product"
+import AdminLayout from "./components/AdminLayout"
 import ProtectedRoute from "./components/ProtectedRoute"
 import PublicRoute from "./components/PublicRoute"
 import ProductDetails from "./pages/products/ProductDetails"
@@ -38,21 +39,23 @@ function App() {
           <Route path="/resetpassword" element={<ResetPassword></ResetPassword>}></Route>
         </Route>
         <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<Dashboard></Dashboard>}></Route>
-          <Route path="/admin/users/view" element={<ViewUsers></ViewUsers>}></Route>
-          <Route path="/admin/concerns" element={<CustomerConcerns />} />
-          <Route path="/admin/banners" element={<Banners />} />
-          <Route path="/admin/category" element={<Category></Category>}></Route>
+          <Route element={<AdminLayout />}>
+            <Route path="/dashboard" element={<Dashboard></Dashboard>}></Route>
+            <Route path="/admin/users/view" element={<ViewUsers></ViewUsers>}></Route>
+            <Route path="/admin/concerns" element={<CustomerConcerns />} />
+            <Route path="/admin/banners" element={<Banners />} />
+            <Route path="/admin/category" element={<Category></Category>}></Route>
+            <Route path="/admin/products" element={<Product></Product>}></Route>
+            <Route path="/admin/coupon" element={<Coupon></Coupon>}></Route>
+            <Route path="/admin/orders" element={<Orders></Orders>}></Route>
+            <Route path="/admin/orders/:id" element={<Order></Order>}></Route>
+            <Route path="/admin/orders/returns" element={<OrderReturns></OrderReturns>}></Route>
+            <Route path="/admin/orders/returns/:id" element={<RetunDetails></RetunDetails>}></Route>
+            <Route path="/admin/sales" element={<Sales></Sales>}></Route>
+          </Route>
           <Route path="/admin/category/:id" element={<CategoryDetails></CategoryDetails>}></Route>
-          <Route path="/admin/products" element={<Product></Product>}></Route>
           <Route path="/admin/products/:id" element={<ProductDetails></ProductDetails>}></Route>
-          <Route path="/admin/coupon" element={<Coupon></Coupon>}></Route>
           <Route path="/admin/coupon/:id" element={<CouponDetails></CouponDetails>}></Route>
-          <Route path="/admin/orders" element={<Orders></Orders>}></Route>
-          <Route path="/admin/orders/:id" element={<Order></Order>}></Route>
-          <Route path="/admin/orders/returns" element={<OrderReturns></OrderReturns>}></Route>
-          <Route path="/admin/orders/returns/:id" element={<RetunDetails></RetunDetails>}></Route>
-          <Route path="/admin/sales" element={<Sales></Sales>}></Route>
         </Route>
       </Routes>
           <ToastContainer

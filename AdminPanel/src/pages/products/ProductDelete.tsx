@@ -1,5 +1,5 @@
 import { toast } from 'react-toastify'
-import { useAppDispatch } from '../../redux/hooks'
+import { useAppDispatch, useAppSelector } from '../../redux/hooks'
 import { deleteProduct, getProducts } from '../../redux/features/ProductSlice'
 
 export type props = {
@@ -8,6 +8,7 @@ export type props = {
 }
 
 const ProductDelete = ({ id, removeClose }: props) => {
+    const query = useAppSelector(state => state.productData.lastQuery)
     const dispatch = useAppDispatch()
 
     const Handle = async () => {
@@ -16,12 +17,7 @@ const ProductDelete = ({ id, removeClose }: props) => {
             toast.success('Product deleted successfully')
             removeClose()
 
-            const page = 1
-            const search = ''
-            const filter = ''
-            const sort = ''
-
-            dispatch(getProducts({ page, search, filter, sort }))
+            if (query) dispatch(getProducts(query))
         } catch (error) {
             toast.error('Failed to delete product')
         }

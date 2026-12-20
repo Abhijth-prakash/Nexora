@@ -1,5 +1,6 @@
-import { Image, MessageSquare } from "lucide-react"
-import { NavLink, useNavigate } from "react-router-dom"
+import { useEffect, useRef, useState } from "react"
+import { Image, Menu, MessageSquare, X } from "lucide-react"
+import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAppDispatch } from "../redux/hooks"
 import { toast } from "react-toastify"
 import { Logout } from "../redux/features/adminSlice"
@@ -15,6 +16,20 @@ const AdminSidebar = () => {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
 
+  const drawer = useRef<HTMLDialogElement>(null)
+  const { key } = useLocation()
+  useEffect(() => {
+    drawer.current?.close()
+  }, [key])
+
+  const [compact, setCompact] = useState(() => window.matchMedia?.("(width < 64rem)").matches ?? false)
+  useEffect(() => {
+    const media = window.matchMedia?.("(width < 64rem)")
+    const resize = () => setCompact(media.matches)
+    media?.addEventListener("change", resize)
+    return () => media?.removeEventListener("change", resize)
+  }, [])
+
   const handleLogout = async () => {
     try {
       await dispatch(Logout()).unwrap()
@@ -24,8 +39,12 @@ const AdminSidebar = () => {
     }
   }
 
-  return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-hidden border-r border-gray-200 bg-white shadow-sm">
+  const sidebar = (
+    <aside className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col overflow-hidden border-r border-gray-200 bg-white shadow-sm">
+      {compact && (
+        <button type="button" onClick={() => drawer.current?.close()} aria-label="Close navigation"
+          className="absolute right-1 top-1 p-2 text-gray-700"><X size={18} /></button>
+      )}
       {/* ADMIN PROFILE */}
       <div className="shrink-0 border-b border-gray-100 px-6 py-6">
         <div className="flex items-center gap-4">
@@ -411,6 +430,21 @@ const AdminSidebar = () => {
         </button>
       </div>
     </aside>
+  )
+
+  if (!compact) return sidebar
+  return (
+    <>
+      <button type="button" aria-label="Open navigation" aria-haspopup="dialog"
+        onClick={() => drawer.current?.showModal()}
+        className="absolute left-2 top-2 z-30 rounded-lg border border-gray-200 bg-white p-2 text-gray-800 shadow-sm">
+        <Menu size={22} />
+      </button>
+      <dialog ref={drawer} aria-label="Admin navigation"
+        className="m-0 max-h-dvh bg-white p-0 backdrop:bg-black/40">
+        {sidebar}
+      </dialog>
+    </>
   )
 }
 

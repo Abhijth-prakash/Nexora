@@ -51,6 +51,19 @@ describe("admin category product counts", () => {
     expect(Object.fromEntries(byName)).toEqual(subCounts);
   }
 
+  test("rejects hidden assignments without changing existing associations or counts", async () => {
+    await ProductService.addProduct(input("Existing"));
+    await Category.updateOne({ _id: categoryA._id }, { isVisible: false });
+    await expect(ProductService.addProduct(input("Hidden parent"))).rejects.toThrow(/hidden/i);
+    await Category.updateOne({ _id: categoryA._id }, { isVisible: true });
+    await Subcategory.updateOne({ _id: first._id }, { isVisible: false });
+    await expect(ProductService.addProduct(input("Hidden child"))).rejects.toThrow(/hidden/i);
+    const product = await Product.findOne({ name: "Existing" });
+    await ProductService.updateProduct(product.id, { price: 120 });
+    expect((await Product.findById(product.id)).subCategory).toEqual(first._id);
+    await expectCounts(categoryA, 1, { Sneakers: 1, Boots: 0 });
+  });
+
   test("reads current products across pages and catalog mutations", async () => {
     await expectCounts(categoryA, 0, { Sneakers: 0, Boots: 0 });
     await ProductService.addProduct(input("Runner"));

@@ -22,8 +22,8 @@ class ProductService {
        
         const [existingProduct, category, subcategory] = await Promise.all([
             Product.findOne({ name: data.name }).select('_id').lean(),
-            Category.findById(data.category).select('_id').lean(),
-            Subcategory.findById(data.subCategory).select('category').lean(),
+            Category.findById(data.category).select('isVisible').lean(),
+            Subcategory.findById(data.subCategory).select('category isVisible').lean(),
         ]);
 
       
@@ -40,6 +40,10 @@ class ProductService {
         }
 
        
+        if (!category.isVisible || !subcategory.isVisible) {
+            throw new ValidationError('Cannot assign a hidden category or subcategory');
+        }
+
         if (String(subcategory.category) !== String(category._id)) {
             throw new ValidationError('Subcategory does not belong to the selected category');
         }
@@ -225,7 +229,7 @@ static async getProducts(page, search, sort, filter) {
       .populate("category", "name")
       .populate("subCategory", "name")
       .skip(skip)
-      .sort(sort ? { price: sort } : {})
+      .sort(sort ? { price: sort, _id: 1 } : { _id: 1 })
       .limit(limit);
 
     logger.info("Fetched products successfully");

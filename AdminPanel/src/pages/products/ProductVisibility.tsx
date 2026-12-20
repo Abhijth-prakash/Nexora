@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAppDispatch } from "../../redux/hooks";
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
   getProducts,
   visiblityToggle,
@@ -13,6 +13,7 @@ export type props = {
 };
 
 const ProductVisibility = ({ CloseVisble, visible, id }: props) => {
+  const query = useAppSelector(state => state.productData.lastQuery)
   const dispatch = useAppDispatch();
   const [loading, setLoading] = useState(false);
 
@@ -22,12 +23,7 @@ const ProductVisibility = ({ CloseVisble, visible, id }: props) => {
 
       await dispatch(visiblityToggle(id)).unwrap();
 
-      const page = 1;
-      const search = "";
-      const filter = "";
-      const sort = "";
-
-      dispatch(getProducts({ page, search, filter, sort }));
+      if (query) dispatch(getProducts(query));
 
       toast.success(
         visible

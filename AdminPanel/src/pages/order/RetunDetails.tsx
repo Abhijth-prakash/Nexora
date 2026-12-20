@@ -1,7 +1,8 @@
+import { useEffect, useState } from "react";
+import { getAllReturns } from "../../redux/features/orderSlice";
 import { DetailSkeleton } from "../../loading/skeleton"
 import { Link, useParams } from "react-router-dom";
-import { useAppSelector } from "../../redux/hooks";
-import AdminSidebar from "../../components/Adminsidebar";
+import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
   ArrowLeft,
   Package,
@@ -72,7 +73,17 @@ const formatTrackDate = (date?: string) => {
 const RetunDetails = () => {
   const { id } = useParams();
 
-  const { returns, loading } = useAppSelector(
+  const dispatch = useAppDispatch();
+  const [loadedId, setLoadedId] = useState<string>();
+  useEffect(() => {
+    const request = dispatch(getAllReturns());
+    void request.then(result => {
+      if (!getAllReturns.rejected.match(result) || !result.meta.aborted) setLoadedId(id);
+    });
+    return () => request.abort();
+  }, [dispatch, id]);
+
+  const { returns, loading, error } = useAppSelector(
     (state) => state.orderData
   );
 
@@ -81,10 +92,9 @@ const RetunDetails = () => {
     (item) => item._id === id
   );
 
-  if (loading && !returnRequest) {
+  if (loading || loadedId !== id) {
     return (
       <div className="flex min-h-screen bg-[#f8f9fc]">
-        <AdminSidebar />
         <main className="min-w-0 flex-1 p-5 sm:p-8">
           <DetailSkeleton label="Loading return details" layout="record" />
         </main>
@@ -92,10 +102,9 @@ const RetunDetails = () => {
     );
   }
 
-  if (!returnRequest) {
+  if (error || !returnRequest) {
     return (
       <div className="flex min-h-screen bg-[#f8f8f8]">
-        <AdminSidebar />
 
         <main className="flex flex-1 items-center justify-center px-5">
           <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center shadow-sm">
@@ -105,11 +114,11 @@ const RetunDetails = () => {
             />
 
             <h2 className="mt-4 text-xl font-bold text-gray-900">
-              Return not found
+              {error ? "Unable to load return" : "Return not found"}
             </h2>
 
             <p className="mt-2 text-sm text-gray-500">
-              This return request doesn't exist or may have been removed.
+              {error || "This return request doesn't exist or may have been removed."}
             </p>
 
             <Link
@@ -165,7 +174,6 @@ const RetunDetails = () => {
 
   return (
     <div className="flex min-h-screen bg-[#f8f8f8]">
-      <AdminSidebar />
 
       <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12">
         <div className="w-full">

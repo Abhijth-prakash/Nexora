@@ -214,6 +214,7 @@ const orderSchema = new mongoose.Schema(
 
 // Indexes
 orderSchema.index({ createdAt: -1 });
+orderSchema.index({ orderDate: -1 });
 
 // Get populated order
 orderSchema.statics.getCart = function (filter = {}) {

@@ -27,6 +27,7 @@ export type OrderState = {
     totalOrders: number
     stats: OrderStats
     lastQuery: OrderQuery | null
+    requestId?: string
     returns:BaseReturn[]
 }
 
@@ -186,12 +187,15 @@ const orderSlice = createSlice({
         build
 
         //get orders
-        .addCase(getOrders.pending, (state) => {
+        .addCase(getOrders.pending, (state, action) => {
+            state.requestId = action.meta.requestId
             state.loading = true
             state.error = null
         })
 
         .addCase(getOrders.fulfilled, (state, action) => {
+            if (state.requestId !== action.meta.requestId) return
+            state.requestId = undefined
             state.loading = false
             state.orders = action.payload.orders
             state.page = action.payload.currentPage
@@ -202,24 +206,33 @@ const orderSlice = createSlice({
         })
 
         .addCase(getOrders.rejected, (state, action) => {
+            if (state.requestId !== action.meta.requestId) return
+            state.requestId = undefined
             state.loading = false
+            if (action.meta.aborted) return
             state.error = (action.payload as string) || "Failed to get orders"
         })
 
         //get all returns
-        .addCase(getAllReturns.pending, (state) => {
+        .addCase(getAllReturns.pending, (state, action) => {
+            state.requestId = action.meta.requestId
             state.loading = true
             state.error = null
         })
 
         .addCase(getAllReturns.fulfilled, (state, action) => {
+            if (state.requestId !== action.meta.requestId) return
+            state.requestId = undefined
             state.loading = false
             state.returns = action.payload
            
         })
 
         .addCase(getAllReturns.rejected, (state, action) => {
+            if (state.requestId !== action.meta.requestId) return
+            state.requestId = undefined
             state.loading = false
+            if (action.meta.aborted) return
             state.error = (action.payload as string) || "Failed to get orders"
         })
     }

@@ -44,8 +44,8 @@ export const Admin_Api = {
 }
 //adminuserApi
 export const user_APi = {
-  getusers: async (page:number,search:string,filter:string): Promise<ApiResponse<GetUsersResponse>> => {
-  const response = await ClientApi.get<ApiResponse<GetUsersResponse>>("/admin/users/view",{params: {page,search,filter}})
+  getusers: async (page:number,search:string,filter:string,signal?: AbortSignal): Promise<ApiResponse<GetUsersResponse>> => {
+  const response = await ClientApi.get<ApiResponse<GetUsersResponse>>("/admin/users/view",{signal, params: {page,search,filter}})
   return response.data
   },
   blockUser: async (userId: string): Promise<ApiResponse<BlockUserresponse>> => {
@@ -114,9 +114,9 @@ export const Product_Api = {
     );
     return response.data;
   },
-  getProducts: async (page:number,search:string,sort:string,filter:string): Promise<ApiResponse<getProductsResponse>> => {
+  getProducts: async (page:number,search:string,sort:string,filter:string,signal?: AbortSignal): Promise<ApiResponse<getProductsResponse>> => {
     const response = await ClientApi.get<ApiResponse<getProductsResponse>>(
-      "/admin/products",{params:{page,search,sort,filter}} );
+      "/admin/products",{signal, params:{page,search,sort,filter}} );
     return response.data;
   },
   getProductbyid: async (id:string): Promise<ApiResponse<getProductbyidResponse>> => {

@@ -72,3 +72,23 @@ test("defaults to private for promotion and publishes only after an admin opts i
   expect((await guest().expect(200)).body.data).toEqual([]);
   expect((await Coupon.findById(coupon.id)).isActive).toBe(true);
 });
+
+test("global and individual limits persist independently through admin edits", async () => {
+  const admin = await Admin.create({ name: "Test Admin", email: "limits@example.com", password: "fixture-password" });
+  const cookie = "adminToken=" + generateAdminToken({ id: admin.id });
+  await request(app).post("/api/admin/coupon").set("Cookie", cookie).send({
+    ...attributes, code: "LIMITS", expiryDate: future(60000).toISOString(), usageLimit: 10, perUserLimit: 2,
+  }).expect(201);
+  const coupon = await Coupon.findOne({ code: "LIMITS" });
+  expect(coupon).toMatchObject({ usageLimit: 10, perUserLimit: 2 });
+  const edit = patch => request(app).patch("/api/admin/coupon/" + coupon.id).set("Cookie", cookie).send(patch);
+  await edit({ isPromoted: true }).expect(200);
+  expect(await Coupon.findById(coupon.id)).toMatchObject({ usageLimit: 10, perUserLimit: 2 });
+  await edit({ usageLimit: null }).expect(200);
+  expect(await Coupon.findById(coupon.id)).toMatchObject({ usageLimit: null, perUserLimit: 2 });
+  await edit({ perUserLimit: 4 }).expect(200);
+  for (const field of ["usageLimit", "perUserLimit"]) {
+    for (const value of [0, -1, 1.5, 1000001, ""]) await edit({ [field]: value }).expect(400);
+  }
+  expect(await Coupon.findById(coupon.id)).toMatchObject({ usageLimit: null, perUserLimit: 4 });
+});

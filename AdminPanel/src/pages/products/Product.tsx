@@ -4,6 +4,7 @@ import ProductForm from "./ProductForm";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
   getProducts,
+  resetProductPage,
   addpage,
   minupage,
 } from "../../redux/features/ProductSlice";
@@ -11,7 +12,6 @@ import { getallCategories } from "../../redux/features/categorySlice";
 import ProductVisibility from "./ProductVisibility";
 import ProductDelete from "./ProductDelete";
 import { Link } from "react-router-dom";
-import AdminSidebar from "../../components/Adminsidebar";
 
 const Product = () => {
   // Hooks
@@ -73,22 +73,15 @@ const Product = () => {
   };
 
   useEffect(() => {
-    const sameQuery =
-      lastQuery?.page === page &&
-      lastQuery?.search === search &&
-      lastQuery?.filter === filter &&
-      lastQuery?.sort === sort;
+    dispatch(getallCategories());
+  }, [dispatch]);
 
-    if (!sameQuery) {
-      dispatch(getProducts({ page, search, sort, filter }));
-    }
+  useEffect(() => {
+    const request = dispatch(getProducts({ page, search: search.trim(), sort, filter }));
+    return () => request.abort();
+  }, [dispatch, page, search, sort, filter]);
 
-    if (categories.length === 0) {
-      dispatch(getallCategories());
-    }
-  }, [page, search, sort, filter]);
-
-  const loadingProducts = !products?.length && (loading || (!lastQuery && !error));
+  const loadingProducts = loading || (!lastQuery && !error);
   const listItems = products?.map((item) => (
     <tr
       key={item._id}
@@ -203,8 +196,6 @@ const Product = () => {
 
   return (
     <div className="flex min-h-screen w-full bg-[#f8f9fc] text-slate-800">
-      {/* Sidebar */}
-      <AdminSidebar />
 
       {/* Main content */}
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
@@ -286,7 +277,7 @@ const Product = () => {
                     type="text"
                     placeholder="Search by product name..."
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => { dispatch(resetProductPage()); setSearch(e.target.value) }}
                     className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100"
                   />
                 </div>
@@ -300,7 +291,7 @@ const Product = () => {
 
                 <select
                   value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
+                  onChange={(e) => { dispatch(resetProductPage()); setFilter(e.target.value) }}
                   className="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none transition focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100"
                 >
                   <option value="">All categories</option>
@@ -321,7 +312,7 @@ const Product = () => {
 
                 <select
                   value={sort}
-                  onChange={(e) => setSort(e.target.value)}
+                  onChange={(e) => { dispatch(resetProductPage()); setSort(e.target.value) }}
                   className="h-11 w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-700 outline-none transition focus:border-orange-400 focus:bg-white focus:ring-4 focus:ring-orange-100"
                 >
                   <option value="">Relevance</option>
@@ -366,9 +357,10 @@ const Product = () => {
 
                 <tbody aria-busy={loadingProducts}>
                   {loadingProducts && <TableRowsSkeleton columns={7} image />}
-                  {listItems}
+                  {!loadingProducts && !error && listItems}
+                  {!loadingProducts && error && <tr><td colSpan={7} role="alert" className="p-5">{error}</td></tr>}
 
-                  {!loadingProducts && products?.length === 0 && (
+                  {!loadingProducts && !error && products?.length === 0 && (
                     <tr>
                       <td colSpan={7} className="px-5 py-16 text-center">
                         <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400">

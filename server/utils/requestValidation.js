@@ -96,6 +96,10 @@ module.exports = {
   }).required(),
   orderIdBody: Joi.object({ orderId: Idvalidation }).required(),
   orderSearch: Joi.object({ page, search }),
+  adminReport: Joi.object({
+    view: Joi.string().valid("dashboard", "sales").required(),
+    start: Joi.string().length(10), end: Joi.string().length(10),
+  }).and("start", "end"),
   adminOrdersQuery: Joi.object({ page, limit: pageSize.default(5), search,
     status: Joi.string().valid("", "payment_pending", ...orderStatuses).default(""),
     payment: Joi.string().valid("", ...payments).default("") }),

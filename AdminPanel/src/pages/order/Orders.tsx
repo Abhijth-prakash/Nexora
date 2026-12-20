@@ -7,7 +7,6 @@ import {
   setPage,
   updateOrderStatus,
 } from "../../redux/features/orderSlice";
-import AdminSidebar from "../../components/Adminsidebar";
 import type { Baseorder } from "../../utils/BaseType";
 import {
   Search,
@@ -215,7 +214,6 @@ const Orders = () => {
 
   return (
     <div className="flex min-h-screen bg-white">
-      <AdminSidebar />
 
       <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-10">
         {/* HEADER */}

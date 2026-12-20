@@ -1,0 +1,59 @@
+const express = require("express");
+const cookieParser = require("cookie-parser");
+const request = require("supertest");
+const { readFile } = require("node:fs/promises");
+const { mongoFixture } = require("../setup/mongo");
+const { generateAdminToken } = require("../../utils/jwt");
+const { errorHandler } = require("../../middilewares/errorHandler");
+const Admin = require("../../models/Admin");
+const User = require("../../models/User");
+const Product = require("../../models/Product");
+const { Category, Subcategory } = require("../../models/Category");
+const { png } = require("../fixtures/banner");
+
+mongoFixture();
+const app = express();
+app.use(cookieParser(), require("../../routes/admin/adminUser"), require("../../routes/admin/Products"), errorHandler);
+let cookie, parent, child;
+beforeAll(async () => {
+  const admin = await Admin.create({ name: "Test Admin", email: "management@example.com", password: "TestOnly123!" });
+  cookie = "adminToken=" + generateAdminToken({ id: admin.id });
+  parent = await Category.create({ name: "Shoes" });
+  child = await Subcategory.findOne({ category: parent.id });
+});
+
+test("admin search matches across pages with literal text, trimmed input and filters", async () => {
+  const read = (url, query) => request(app).get(url).set("Cookie", cookie).query(query).expect(200);
+  await User.insertMany(Array.from({ length: 10 }, (_, i) => ({
+    name: "Buyer " + i, email: "address" + i + "@example.com", banned: i === 9,
+  })));
+  const users = async query => (await read("/users/view", query)).body.data.data;
+  expect((await users({ page: 2 })).users).toHaveLength(2);
+  expect((await users({ search: "  BUYER 9 ", filter: "banned" })).users[0].email).toBe("address9@example.com");
+  expect((await users({ search: "ADDRESS9@", filter: "active" })).totalUsers).toBe(0);
+  expect((await users({ search: "ADDRESS9@" })).totalUsers).toBe(1);
+  await Product.insertMany(Array.from({ length: 10 }, (_, i) => ({
+    name: "Runner (" + i + ")", price: i + 1, category: parent.id, subCategory: child.id, description: "Fixture", brand: "Fixture",
+  })));
+  const products = async query => (await read("/products", query)).body.data.products;
+  expect(await products({ page: 2 })).toHaveLength(2);
+  expect((await products({ search: "  RUNNER (9) ", filter: parent.id }))[0].price).toBe(10);
+  expect(await products({ search: "Runner", filter: child.id })).toHaveLength(0);
+});
+
+test("authenticated product multipart upload reaches storage and persists its image URL", async () => {
+  const upload = jest.spyOn(require("cloudinary").v2.uploader, "upload").mockImplementation(async file => {
+    expect(await readFile(file)).toEqual(png);
+    return { secure_url: "https://test.invalid/item.png" };
+  });
+  try {
+    await request(app).post("/products").set("Cookie", cookie)
+      .field({ name: "Catalog product", description: "Catalog description", brand: "Example",
+        price: "10.5", stock: "5", category: parent.id, subCategory: child.id, size: '["S","M"]' })
+      .attach("images", png, "product.png").expect(201);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect((await Product.findOne({ name: "Catalog product" })).images).toEqual(["https://test.invalid/item.png"]);
+  } finally {
+    upload.mockRestore();
+  }
+});

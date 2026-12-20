@@ -80,3 +80,21 @@ test("invalid codes, disabled offers, expired offers and redemption limits canno
     await preview({ code }).expect(code === "USED" ? 409 : 400);
   }
 });
+
+test("a two-use customer allowance works independently of the store-wide cap", async () => {
+  const offer = await Coupon.create({ code: "TWICE", discountType: "fixed", discountValue: 10,
+    usageLimit: 3, perUserLimit: 2, startDate: new Date(0), expiryDate: new Date(Date.now() + 600000) });
+  const redeem = async () => {
+    await CouponRedemption.create({ coupon: offer._id, user, order: id(), discountAmount: 10 });
+    await Coupon.updateOne({ _id: offer._id }, { $inc: { usedCount: 1 } });
+  };
+  await redeem();
+  await preview({ code: offer.code }).expect(200);
+  await preview({ couponID: offer.id, buyNowItem }).expect(200);
+  await redeem();
+  const personal = await preview({ code: offer.code }).expect(409);
+  expect(personal.body.error.message).toMatch(/you have already/i);
+  await Coupon.updateOne({ _id: offer._id }, { usageLimit: 2, perUserLimit: 3 });
+  const global = await preview({ couponID: offer.id, buyNowItem }).expect(409);
+  expect(global.body.error.message).toMatch(/coupon usage limit has been reached/i);
+});

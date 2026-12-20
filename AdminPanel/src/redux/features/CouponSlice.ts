@@ -9,6 +9,7 @@ import type { BaseCoupon } from "../../utils/BaseType";
 export type CouponType = {
   loading: boolean;
   error: string | null;
+  listRequestId?: string;
   Coupons :BaseCoupon[]
   page:number
   totalPages:number,
@@ -194,6 +195,7 @@ const CouponSlice = createSlice({
     clearCouponError: (state) => {
       state.error = null;
     },
+    resetCouponPage: state => { state.page = 1 },
     addpage:(state)=>{
         state.page +=1
     },
@@ -228,21 +230,27 @@ const CouponSlice = createSlice({
       })
 
       //getcoupon
-      .addCase(getCoupons.pending, (state) => {
+      .addCase(getCoupons.pending, (state, action) => {
+        state.listRequestId = action.meta.requestId;
         state.loading = true;
         state.error = null;
       })
 
       .addCase(getCoupons.fulfilled, (state,action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = undefined;
         state.loading = false;
         state.error = null;
         state.Coupons=action.payload.coupons
         state.totalPages = action.payload.totalPages
+        state.page = Math.min(state.page, Math.max(1, state.totalPages))
         state.totalCoupons = action.payload.totalCoupons
       })
 
       
       .addCase(getCoupons.rejected, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        state.listRequestId = undefined;
         state.loading = false;
         state.error =
           (action.payload as string) ||
@@ -333,4 +341,4 @@ export const { clearCouponError } = CouponSlice.actions;
 
 export default CouponSlice.reducer;
 
-export const {addpage,minusPage} = CouponSlice.actions
+export const {addpage,minusPage,resetCouponPage} = CouponSlice.actions

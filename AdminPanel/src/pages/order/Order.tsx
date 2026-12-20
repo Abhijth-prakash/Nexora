@@ -1,10 +1,9 @@
 import { DetailSkeleton } from "../../loading/skeleton"
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useCallback } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { getOrders } from "../../redux/features/orderSlice";
-import AdminSidebar from "../../components/Adminsidebar";
 import type { Baseorder } from "../../utils/BaseType";
 import {
   Package,
@@ -347,29 +346,23 @@ const Order = () => {
     (state) => state.orderData
   );
 
-  const load = () =>
-    dispatch(getOrders({ page: 1, search: "", status: "", payment: "" }));
+  const load = useCallback(() =>
+    dispatch(getOrders({ page: 1, search: id ?? "", status: "", payment: "" })), [dispatch, id]);
 
-  // fetch once if the list isn't in the store yet (e.g. page refreshed)
-  const fetchedRef = useRef(false);
   useEffect(() => {
-    if (fetchedRef.current) return;
-    if (!orders || orders.length === 0) {
-      fetchedRef.current = true;
-      load();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dispatch, orders]);
+    const request = load();
+    return () => request.abort();
+  }, [load]);
 
   const order = orders?.find((o) => o._id === id) as Baseorder | undefined;
   const timeline = useMemo(() => (order ? buildTimeline(order) : []), [order]);
 
   const renderBody = () => {
-    if (loading && !order) {
+    if (loading) {
       return <DetailSkeleton label="Loading order details" />;
     }
 
-    if (error && !order) {
+    if (error) {
       return (
         <div className="rounded-3xl border border-red-100 bg-white px-6 py-16 text-center shadow-sm">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
@@ -1042,7 +1035,6 @@ const Order = () => {
 
   return (
     <div className="flex min-h-screen bg-[#f8f8f8]">
-      <AdminSidebar></AdminSidebar>
 
       <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 lg:px-12">
         <div className="w-full max-w-none">{renderBody()}</div>

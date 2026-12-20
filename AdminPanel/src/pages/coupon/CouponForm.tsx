@@ -1,3 +1,4 @@
+import type { BaseCoupon } from "../../utils/BaseType";
 
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
@@ -11,17 +12,17 @@ import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { getallCategories } from "../../redux/features/categorySlice";
 import {
   addCoupon,
-  getCoupons,
   updateCoupon,
 } from "../../redux/features/CouponSlice";
 import { toast } from "react-toastify";
 
 export type props = {
   onCLose: () => void;
-  editId: string;
+  coupon?: BaseCoupon;
+  refresh: () => void;
 };
 
-const CouponForm = ({ onCLose, editId }: props) => {
+const CouponForm = ({ onCLose, coupon: Coupon, refresh }: props) => {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
@@ -32,11 +33,11 @@ const CouponForm = ({ onCLose, editId }: props) => {
     (state) => state.categoryData
   );
 
-  const { loading, Coupons } = useAppSelector(
+  const { loading } = useAppSelector(
     (state) => state.couponData
   );
 
-  const Coupon = Coupons?.find((item) => item._id === editId);
+  const editId = Coupon?._id;
 
   const {
     register,
@@ -103,11 +104,6 @@ const CouponForm = ({ onCLose, editId }: props) => {
 
   const dataHandle = async (data: CouponFormData) => {
     try {
-      const page = 1;
-      const search = "";
-      const limit = 10;
-      const filter = "";
-
       if (editId) {
         await dispatch(
           updateCoupon({
@@ -123,11 +119,8 @@ const CouponForm = ({ onCLose, editId }: props) => {
         toast.success("Coupon added successfully!");
       }
 
-      await dispatch(
-        getCoupons({ page, limit, search, filter })
-      ).unwrap();
-
       onCLose();
+      refresh();
     } catch (error) {
       toast.error(
         typeof error === "string"
@@ -317,7 +310,7 @@ const CouponForm = ({ onCLose, editId }: props) => {
                   placeholder="No maximum"
                   {...register("maxDiscount", {
                     setValueAs: (value) =>
-                      value === "" ? null : Number(value),
+                      value === "" || value == null ? null : Number(value),
                   })}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
                 />
@@ -396,7 +389,7 @@ const CouponForm = ({ onCLose, editId }: props) => {
                 placeholder="Leave empty for unlimited"
                 {...register("usageLimit", {
                   setValueAs: (value) =>
-                    value === "" ? null : Number(value),
+                    value === "" || value == null ? null : Number(value),
                 })}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
               />
@@ -501,7 +494,7 @@ const CouponForm = ({ onCLose, editId }: props) => {
                 Promote on the homepage
               </label>
               <p id="coupon-promotion-help" className="mt-1 pl-7 text-xs text-slate-500">
-                Publishes the code to all shoppers while this coupon is active and available.
+                The homepage shows up to two eligible promoted coupons, earliest expiry first.
               </p>
             </div>
           </form>

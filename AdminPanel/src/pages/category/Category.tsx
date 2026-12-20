@@ -11,7 +11,6 @@ import {
 import CategoryForm from "./CategoryForm"
 import CategoryDelete from "./CategoryDelete"
 import CategoryVisiblity from "./CategoryVisiblity"
-import AdminSidebar from "../../components/Adminsidebar"
 
 const Category = () => {
   const {
@@ -210,8 +209,6 @@ const Category = () => {
 
   return (
     <div className="flex min-h-screen w-full bg-[#f8f9fc] text-slate-800">
-      {/* Sidebar */}
-      <AdminSidebar />
 
       {/* Main content */}
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
