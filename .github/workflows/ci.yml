@@ -30,3 +30,8 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run unit tests
+        run: npm run test:unit -- --ci
+        env:
+          NODE_ENV: test
