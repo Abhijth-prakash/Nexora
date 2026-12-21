@@ -67,6 +67,7 @@ module.exports = {
   }),
   catalogFacetsQuery: Joi.object({ slug: selectionId, subCategory: selectionId, category: selectionId }),
   productsQuery: Joi.object({
+    q: Joi.string().trim().max(80).pattern(/^[^\x00-\x1f\x7f]*$/).allow(""),
     limit: pageSize.default(12), page, slug: selectionId, subCategory: selectionId, category: selectionId,
     brand: Joi.string().max(2000).allow("").custom((value, helpers) => {
       const brands = value.split(",");

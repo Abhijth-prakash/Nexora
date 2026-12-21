@@ -2,7 +2,7 @@ import { ListSkeleton } from "../loading/skeleton"
 import { useEffect, useId, useRef, useState } from "react"
 import type { KeyboardEvent } from "react"
 import { Search } from "lucide-react"
-import { useNavigate } from "react-router-dom"
+import { matchPath, useLocation, useNavigate } from "react-router-dom"
 import { CatalogSearchApi } from "../utils/api"
 import type { CatalogSuggestion } from "../utils/apiTypes"
 
@@ -28,6 +28,7 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
   const [active, setActive] = useState(-1)
   const [state, setState] = useState<SearchState | null>(null)
   const navigate = useNavigate()
+  const { pathname, search } = useLocation()
   const inputRef = useRef<HTMLInputElement>(null)
   const id = useId()
   const listId = `${id}-options`
@@ -65,6 +66,22 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
     navigate(destination(result))
   }
 
+  function submitSearch() {
+    if (!query) {
+      inputRef.current?.focus()
+      return
+    }
+    const listing = matchPath("/products", pathname) || matchPath("/category/products/:slug", pathname)
+    const params = new URLSearchParams(listing ? search : "")
+    params.set("q", query)
+    params.delete("page")
+    const target = (listing ? pathname : "/products") + "?" + params
+    setOpen(false)
+    setActive(-1)
+    onSelect()
+    if (target !== pathname + search) navigate(target)
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -84,7 +101,8 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
   return (
     <div className="relative min-w-0 flex-1">
       <label htmlFor={id} className="sr-only">Search products and categories</label>
-      <div className="flex items-center rounded-full border border-gray-200 bg-white focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500">
+      <form onSubmit={event => { event.preventDefault(); submitSearch() }}
+        className="flex items-center rounded-full border border-gray-200 bg-white focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500">
         <input ref={inputRef} id={id} role="combobox" type="search" autoComplete="off" maxLength={80}
           aria-autocomplete="list" aria-expanded={expanded} aria-controls={expanded ? listId : undefined}
           aria-activedescendant={expanded && results[active] ? `${listId}-${active}` : undefined}
@@ -103,18 +121,14 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
           className="h-10 min-w-0 flex-1 rounded-full bg-transparent pl-3 pr-2 text-sm text-gray-900 outline-none placeholder:text-gray-500"
         />
         <button
-          type="button"
+          type="submit"
           aria-label="Search catalog"
           onMouseDown={event => event.preventDefault()}
-          onClick={() => {
-            if (results.length) select(results[active] ?? results[0])
-            else inputRef.current?.focus()
-          }}
           className="m-0.5 grid size-9 shrink-0 place-items-center rounded-full bg-[#292623] text-white transition-colors hover:bg-black focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
         >
           <Search size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
-      </div>
+      </form>
       {expanded && (
         <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
           <ul id={listId} role="listbox" aria-label="Catalog suggestions" aria-busy={!state}
@@ -123,9 +137,8 @@ export default function CatalogAutocomplete({ onSelect }: { onSelect: () => void
               <li id={`${listId}-${index}`} key={destination(result)} role="option"
                 aria-selected={active === index}
                 onMouseDown={event => event.preventDefault()}
-                onMouseMove={() => setActive(index)}
                 onClick={() => select(result)}
-                className={`flex cursor-pointer items-center gap-3 px-4 py-3 ${active === index ? "bg-orange-50" : ""}`}>
+                className={`flex cursor-pointer items-center gap-3 px-4 py-3 hover:bg-orange-50 ${active === index ? "bg-orange-50" : ""}`}>
                 {"thumbnail" in result && result.thumbnail &&
                   <img src={result.thumbnail} alt="" onError={event => { event.currentTarget.hidden = true }}
                     className="h-9 w-9 shrink-0 rounded object-cover" />}

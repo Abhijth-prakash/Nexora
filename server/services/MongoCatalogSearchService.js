@@ -9,6 +9,14 @@ const id = value => new Types.ObjectId(value);
 const regex = pattern => new RegExp(pattern, "i");
 const regexMatch = (field, pattern) => ({ $regexMatch: { input: { $ifNull: [field, ""] }, regex: pattern } });
 
+function productMatches(substring, exact, categories, children) {
+  return [
+    { name: substring }, { description: substring }, { brand: substring },
+    { sku: exact }, { "variants.sku": exact },
+    { category: { $in: categories } }, { subCategory: { $in: children } },
+  ];
+}
+
 function nameRank(exact, prefix, substring, otherRank) {
   return { $switch: { branches: [
     { case: regexMatch("$name", exact), then: 0 },
@@ -35,6 +43,27 @@ const bounded = [
 const aggregate = (model, pipeline) => model.aggregate(pipeline).option({ maxTimeMS: MONGO_SEARCH_TIMEOUT, timeoutMS: MONGO_SEARCH_TIMEOUT }).exec();
 
 class MongoCatalogSearchService {
+  // Apply the full query before catalog sorting and pagination. Autocomplete
+  // candidates alone are bounded and omit descriptions and recent additions.
+  static async productStages(q, indexedIds) {
+    const literal = escapeRegex(q);
+    const substring = regex(literal);
+    const exact = regex(`^${literal}$`);
+    const [categories, children] = await Promise.all([
+      Category.distinct("_id", { isVisible: true, $or: [{ name: substring }, { description: substring }] }),
+      Subcategory.distinct("_id", { isVisible: true, name: substring }),
+    ]);
+    return [
+      { $match: { $or: [
+        { _id: { $in: indexedIds } }, ...productMatches(substring, exact, categories, children),
+      ] } },
+      ...joinVisible(Category, "category", "parent"),
+      ...joinVisible(Subcategory, "subCategory", "child"),
+      { $match: { $expr: { $eq: ["$category", "$child.category"] } } },
+      { $unset: ["parent", "child"] },
+    ];
+  }
+
   static async findCandidates(q, { category, subCategory } = {}) {
     const literal = escapeRegex(q.trim());
     const substring = regex(literal);
@@ -74,11 +103,7 @@ class MongoCatalogSearchService {
           visible: true,
           ...(subCategory && { subCategory: id(subCategory) }),
           ...(category || excluded ? { category: { ...excluded, ...(category && { $eq: id(category) }) } } : {}),
-          $or: [
-            { name: substring }, { description: substring }, { brand: substring },
-            { sku: exact }, { "variants.sku": exact },
-            { category: { $in: categoryIds } }, { subCategory: { $in: subcategoryIds } },
-          ],
+          $or: productMatches(substring, exact, categoryIds, subcategoryIds),
         } },
         { $project: { name: 1, sku: 1, "variants.sku": 1, "variants._id": 1, category: 1, subCategory: 1 } },
         ...joinVisible(Category, "category", "parent"),

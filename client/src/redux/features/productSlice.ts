@@ -72,6 +72,7 @@ type GetProductsArgs = {
   brand: string[]
   minprice: number
   maxprice: number
+  q?: string
   freeOnly?: boolean
   sort: string
 }
@@ -123,7 +124,7 @@ export const getProducts = createAsyncThunk(
     try {
       let request = reads.get(key)
       if (!request) {
-        request = ProductApi.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort, args.freeOnly)
+        request = ProductApi.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort, args.freeOnly, args.q)
           .finally(() => { reads.delete(key) })
         reads.set(key, request)
       }

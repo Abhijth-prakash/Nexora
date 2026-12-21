@@ -10,12 +10,14 @@ function price(value: string | null) {
 
 export function readCatalogFilters(slug: string | undefined, params: URLSearchParams) {
   const category = catalogId(slug) || catalogId(params.get("category"))
+  const q = params.get("q")?.trim()
   const sort = params.get("sort")
   const candidatePage = Number(params.get("page"))
   const minprice = price(params.get("minprice"))
   const max = price(params.get("maxprice"))
   return {
     limit: 12,
+    ...(q ? { q } : {}),
     slug: category,
     page: Number.isInteger(candidatePage) && candidatePage >= 1 && candidatePage <= MAX_CATALOG_PAGE ? candidatePage : 1,
     subCategory: category ? catalogId(params.get("subCategory")) : "",

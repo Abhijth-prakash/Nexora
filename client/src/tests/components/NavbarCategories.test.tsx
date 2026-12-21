@@ -156,3 +156,49 @@ test("subcategory navigation identifies the active selection and closes after ou
   await user.click(screen.getByRole("button", { name: "Outside navigation" }))
   expect(trigger).toHaveAttribute("aria-expanded", "false")
 })
+
+test.each([390, 1280])("navbar search at %ipx resets paging and restores filters and results on history navigation", async width => {
+  const original = window.innerWidth
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: width })
+  const user = userEvent.setup()
+  const api = mockApi((method, url, config) => {
+    if (url === "/users/category-tree") return { data: [] }
+    if (url === "/users/catalog/facets") return { data: { brands: ["Alpha"], minPrice: 1, maxPrice: 100 } }
+    if (url === "/users/catalog/suggestions") return { data: [] }
+    if (url === "/users/products") return { data: config.params.q === "new shoes"
+      ? ["Red", "Blue"].map(name => ({ _id: name, name, price: 10, images: [] })) : [] }
+    return unexpectedRequest(method, url)
+  })
+  function HistoryControls() {
+    const navigate = useNavigate()
+    return <><button onClick={() => navigate(-1)}>Back</button><button onClick={() => navigate(1)}>Forward</button></>
+  }
+  try {
+    renderApp(<><Navbar /><CatalogLocation /><HistoryControls /><ProductList /></>,
+      { initialEntries: ["/products?brand=Alpha&sort=low&page=3&q=old"] })
+    await screen.findByText("No products found")
+    const submit = async () => {
+      await user.click(screen.getByRole("button", { name: "Search" }))
+      await user.type(screen.getByRole("combobox", { name: "Search products and categories" }), "   {Enter}new shoes")
+      if (width < 600) await user.click(screen.getByRole("button", { name: "Search catalog" }))
+      else await user.keyboard("{Enter}")
+    }
+    await submit()
+    expect(await screen.findByText("Red")).toBeVisible()
+    expect(screen.getByText("Blue")).toBeVisible()
+    expect(screen.queryByRole("combobox", { name: "Search products and categories" })).toBeNull()
+    expect(screen.getByText("/products?brand=Alpha&sort=low&q=new+shoes")).toBeVisible()
+    expect(requestsFor(api, "/users/products").at(-1)?.params).toMatchObject({
+      q: "new shoes", page: 1, brand: "Alpha", sort: "low",
+    })
+    await submit()
+    expect(requestsFor(api, "/users/products")).toHaveLength(2)
+    await user.click(screen.getByText("Back"))
+    expect(await screen.findByText("No products found")).toBeVisible()
+    expect(requestsFor(api, "/users/products").at(-1)?.params).toMatchObject({ q: "old", page: 3 })
+    await user.click(screen.getByText("Forward"))
+    expect(await screen.findByText("Blue")).toBeVisible()
+  } finally {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: original })
+  }
+})

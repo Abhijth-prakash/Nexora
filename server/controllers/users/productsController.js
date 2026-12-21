@@ -18,7 +18,7 @@ class ProductsController extends BaseController{
             const brand = brands ? brands.split(",") : [];
 
             const result = await cachedProductList(query, () =>
-                UserproductService.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort, freeOnly)
+                UserproductService.getProducts(limit, slug, page, subCategory, category, brand, minprice, maxprice, sort, freeOnly, query.q)
             );
 
             return this.sendSuccessResponse(

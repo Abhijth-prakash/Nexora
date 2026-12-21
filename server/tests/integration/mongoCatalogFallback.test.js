@@ -61,6 +61,23 @@ describe("catalog suggestions with MongoDB fallback", () => {
     await closeClient();
   });
 
+  test("listing combines indexed results with literal matches before filtering and paging", async () => {
+    const list = query => request(app).get("/api/users/products").query(query).expect(200);
+    const search = jest.spyOn(catalog, "search")
+      .mockResolvedValueOnce({ hits: { hits: [{ _source: { kind: "product", entityId: exact.id } }] } })
+      .mockRejectedValue(connectionFailure());
+    expect((await list({ q: "blue" })).body.data.map(p => p._id)).toEqual([exact.id]);
+    const first = await list({ q: "runner", brand: "Nexora", limit: 2, sort: "low" });
+    expect(search).toHaveBeenCalledTimes(2);
+    const next = await list({ q: "runner", brand: "Nexora", limit: 2, sort: "low", page: 2 });
+    expect(first.body.data[0].catalogPrice).toBe(90);
+    expect([...first.body.data, ...next.body.data].map(p => p.name).sort())
+      .toEqual(["Runner", "Runner Pro", "The Runner Guide"]);
+    expect((await list({ q: "Trail (A+B)" })).body.data.map(p => p._id)).toEqual([related.id]);
+    expect((await list({ q: "runner", minprice: 150 })).body.data).toEqual([]);
+    expect((await list({ q: "absent keyword" })).body.data).toEqual([]);
+  });
+
   test("rejects malformed input before provider selection", async () => {
     const search = jest.spyOn(catalog, "search");
     for (const query of [{ q: "a" }, { q: "running", limit: 11 }, { q: "running", page: 7 }, { q: "running", other: "x" }]) {

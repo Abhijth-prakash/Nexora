@@ -86,7 +86,23 @@ describeElastic("catalog search with isolated Elasticsearch and MongoDB", () => 
     )).toBeTruthy();
     expect((await suggestions("lightweight")).map(item => item.productId)).toEqual([runner.id]);
     expect(await suggestions("zzzz-not-in-catalog")).toEqual([]);
+    const listing = await fetch(`${base}/products?q=cloud+red`);
+    expect(listing.status).toBe(200);
+    expect((await listing.json()).data.map(item => item._id)).toEqual([runner.id]);
   });
+
+  test("listing pages beyond the autocomplete cap include cross-field index hits", async () => {
+    await Product.insertMany(Array.from({ length: 61 }, (_, i) => ({
+      name: "Hiker " + i, brand: "Alpine", description: "Boot", price: 10 + i, stock: 1,
+      category: category.id, subCategory: subcategory.id,
+    })));
+    const old = index;
+    index = await rebuildCatalog(elastic, db());
+    await elastic.indices.delete({ index: old });
+    const response = await fetch(`${base}/products?q=hiker+alpine&sort=low&page=6&limit=12`);
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.map(item => item.name)).toEqual(["Hiker 60"]);
+  }, 30000);
 
   test("exact SKU wins, resolves a variant and returns current price and stock", async () => {
     await Product.updateOne({ _id: runner.id }, { $set: { "variants.0.price": 1700, "variants.0.stock": 0 } });

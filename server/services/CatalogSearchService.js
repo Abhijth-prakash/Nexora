@@ -22,6 +22,13 @@ const keyById = documents => new Map(documents.map(doc => [String(doc._id), doc]
 const validId = id => typeof id === "string" && /^[a-f\d]{24}$/i.test(id);
 
 class CatalogSearchService {
+  static async productStages(q, filters) {
+    const hits = await primary(q, { ...filters, listing: true });
+    const ids = (hits ?? []).filter(hit => hit.kind === "product" && validId(hit.entityId))
+      .map(hit => new mongoose.Types.ObjectId(hit.entityId));
+    return MongoCatalogSearchService.productStages(q, ids);
+  }
+
   static async suggest({ q, limit, page = 1, category, subCategory, sort }) {
     const filters = { category: category?.toLowerCase(), subCategory: subCategory?.toLowerCase(), sort };
     const primaryHits = await primary(q, filters);

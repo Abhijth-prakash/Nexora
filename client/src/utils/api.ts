@@ -160,9 +160,9 @@ export const ProductApi = {
     })
     return response.data
   },
-  getProducts: async (limit: number,slug:string,page:number,subCategory:string,category:string,brand:string[],minprice:number,maxprice:number,sort:string,freeOnly?:boolean): Promise<ApiResponse<productResponse>> => {
+  getProducts: async (limit: number,slug:string,page:number,subCategory:string,category:string,brand:string[],minprice:number,maxprice:number,sort:string,freeOnly?:boolean,q?:string): Promise<ApiResponse<productResponse>> => {
     const response = await ClientApi.get<ApiResponse<productResponse>>('/users/products', {
-      params: { limit,slug,page,subCategory,category,brand:brand.join(','),minprice,maxprice,sort,freeOnly },
+      params: { limit,slug,page,subCategory,category,brand:brand.join(','),minprice,maxprice,sort,freeOnly,q },
     })
     return response.data
   },

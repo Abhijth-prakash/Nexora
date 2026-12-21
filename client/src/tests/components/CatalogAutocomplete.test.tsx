@@ -73,3 +73,19 @@ test("same-named subcategories show their parent and retain distinct destination
   await user.click(screen.getByText("Fitness / General"))
   expect(screen.getByRole("heading")).toHaveTextContent("/category/products/Fitness?subCategory=Fitness-child")
 })
+
+test.each(["Enter", "button", "suggestion"])("%s distinguishes full search from product selection", async action => {
+  mockApi(() => ({ data: [{ kind: "product", productId: "runner", name: "Runner", price: 100 }] }))
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
+  const close = jest.fn()
+  renderApp(<><CatalogAutocomplete onSelect={close} /><Destination /></>)
+  await user.type(screen.getByRole("combobox"), "  run & walk+  ")
+  await act(async () => { jest.advanceTimersByTime(250) })
+  const option = screen.getByRole("option")
+  if (action === "suggestion") await user.click(option)
+  else if (action === "Enter") await user.keyboard("{Enter}")
+  else await user.click(screen.getByRole("button", { name: "Search catalog" }))
+  expect(screen.getByRole("heading").textContent).toBe(action === "suggestion"
+    ? "/product/runner" : "/products?q=run+%26+walk%2B")
+  expect(close).toHaveBeenCalledTimes(1)
+})

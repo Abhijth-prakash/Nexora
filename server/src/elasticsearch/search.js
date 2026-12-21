@@ -48,9 +48,23 @@ async function findCandidates(q, filters) {
   if (!client) throw unavailable("not_configured");
 
   const signal = AbortSignal.timeout(500);
-  let result;
+  const query = suggestionQuery(q, filters);
+  // Listings apply price, brand and pagination in MongoDB. Walk collapsed
+  // product groups under one timeout so the suggestion cap cannot truncate them.
+  if (filters?.listing) {
+    query.query.bool.filter.push({ term: { kind: "product" } });
+    query.sort = ["groupId"];
+  }
+  const candidates = [];
   try {
-    result = await client.search(suggestionQuery(q, filters), { requestTimeout: 450, signal });
+    while (true) {
+      const result = await client.search(query, { requestTimeout: 450, signal });
+      if (result.timed_out) throw unavailable("timeout");
+      const hits = result.hits.hits;
+      candidates.push(...hits.map(hit => hit._source));
+      if (!filters?.listing || hits.length < query.size) return candidates;
+      query.search_after = hits.at(-1).sort;
+    }
   } catch (error) {
     if (error instanceof errors.TimeoutError ||
         (error instanceof errors.RequestAbortedError && signal.aborted)) {
@@ -68,8 +82,7 @@ async function findCandidates(q, filters) {
     }
     throw error;
   }
-  if (result.timed_out) throw unavailable("timeout");
-  return result.hits.hits.map(hit => hit._source);
+
 }
 
 module.exports = { findCandidates, suggestionQuery };

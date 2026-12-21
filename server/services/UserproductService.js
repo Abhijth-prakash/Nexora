@@ -1,3 +1,4 @@
+const CatalogSearchService = require("./CatalogSearchService");
 const { Types } = require("mongoose");
 const {Category,Subcategory} = require("../models/Category")
 const { AuthorizationError, NotFoundError, ConflictError } = require("../utils/errors")
@@ -65,7 +66,8 @@ class UserproductService{
     minprice,
     maxprice,
     sort,
-    freeOnly = false
+    freeOnly = false,
+    q
 ) {
     const scope = await catalogScope(slug, subCategory, category);
     if (brand?.length) scope.brand = { $in: brand };
@@ -80,6 +82,7 @@ class UserproductService{
       : catalogPrices;
     const products = await Product.aggregate([
       { $match: scope },
+      ...(q ? await CatalogSearchService.productStages(q, { category: slug || category, subCategory }) : []),
       { $set: { matchingPrices } },
       { $match: { "matchingPrices.0": { $exists: true } } },
       { $set: { catalogPrice: sort === "high" ? { $max: "$matchingPrices" } : { $min: "$matchingPrices" } } },
