@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run dependency security audit
+        run: npm audit --audit-level=high
+
       - name: Run backend tests with coverage
         run: npm run test:coverage -- --ci --coverageReporters=text-summary --coverageReporters=html --coverageReporters=lcov
         env:
@@ -65,6 +68,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run dependency security audit
+        run: npm audit --audit-level=high
 
       - name: Run lint checks
         run: npm run lint
@@ -106,6 +112,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run dependency security audit
+        run: npm audit --audit-level=high
 
       - name: Run lint checks
         run: npm run lint

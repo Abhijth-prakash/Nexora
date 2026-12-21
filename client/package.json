@@ -28,13 +28,13 @@
     "react-hook-form": "^7.87.0",
     "react-markdown": "^10.1.0",
     "react-redux": "^9.3.0",
-    "react-router-dom": "^7.18.3",
+    "react-router-dom": "^7.18.5",
     "react-toastify": "^11.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
     "socket.io-client": "^4.8.4",
     "tailwindcss": "^4.3.3",
-    "zod": "^4.5.4"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@babel/core": "^7.29.20",
@@ -55,6 +55,6 @@
     "jest-environment-jsdom": "^30.5.2",
     "oxlint": "^1.79.0",
     "typescript": "~6.0.2",
-    "vite": "^8.2.2"
+    "vite": "^8.2.6"
   }
 }
