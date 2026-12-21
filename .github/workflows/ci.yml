@@ -64,12 +64,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run unit tests
-        run: npm run test:unit -- --ci
-        env:
-          NODE_ENV: test
-
-      - name: Run integration tests
-        run: npm run test:integration -- --ci
+      - name: Run client tests
+        run: npm run test:ci
         env:
           NODE_ENV: test
