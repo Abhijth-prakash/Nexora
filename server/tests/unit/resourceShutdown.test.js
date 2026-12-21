@@ -106,3 +106,25 @@ test.each([true, false])("persists a catalog checkpoint on shutdown only if admi
   expect(stream.tryNext).toHaveBeenCalledTimes(1);
   expect(stream.close).toHaveBeenCalledTimes(1);
 });
+
+test("payment scheduler skips overlapping ticks and drains active reconciliation", async () => {
+  const work = deferred();
+  const reconcile = jest.spyOn(require("../../services/RazorpayReconciliation"), "reconcile")
+    .mockReturnValue(work.promise);
+  const { startPaymentJob, stopPaymentJob } = require("../../utils/paymentReconciliation");
+  const destroy = jest.fn();
+  cron.schedule.mockReturnValue({ destroy });
+  startPaymentJob();
+  const tick = cron.schedule.mock.calls.at(-1)[1];
+  const running = tick();
+  await tick();
+  const drained = jest.fn();
+  const stopped = stopPaymentJob().then(drained);
+  await tick();
+  expect(reconcile).toHaveBeenCalledTimes(1);
+  expect(destroy).toHaveBeenCalledTimes(1);
+  expect(drained).not.toHaveBeenCalled();
+  work.resolve();
+  await Promise.all([running, stopped]);
+  expect(drained).toHaveBeenCalledTimes(1);
+});

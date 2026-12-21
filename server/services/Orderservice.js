@@ -406,6 +406,9 @@ static async GenerateOrder(user, data) {
       throw new ValidationError("Update the delivery address with a valid phone number before checkout.");
     }
 
+    // A delayed Redis notification must not block a fresh checkout.
+    const overdue = await StockReservation.findOne({ user, status: "reserved", expiresAt: { $lte: new Date() } });
+    if (overdue) await this.expireReservation(overdue._id);
     await this.releaseUserReservations(user);
 
     const checkoutData = isBuyNow
@@ -606,7 +609,7 @@ static async expireReservation(reservationId) {
 
       if (!reservation) return;
 
-      // Payment confirmation can commit just before it deletes the reservation.
+      // Preserve legacy confirmations that predate atomic reservation consumption.
       if (reservation.orderId && await Order.exists({
         _id: reservation.orderId,
         paymentStatus: { $in: ["paid", "cod", "refunded", "partially_refunded"] },

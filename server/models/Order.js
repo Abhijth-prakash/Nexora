@@ -120,6 +120,7 @@ const orderSchema = new mongoose.Schema(
     codCollectionConfirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: "Admin", select: false },
     codCollectionConfirmedAt: { type: Date, select: false },
 
+    reconcileAt: { type: Date, select: false },
     razorpayFailureCount: { type: Number, default: 0 },
     razorpayCreating: { type: Boolean, default: false, select: false },
     razorpayOrderId: {
@@ -230,6 +231,10 @@ const orderSchema = new mongoose.Schema(
 );
 
 // Indexes
+for (const field of ["razorpayOrderId", "razorpay_payment_id"]) {
+  orderSchema.index({ [field]: 1 }, { unique: true, partialFilterExpression: { [field]: { $type: "string" } } });
+}
+orderSchema.index({ reconcileAt: 1 });
 orderSchema.index({ createdAt: -1 });
 orderSchema.index({ orderDate: -1 });
 

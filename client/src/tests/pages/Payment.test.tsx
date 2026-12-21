@@ -17,7 +17,7 @@ const order = {
   items: [{ _id: "item", price: 549, name: "Stored Runner", color: "Blue", size: "M", quantity: 1 }],
 }
 
-function setup({ paidAfter = false, retryAfter = true, balance = 600, failBalance = false, rejectWallet = false } = {}) {
+function setup({ expired = false, paidAfter = false, retryAfter = true, balance = 600, failBalance = false, rejectWallet = false } = {}) {
   let statusReads = 0
   const api = mockApi((method, url) => {
     if (url === "/users/wallet") {
@@ -30,7 +30,7 @@ function setup({ paidAfter = false, retryAfter = true, balance = 600, failBalanc
     if (url.endsWith("/payment-status")) {
       statusReads += 1
       return { data: {
-        order, orderStatus: order.orderStatus, isPaid: paidAfter && statusReads > 1,
+        order, expiresAt: expired ? new Date(0).toISOString() : null, orderStatus: order.orderStatus, isPaid: paidAfter && statusReads > 1,
         razorpayOrderId: statusReads > 1 ? "provider-order" : null, canSwitchPayment: statusReads > 1 && retryAfter,
         reservationValid: retryAfter || statusReads === 1, retrySafe: retryAfter || statusReads === 1,
       } }
@@ -219,4 +219,13 @@ test("closing Razorpay checks payment status before allowing a retry", async () 
   for (const name of ["Cash on Delivery", "Nexora Wallet"]) {
     expect(screen.getByRole("radio", { name })).toBeEnabled()
   }
+})
+
+
+test("an open checkout disables submission at the reservation deadline and refreshes cart", async () => {
+  const { api, open } = setup({ expired: true })
+  expect(await screen.findByText(/stock reservation expired/i)).toBeVisible()
+  expect(screen.getByRole("button", { name: "Pay ₹499.00" })).toBeDisabled()
+  expect(open).not.toHaveBeenCalled()
+  expect(api.mock.calls.some(([config]) => config.url === "/users/cart")).toBe(true)
 })

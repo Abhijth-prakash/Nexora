@@ -85,6 +85,8 @@ test("Cloudinary and Razorpay failures surface as service unavailable", async ()
     [() => uploadFile("/unused"), "Cloudinary"],
     [() => PaymentService.verifyPayment("000000000000000000000002", {
       razorpay_order_id: "order_Test", razorpay_payment_id: "pay_Test",
+      razorpay_signature: require("node:crypto").createHmac("sha256", config.RazorPay.api_secret)
+        .update("order_Test|pay_Test").digest("hex"),
     }), "Razorpay"],
   ]) {
     const failure = call();

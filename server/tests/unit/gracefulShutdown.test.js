@@ -1,3 +1,4 @@
+jest.mock("../../utils/paymentReconciliation", () => ({ stopPaymentJob: jest.fn() }));
 jest.mock("mongoose", () => ({ disconnect: jest.fn() }));
 jest.mock("../../utils/expireReservations", () => ({ stopReservationJob: jest.fn() }));
 jest.mock("../../src/elasticsearch/catalogSync", () => ({ stopCatalogSync: jest.fn() }));
