@@ -68,3 +68,31 @@ jobs:
         run: npm run test:ci
         env:
           NODE_ENV: test
+
+  admin:
+    name: Admin Panel CI
+
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: AdminPanel
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: AdminPanel/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run admin panel tests
+        run: npm run test:ci
+        env:
+          NODE_ENV: test
