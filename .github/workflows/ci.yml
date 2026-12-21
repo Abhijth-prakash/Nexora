@@ -69,6 +69,9 @@ jobs:
         env:
           NODE_ENV: test
 
+      - name: Verify production build
+        run: npm run build
+
   admin:
     name: Admin Panel CI
 
@@ -96,3 +99,6 @@ jobs:
         run: npm run test:ci
         env:
           NODE_ENV: test
+
+      - name: Verify production build
+        run: npm run build
