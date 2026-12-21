@@ -1,7 +1,7 @@
 const { createHash } = require("node:crypto");
 const cookie = require("cookie");
 const { verifyUserToken } = require("../utils/jwt");
-const User = require("../models/User");
+const { customerSession } = require("./auth");
 const { ErrorUtils } = require("../utils/errors");
 const logger = require("../utils/logger");
 
@@ -27,14 +27,15 @@ const socketAuth = async (socket, next) => {
         // Verify JWT
         const decoded = verifyUserToken(token);
 
-        // Fetch user details
-        const user = await User.findById(decoded.id)
-            .select("name banned +nexusCancellationEpoch")
-            .lean();
-
-        if (!user || user.banned) {
-            return next(new Error("Unauthorized user"));
-        }
+        const user = await customerSession(decoded);
+        socket.use(async (_packet, proceed) => {
+            try {
+                await customerSession(decoded);
+                proceed();
+            } catch {
+                socket.disconnect(true);
+            }
+        });
 
         // Attach user details to socket
         socket.userId = user._id.toString();

@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 
 const UserSchema = new mongoose.Schema(
   {
+    tokenVersion: { type: Number, default: 0, select: false },
     name: {
       type: String,
       required: [true, "Name is required"],
@@ -29,6 +30,11 @@ const UserSchema = new mongoose.Schema(
       minlength: [8, "Password must be at least 8 characters long"],
     },
 
+    otpAttempts: { type: Number, default: 0, select: false },
+    pendingEmail: { type: new mongoose.Schema({
+      email: String, hash: String, expiresAt: Date, attempts: Number, session: String,
+    }, { _id: false }), select: false },
+    googleReauth: { type: new mongoose.Schema({ session: String, expiresAt: Date }, { _id: false }), select: false },
     otp: {
       select: false,
       type: String,
@@ -109,6 +115,7 @@ UserSchema.methods.comparePassword = async function (candidatePassword) {
 UserSchema.methods.getProfile = function () {
   const { _id, name, email, verified, banned, createdAt, updatedAt } = this;
   return { _id, name, email, verified, banned, createdAt, updatedAt,
+    ...(this.isSelected("password") && { hasPassword: Boolean(this.password) }),
     ...(this.isSelected("googleId") && { googleLinked: Boolean(this.googleId) }),
   };
 };

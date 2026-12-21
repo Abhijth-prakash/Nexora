@@ -79,6 +79,7 @@ test("login restores a safe admin profile, checks membership once and clears the
   expect(lookup).toHaveBeenCalledTimes(1);
   await request(app).get("/api/admin/logout").set("Cookie", cookie.split(";")[0])
     .expect("Set-Cookie", /adminToken=;/).expect(200);
+  await request(app).get("/api/admin/session").set("Cookie", cookie.split(";")[0]).expect(401);
 });
 
 test.each(["login", "forgetpass", "resetpass"])("%s reaches public input validation", async path => {
@@ -86,9 +87,9 @@ test.each(["login", "forgetpass", "resetpass"])("%s reaches public input validat
 });
 
 test("customer return submission uses customer authentication only", async () => {
-  await request(app).post("/api/admin/return").send({}).expect(401);
-  await request(app).post("/api/admin/return").set("Cookie", `userToken=${customerToken}`).send({}).expect(400);
-  await request(app).post("/api/admin/return").set("Cookie", `adminToken=${generateAdminToken({ id: admin.id })}`).send({}).expect(401);
+  await request(app).post("/api/users/order/return").send({}).expect(401);
+  await request(app).post("/api/users/order/return").set("Cookie", `userToken=${customerToken}`).send({}).expect(400);
+  await request(app).post("/api/users/order/return").set("Cookie", `adminToken=${generateAdminToken({ id: admin.id })}`).send({}).expect(401);
 });
 
 test("admin verification fails closed when customer and admin keys are misconfigured", async () => {
@@ -100,3 +101,5 @@ test("admin verification fails closed when customer and admin keys are misconfig
     config.JWT.ADMIN_SECRET = previous;
   }
 });
+
+beforeAll(() => Promise.all([admin.id].map(require("../setup/customer"))));

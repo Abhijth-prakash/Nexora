@@ -43,7 +43,7 @@ const redisPort = process.env.NEXORA_TEST_REDIS_PORT;
       await new Promise(resolve => setTimeout(resolve, 25));
     }
     expect(await run("fixture ping", client => client.ping())).toBe("PONG");
-    user = await User.create({ name: "Test Shopper", email: "shopper@example.com" });
+    user = await User.create({ verified: true, name: "Test Shopper", email: "shopper@example.com" });
   });
 
   beforeEach(async () => {

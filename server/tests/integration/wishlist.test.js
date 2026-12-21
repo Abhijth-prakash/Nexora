@@ -106,3 +106,5 @@ test("reads current product, variant, stock and coupon terms and safely handles 
   expect((await auth("get")).body.data[0].available).toBe(false);
   await auth("patch", "/" + items[0]._id).expect(200);
 });
+
+beforeAll(() => Promise.all([owner, other].map(require("../setup/customer"))));

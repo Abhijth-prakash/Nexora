@@ -2,6 +2,7 @@
 jest.mock("dotenv", () => ({ config: () => ({ parsed: {} }) }));
 
 const unused = [
+  "OTP_SECRET", "OTP_MAX_ATTEMPTS", "GOOGLE_CALLBACK_URL", "JWT_ADMIN_TTL_SECONDS",
   "MongoUrl", "REDIS_URL", "ELASTICSEARCH_URL", "ELASTICSEARCH_API_KEY",
   "ELASTICSEARCH_USERNAME", "ELASTICSEARCH_PASSWORD", "ELASTICSEARCH_CA_PATH",
   "Cloudinary_cloud_name", "Cloudinary_api_key", "Cloudinary_api_secret",

@@ -175,7 +175,7 @@ test("an already emptied cart does not turn a committed wallet payment into an e
 test("COD still confirms a cart order without a wallet debit", async () => {
   const { user, orderId } = await walletCheckout(600, false);
   const otp = "123456";
-  await Order.updateOne({ _id: orderId }, { otp, otpExpiry: new Date(Date.now() + 60000) });
+  await Order.updateOne({ _id: orderId }, { otp: require("../../utils/mail").otpHash("cod:" + orderId, otp), otpExpiry: new Date(Date.now() + 60000) });
   const [order] = await PaymentService.verifyCodOtp(user, { orderId, otp });
   expect(order).toMatchObject({ paymentMethod: "cod", paymentStatus: "cod", orderStatus: "confirmed" });
   expect(await Wallet.findOne({ user })).toMatchObject({ balance: 600, transactions: [] });
@@ -185,7 +185,7 @@ test("COD still confirms a cart order without a wallet debit", async () => {
 test("COD collection follows OTP and fulfillment without debiting the customer's wallet", async () => {
   const { user, orderId } = await walletCheckout(600);
   const otp = "123456";
-  await Order.updateOne({ _id: orderId }, { otp, otpExpiry: new Date(Date.now() + 60000) });
+  await Order.updateOne({ _id: orderId }, { otp: require("../../utils/mail").otpHash("cod:" + orderId, otp), otpExpiry: new Date(Date.now() + 60000) });
   await PaymentService.verifyCodOtp(user, { orderId, otp });
   for (const status of ["shipped", "out_for_delivery", "delivered"]) {
     await OrderService.updateOrderStatus(orderId, status);
@@ -229,7 +229,7 @@ test.each(["cod", "wallet", "razorpay"])("%s confirms the redemption before canc
   const { user, orderId, pay } = await walletCheckout(600);
   const otp = "123456";
   const saved = await Order.findByIdAndUpdate(orderId, { coupon: coupon._id, discountAmount: 10,
-    otp, otpExpiry: new Date(Date.now() + 60000) }, { returnDocument: "after" });
+    otp: require("../../utils/mail").otpHash("cod:" + orderId, otp), otpExpiry: new Date(Date.now() + 60000) }, { returnDocument: "after" });
   if (method === "cod") await PaymentService.verifyCodOtp(user, { orderId, otp });
   if (method === "wallet") await pay();
   if (method === "razorpay") await PaymentService.finalizeRazorpayPayment(saved, "fixture");
@@ -280,7 +280,7 @@ test.each(["wallet", "cod", "retry"])("verified Razorpay failure permits %s only
   const otp = "123456";
   const provider = "order_test";
   await Order.updateOne({ _id: orderId }, { razorpayOrderId: provider, paymentMethod: "razorpay",
-    otp, otpExpiry: new Date(Date.now() + 60000) });
+    otp: require("../../utils/mail").otpHash("cod:" + orderId, otp), otpExpiry: new Date(Date.now() + 60000) });
   const payments = jest.spyOn(razorpay.orders, "fetchPayments");
   const attempt = { order_id: provider, id: "pay_one", status: "failed", amount: 54900, currency: "INR" };
   for (const items of [[], [attempt, { ...attempt, status: "authorized" }]]) {
@@ -306,9 +306,10 @@ test("COD sends the saved OTP to the account email and accepts it once", async (
   const account = await require("../../models/User").create({ _id: user, name: "Customer", email: "otp@example.com" });
   const send = jest.spyOn(require("../../utils/mail"), "sendCodConfirmationOtpEmail").mockResolvedValue(true);
   await PaymentService.SendCodOtp(user, orderId);
-  const { otp } = await Order.findById(orderId).select("+otp");
+  const { otp: digest } = await Order.findById(orderId).select("+otp");
+  const otp = send.mock.calls[0][1];
   expect(send).toHaveBeenCalledWith(account.email, expect.anything(), account.name, orderId);
-  expect(String(send.mock.calls[0][1])).toBe(otp);
+  expect(require("../../utils/mail").otpHash("cod:" + orderId, otp) === digest).toBe(true);
   await PaymentService.verifyCodOtp(user, { orderId, otp });
   await expect(PaymentService.verifyCodOtp(user, { orderId, otp })).rejects.toThrow();
 });
@@ -348,7 +349,7 @@ test("a changed reservation amount blocks wallet and COD without consuming the h
   const { user, orderId, pay } = await walletCheckout(600);
   await StockReservation.updateOne({ orderId }, { totalAmount: 1 });
   const otp = "123456";
-  await Order.updateOne({ _id: orderId }, { otp, otpExpiry: new Date(Date.now() + 60000) });
+  await Order.updateOne({ _id: orderId }, { otp: require("../../utils/mail").otpHash("cod:" + orderId, otp), otpExpiry: new Date(Date.now() + 60000) });
   await expect(pay()).rejects.toThrow(/reservation/i);
   await expect(PaymentService.verifyCodOtp(user, { orderId, otp })).rejects.toThrow();
   expect((await Wallet.findOne({ user })).balance).toBe(600);

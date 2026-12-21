@@ -4,7 +4,7 @@ const {authenticate} = require('../../middilewares/auth');
 const CartController = require('../../controllers/users/cartController');
 const CouponController = require('../../controllers/Admin/CouponController');
 
-router.use(authenticate)
+router.use("/cart", authenticate)
 
 router.get('/cart',CartController.getCart)
 router.post('/cart',CartController.addtoCart)

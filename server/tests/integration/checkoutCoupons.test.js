@@ -98,3 +98,5 @@ test("a two-use customer allowance works independently of the store-wide cap", a
   const global = await preview({ couponID: offer.id, buyNowItem }).expect(409);
   expect(global.body.error.message).toMatch(/coupon usage limit has been reached/i);
 });
+
+beforeAll(() => Promise.all([user].map(require("../setup/customer"))));

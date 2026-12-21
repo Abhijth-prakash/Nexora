@@ -97,8 +97,11 @@ static async blockUser(id, userId) {
       return true
     }
 
-    user.banned = true
-    await user.save()
+    await Users.updateOne({ _id: userId, banned: { $ne: true } }, {
+      $inc: { tokenVersion: 1 },
+      $set: { banned: true, nexusCancellationEpoch: require("node:crypto").randomUUID() },
+      $unset: { pendingEmail: 1, googleReauth: 1, resetToken: 1, resetTokenExpiry: 1 },
+    })
 
     logger.info(`Blocked user ${user.name} by admin ${admin.email}`)
 

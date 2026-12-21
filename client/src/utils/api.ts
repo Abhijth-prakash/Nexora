@@ -110,6 +110,10 @@ export const AUTH_Api = {
 
   return response.data
 },
+  requestEmailChange: (email: string, currentpassword?: string) =>
+    ClientApi.post("/auth/email/request", { email, currentpassword }),
+  verifyEmailChange: (email: string, otp: string) =>
+    ClientApi.post<ApiResponse<{ notificationSent: boolean }>>("/auth/email/verify", { email, otp }),
   editProfile: async (profileData:ProfileData): Promise<ApiResponse<editProfileResponse>> => {
    const response = await ClientApi.post<ApiResponse<editProfileResponse>>( "/auth/editProfile", profileData)
 
@@ -516,7 +520,7 @@ generateReturn: async (
 ): Promise<ApiResponse<GenerateReturnResponse>> => {
   const response = await ClientApi.post<
     ApiResponse<GenerateReturnResponse>
-  >("/admin/return", {
+  >("/users/order/return", {
     orderId,
     ...payload,
   });

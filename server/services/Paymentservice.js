@@ -553,7 +553,7 @@ static async SendCodOtp(userId, orderId) {
       throw new AuthenticationError("user not found");
     }
 
-    const order = await Order.findById(orderId);
+    const order = await Order.findById(orderId, "+otp +otpExpiry +otpAttempts");
 
     if (!order) {
       throw new NotFoundError("order not found");
@@ -578,13 +578,16 @@ static async SendCodOtp(userId, orderId) {
 
 
     await alternativeFilter(order);
-    const otp = Mail.generateOTP();
+    const active = order.otpExpiry > new Date();
+    if (active && order.otpAttempts >= config.otp.attempts) throw new ValidationError("Wait for the code to expire.");
+    const otp = Mail.generateOTP("cod:" + order.id, order.otp);
     await Mail.sendCodConfirmationOtpEmail(user.email, otp, user.name, orderId);
     const saved = await Order.updateOne({
-      _id: orderId, user: userId, orderStatus: "payment_pending",
+      _id: orderId, user: userId, orderStatus: "payment_pending", otp: order.otp,
+      ...(active && { otpAttempts: { $lt: config.otp.attempts } }),
       paymentStatus: { $in: ["pending", "failed"] },
-    }, { $set: { otp, otpExpiry: new Date(Date.now() + 5 * 60 * 1000),
-      otpAttempts: 0, otpVerified: false } });
+    }, { $set: { otp: Mail.otpHash("cod:" + order.id, otp), otpExpiry: new Date(Date.now() + 5 * 60 * 1000),
+      ...(!active && { otpAttempts: 0 }), otpVerified: false } });
     if (!saved.matchedCount) throw new ConflictError("Order is no longer payable");
 
     logger.info("COD confirmation OTP sent");
@@ -599,8 +602,8 @@ static async SendCodOtp(userId, orderId) {
 static async verifyCodOtp(userId, data) {
   try {
     const { orderId, otp } = data;
-    const MAX_ATTEMPTS = 5;
-    const submittedOtp = String(otp);
+    const MAX_ATTEMPTS = config.otp.attempts;
+    const submittedOtp = Mail.otpHash("cod:" + String(orderId).toLowerCase(), String(otp));
 
     // 1. Find order and validate ownership
     const order = await Order.findOne({
@@ -679,7 +682,7 @@ static async verifyCodOtp(userId, data) {
       {
         _id: orderId,
         user: userId,
-        otp: { $ne: submittedOtp },
+        otp: { $eq: order.otp, $ne: submittedOtp },
         otpExpiry: { $gt: new Date() },
         otpAttempts: { $lt: MAX_ATTEMPTS },
         otpVerified: false,

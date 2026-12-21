@@ -109,3 +109,6 @@ describe("Review eligibility and submission agree on delivered purchases", () =>
     }
   });
 });
+
+require("../setup/mongo").mongoFixture();
+beforeAll(() => Promise.all([buyer].map(require("../setup/customer"))));

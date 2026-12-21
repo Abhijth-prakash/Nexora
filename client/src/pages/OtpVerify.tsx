@@ -6,7 +6,7 @@ import { OtpValidate } from "../utils/Validation"
 
 import { resendOtp, veirifyingOtp } from "../redux/features/userSlice"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import type { VerifyOtpRequest } from "../utils/apiTypes"
 import { toast } from "react-toastify"
 
@@ -33,7 +33,8 @@ const OtpVerify = () => {
     mode: "onSubmit",
   })
 
-  const [timeLeft, setTimeLeft] = useState(180)
+  const resume = useLocation().state?.resume
+  const [timeLeft, setTimeLeft] = useState(resume ? 0 : 180)
 
   const handleOtpChange = (index: number, value: string) => {
     if (!/^\d*$/.test(value)) return

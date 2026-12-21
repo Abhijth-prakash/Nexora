@@ -54,10 +54,25 @@ class Mail {
     });
   }
 
-  static generateOTP() {
-    return Math.floor(
-      100000 + Math.random() * 900000
-    ).toString();
+  static generateOTP(scope, previous) {
+    let code;
+    do {
+      code = String(crypto.randomInt(100000, 1000000));
+    } while (previous && (previous === code || this.otpHash(scope, code) === previous));
+    return code;
+  }
+
+  static otpHash(scope, value) {
+    return crypto.createHmac("sha256", config.otp.secret).update(JSON.stringify([scope, value])).digest("hex");
+  }
+
+  static async sendEmailChange(email, otp) {
+    await this.deliver({
+      from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user, to: email,
+      subject: otp ? "Verify your new Nexora email" : "Your Nexora email changed",
+      text: otp ? `Your email change code is ${otp}. It expires in 10 minutes. Do not share it.`
+        : "Your Nexora account email was changed. Contact support immediately if you did not request this.",
+    });
   }
 
   static generateResetToken() {
@@ -483,7 +498,7 @@ All rights reserved.
 
             <p>
               This OTP is valid for
-              <strong>10 minutes</strong>.
+              <strong>5 minutes</strong>.
             </p>
 
             <p>
@@ -527,7 +542,7 @@ use the OTP below:
 
 ${otp}
 
-This OTP is valid for 10 minutes.
+This OTP is valid for 5 minutes.
 
 Do not share this OTP with anyone. Nexora will never
 ask for your OTP over a call or message.

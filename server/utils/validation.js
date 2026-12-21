@@ -201,7 +201,6 @@ const AddressValidation = Joi.object({
 
 const ProfileValidation = Joi.object({
   name:commonPatterns.name,
-  email:commonPatterns.email,
 }).required();
 
 
@@ -464,6 +463,7 @@ module.exports = {
   AddressValidation,
   changepasswordValidation,
   ProfileValidation,
+  EmailChangeValidation: Joi.object({ email: commonPatterns.email, currentpassword: Joi.string().max(256) }).required(),
   CategoryValidation,
   Idvalidation,
   ProductValidation,

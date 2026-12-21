@@ -8,7 +8,16 @@ const { isObjectIdOrHexString } = require("mongoose");
 const Admin = require("../models/Admin");
 
 
-const authenticate = (req, res, next) => {
+const User = require("../models/User");
+
+async function customerSession(claims) {
+  const user = await User.findById(claims.id).select("name verified banned +tokenVersion +nexusCancellationEpoch").lean();
+  if (!user || user.banned || !user.verified || (user.tokenVersion ?? 0) !== claims.tokenVersion ||
+      claims.exp * 1000 <= Date.now()) throw new AuthenticationError("Session expired");
+  return user;
+}
+
+const authenticate = async (req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   try {
     const token = req.cookies?.userToken;
@@ -19,6 +28,8 @@ const authenticate = (req, res, next) => {
 
     const result = verifyUserToken(token);
 
+    await customerSession(result);
+    req.sessionClaims = result;
     req.userId = result.id;
 
     next();
@@ -44,9 +55,9 @@ const authenticateAdmin = async (req, res, next) => {
       throw new AuthenticationError("Invalid token");
     }
 
-    const admin = await Admin.findById(result.id).select("name email createdAt updatedAt");
+    const admin = await Admin.findById(result.id).select("name email createdAt updatedAt +tokenVersion");
 
-    if (!admin) {
+    if (!admin || admin.tokenVersion !== result.tokenVersion) {
       throw new AuthenticationError("Authentication required");
     }
 
@@ -64,6 +75,7 @@ const authenticateAdmin = async (req, res, next) => {
 
 
 module.exports = {
+  customerSession,
   authenticate,
   authenticateAdmin
 };

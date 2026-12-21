@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 
 const AdminSchema = new mongoose.Schema(
   {
+    tokenVersion: { type: Number, default: 0, select: false },
     name: {
       type: String,
       required: [true, "Name is required"],
