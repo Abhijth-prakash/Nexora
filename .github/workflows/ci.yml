@@ -35,3 +35,8 @@ jobs:
         run: npm run test:unit -- --ci
         env:
           NODE_ENV: test
+
+      - name: Run integration tests
+        run: npm run test:integration -- --ci
+        env:
+          NODE_ENV: test
