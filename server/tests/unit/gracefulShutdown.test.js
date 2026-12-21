@@ -19,6 +19,15 @@ const { closeClient } = require("../../src/elasticsearch/client");
 const register = require("../../shutdown/gracefulShutdown");
 
 function fixture() {
+  // Jest's default reporter drops write callbacks. Model Node's async flush
+  // for the shutdown barrier while forwarding ordinary reporter output.
+  const write = process.stdout.write.bind(process.stdout);
+  jest.spyOn(process.stdout, "write").mockImplementation((chunk, ...args) => {
+    const callback = args.at(-1);
+    if (chunk !== "" || typeof callback !== "function") return write(chunk, ...args);
+    process.nextTick(callback);
+    return true;
+  });
   const listeners = {};
   const on = process.on.bind(process);
   jest.spyOn(process, "on").mockImplementation((event, listener) => {
@@ -71,6 +80,7 @@ test.each(["SIGINT", "SIGTERM"])("%s blocks new work, drains once, then closes d
   await expect(exited).resolves.toBe(0);
   expect(order).toEqual(["redis", "elastic", "mongo"]);
   expect(logger.close).toHaveBeenCalledTimes(1);
+  expect(process.stdout.write).toHaveBeenCalledWith("", expect.any(Function));
   expect(logger.warn).toHaveBeenCalledWith("Shutdown already in progress. Duplicate signal ignored.", {
     signal: signal === "SIGINT" ? "SIGTERM" : "SIGINT", shutdownSignal: signal,
   });
