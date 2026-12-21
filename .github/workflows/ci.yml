@@ -31,15 +31,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run unit tests
-        run: npm run test:unit -- --ci
+      - name: Run backend tests with coverage
+        run: npm run test:coverage -- --ci --coverageReporters=text-summary --coverageReporters=html --coverageReporters=lcov
         env:
           NODE_ENV: test
 
-      - name: Run integration tests
-        run: npm run test:integration -- --ci
-        env:
-          NODE_ENV: test
+      - name: Upload backend coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: server/coverage/
+          retention-days: 14
 
   client:
     name: Client CI
@@ -67,10 +69,17 @@ jobs:
       - name: Run lint checks
         run: npm run lint
 
-      - name: Run client tests
-        run: npm run test:ci
+      - name: Run client tests with coverage
+        run: npm run test:ci -- --coverage --coverageReporters=text-summary --coverageReporters=html --coverageReporters=lcov
         env:
           NODE_ENV: test
+
+      - name: Upload client coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-coverage
+          path: client/coverage/
+          retention-days: 14
 
       - name: Verify production build
         run: npm run build
@@ -101,10 +110,17 @@ jobs:
       - name: Run lint checks
         run: npm run lint
 
-      - name: Run admin panel tests
-        run: npm run test:ci
+      - name: Run admin tests with coverage
+        run: npm run test:ci -- --coverage --coverageReporters=text-summary --coverageReporters=html --coverageReporters=lcov
         env:
           NODE_ENV: test
+
+      - name: Upload admin coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-coverage
+          path: AdminPanel/coverage/
+          retention-days: 14
 
       - name: Verify production build
         run: npm run build
