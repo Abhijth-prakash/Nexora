@@ -1,6 +1,29 @@
 require("dotenv").config();
 
+function positiveInt(name, fallback, maximum) {
+  const value = Number(process.env[name] || fallback);
+  if (!Number.isSafeInteger(value) || value < 1 || value > maximum) throw new Error("Invalid " + name);
+  return value;
+}
+
+const production = process.env.NODE_ENV === "production";
+const callbackUrl = process.env.GOOGLE_CALLBACK_URL ||
+  (!production && "http://localhost:" + (process.env.PORT || 8888) + "/api/auth/google/callback");
+if (!callbackUrl || !URL.canParse(callbackUrl)) throw new Error("Invalid GOOGLE_CALLBACK_URL");
+const callback = new URL(callbackUrl);
+if (callback.username || callback.password || callback.hash || callback.search ||
+    (callback.protocol !== "https:" && (production || callback.protocol !== "http:" ||
+      !["localhost", "127.0.0.1", "[::1]"].includes(callback.hostname)))) {
+  throw new Error("Invalid GOOGLE_CALLBACK_URL");
+}
+const otpSecret = process.env.OTP_SECRET || (!production && process.env.JWT_USER_SECRET);
+if (production && (!otpSecret || Buffer.byteLength(otpSecret) < 32 ||
+    [process.env.JWT_USER_SECRET, process.env.JWT_ADMIN_SECRET].includes(otpSecret))) {
+  throw new Error("Configure an independent OTP_SECRET of at least 32 bytes");
+}
+
 module.exports = {
+  otp: { secret: otpSecret, attempts: positiveInt("OTP_MAX_ATTEMPTS", 5, 20) },
   PORT: process.env.PORT,
   elasticsearch: {
     url: process.env.ELASTICSEARCH_URL,
@@ -28,6 +51,7 @@ module.exports = {
 
     JWT: {
     USER_SECRET: process.env.JWT_USER_SECRET ,
+    ADMIN_TTL: positiveInt("JWT_ADMIN_TTL_SECONDS", 1800, 3600),
     ADMIN_SECRET: process.env.JWT_ADMIN_SECRET ,
     EXPIRES_IN: process.env.JWT_EXPIRES_IN || "7d",
   },
@@ -43,6 +67,7 @@ module.exports = {
   },
 
   google:{
+    callbackURL: callback.href,
     clientID:process.env.clientID,
     clientSecret:process.env.clientSecret
   },

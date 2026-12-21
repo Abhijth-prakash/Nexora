@@ -1,3 +1,4 @@
+import EditProfile from "../../pages/Profile/EditProfile"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { AxiosError } from "axios"
 import { Provider } from "react-redux"
@@ -190,4 +191,33 @@ test.each([{ googleId: "oauth-fixture" }, { googleLinked: true }])(
   await act(async () => { await store.dispatch(UserProfile()).unwrap() })
   expect(screen.getByText(/customer-b@example.test/)).toBeVisible()
   expect(store.getState().userData.google).toBe(true)
+})
+
+test("email changes keep the verified address until confirmation and clear the customer session", async () => {
+  mockApi((method, url) => {
+    if (url === "/auth/login") return { data: { user: { ...customerA, name: "Buyer", hasPassword: true } } }
+    if (url === "/auth/email/request") return { data: null }
+    if (url === "/auth/email/verify") return { data: { notificationSent: true } }
+    return unexpectedRequest(method, url)
+  })
+  await store.dispatch(Loginuser(credentials(customerA.email)))
+  render(<Provider store={store}>
+    <MemoryRouter initialEntries={["/profile/editProfile"]}>
+      <Routes>
+        <Route path="/profile/editProfile" element={<EditProfile />} />
+        <Route path="/auth/login" element={<p>Sign in again</p>} />
+      </Routes>
+    </MemoryRouter>
+  </Provider>)
+  fireEvent.change(screen.getByLabelText("New email"), { target: { value: customerB.email } })
+  fireEvent.change(screen.getByLabelText("Current password"), { target: { value: credentials(customerA.email).password } })
+  fireEvent.click(screen.getByText("Send code"))
+  const input = await screen.findByLabelText("Verification code")
+  expect(screen.getByLabelText("Email address")).toHaveValue(customerA.email)
+  expect(screen.getByLabelText("Email address")).toHaveAttribute("readonly")
+  fireEvent.change(input, { target: { value: "123456" } })
+  fireEvent.click(screen.getByText("Verify email"))
+  expect(await screen.findByText("Sign in again")).toBeVisible()
+  expect(store.getState().userData.logged).toBe(false)
+  expect(store.getState().userData.user).toBeFalsy()
 })

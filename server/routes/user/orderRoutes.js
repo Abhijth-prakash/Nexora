@@ -6,7 +6,7 @@ const ReturnController = require('../../controllers/Admin/ReturnController')
 
 const { rateLimiters } = require("../../middilewares/rateLimiter");
 
-router.use(authenticate)
+router.use("/order", authenticate)
 
 
 router.post("/order/stockvalidation", OrderController.StockValidation);
@@ -28,6 +28,7 @@ router.post('/order/:id/pay-wallet',OrderController.payByWallet)
 
 
 //return
+router.post('/order/return',ReturnController.generateReturn)
 router.get('/order/return',ReturnController.getUserReturns)
 
 

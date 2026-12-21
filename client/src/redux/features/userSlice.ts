@@ -99,6 +99,9 @@ export const Loginuser = createAsyncThunk(
     } catch (error) {
 
       if (axios.isAxiosError(error)) {
+        if (error.response?.data?.error?.code === "EMAIL_VERIFICATION_REQUIRED") {
+          return rejectWithValue("EMAIL_VERIFICATION_REQUIRED")
+        }
         return rejectWithValue(
           error.response?.data?.error?.message ||
           "Login failed. Please try again."

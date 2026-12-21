@@ -1,6 +1,6 @@
 const BaseController = require("../baseController");
 const Authservice = require("../../services/Authservice");
-const passport = require('passport')
+
 const {generateUserToken, verifyUserToken} = require('../../utils/jwt')
 const {
   registerValidate,
@@ -9,7 +9,7 @@ const {
   EmailValidation,
   resetPassValidation,
   changepasswordValidation,
-  ProfileValidation
+  EmailChangeValidation, ProfileValidation
 } = require("../../utils/validation");
 const config = require('../../config/config')
 
@@ -110,7 +110,7 @@ static googleCallback = BaseController.asyncHandler(
     const token = generateUserToken({
       id: user._id,
       email: user.email,
-      Verified: user.Verified,
+      tokenVersion: user.tokenVersion,
       banned: user.banned,
     });
 
@@ -158,10 +158,10 @@ static userDetails = BaseController.asyncHandler(
 
 static logout = BaseController.asyncHandler(
   async (req, res) => {
-    let userId;
+    let userId, version;
     if (req.cookies?.userToken) {
       try {
-        userId = verifyUserToken(req.cookies.userToken).id;
+        ({ id: userId, tokenVersion: version } = verifyUserToken(req.cookies.userToken));
       } catch (error) {
         if (!["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error.name)) throw error;
       }
@@ -173,7 +173,7 @@ static logout = BaseController.asyncHandler(
     });
     if (typeof userId === "string" && /^[a-f\d]{24}$/i.test(userId)) {
       req.app?.locals.disconnectCustomerSession?.(req.cookies.userToken);
-      await Authservice.revokeNexusCancellation(userId);
+      await Authservice.revokeNexusCancellation(userId, version);
     }
 
     BaseController.logAction(
@@ -270,6 +270,7 @@ static changepassword = BaseController.asyncHandler(
       const validatedData = BaseController.validateRequest(changepasswordValidation,req.body)
 
     await Authservice.changePassword(validatedData,id)
+    res.clearCookie("userToken");
 
     return this.sendSuccessResponse(
       res,
@@ -280,6 +281,19 @@ static changepassword = BaseController.asyncHandler(
 
   }
 )
+
+static requestEmailChange = BaseController.asyncHandler(async (req, res) => {
+  const data = BaseController.validateRequest(EmailChangeValidation, req.body);
+  await Authservice.requestEmailChange(req.sessionClaims, data);
+  return this.sendSuccessResponse(res, "Verification sent", null, 200);
+});
+
+static verifyEmailChange = BaseController.asyncHandler(async (req, res) => {
+  const data = BaseController.validateRequest(OTPValidation, req.body);
+  const result = await Authservice.verifyEmailChange(req.sessionClaims, data);
+  res.clearCookie("userToken");
+  return this.sendSuccessResponse(res, "Email updated", result, 200);
+});
 
 //user/editProfile
 

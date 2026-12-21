@@ -1,5 +1,5 @@
 import { BASE_URL } from "../config"
-import { isLogoutPending } from "../utils/customerSession"
+import { isLogoutPending, savePendingVerification } from "../utils/customerSession"
 import { logout } from "../redux/features/userSlice"
 import { useState, useEffect } from 'react'
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -42,6 +42,11 @@ const datahandle = async (data: LoginData) => {
     await dispatch(Loginuser(data)).unwrap();
     navigate(location.state?.afterLogin === "/users/orders" ? "/users/orders" : "/", { replace: true });
   } catch (error) {
+    if (error === "EMAIL_VERIFICATION_REQUIRED") {
+      savePendingVerification(data.email)
+      navigate("/auth/verify", { state: { resume: true } })
+      return
+    }
     setSubmitError(typeof error === "string" ? error : "Sign-in failed. Please try again.");
   }
 };

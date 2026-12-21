@@ -1,3 +1,4 @@
+import { expireSession, announceSession } from "../../utils/customerSession"
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
@@ -35,7 +36,9 @@ const ChangePass = () => {
       }
 
       await dispatch(changePassword(passwords)).unwrap()
-      navigate('/auth/login')
+      expireSession()
+      announceSession('logout')
+      navigate('/auth/login', { replace: true })
     } catch (error) {
       console.log("failed to changepassword", error)
     }

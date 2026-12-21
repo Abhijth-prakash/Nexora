@@ -1,3 +1,4 @@
+import { AxiosError } from "axios"
 import { CustomerRoutes } from "../../components/ProtectedRoutes"
 import { UserProfile } from "../../redux/features/userSlice"
 import { act, screen } from "@testing-library/react"
@@ -109,4 +110,24 @@ test("Track Order requires authentication and returns to My Orders after sign-in
   await user.type(screen.getByPlaceholderText("Enter your password"), password)
   await user.click(screen.getByRole("button", { name: "Sign In" }))
   expect(await screen.findByRole("heading", { name: "My Orders" })).toBeVisible()
+})
+
+test("an unverified login can resume verification without signing in", async () => {
+  const api = mockApi(unexpectedRequest)
+  api.mockImplementationOnce(async config => {
+    throw new AxiosError("Verification required", "ERR_BAD_REQUEST", config, undefined, {
+      config, status: 403, statusText: "Forbidden", headers: {},
+      data: { error: { code: "EMAIL_VERIFICATION_REQUIRED" } },
+    })
+  })
+  const { store } = renderApp(<Routes>
+    <Route path="/auth/login" element={<Login />} />
+    <Route path="/auth/verify" element={<OtpVerify />} />
+  </Routes>, { initialEntries: ["/auth/login"] })
+  const user = userEvent.setup()
+  await user.type(screen.getByPlaceholderText("Enter your email address"), email)
+  await user.type(screen.getByPlaceholderText("Enter your password"), password)
+  await user.click(screen.getByRole("button", { name: "Sign In" }))
+  expect(await screen.findByText("Resend OTP")).toBeVisible()
+  expect(store.getState().userData.logged).toBe(false)
 })

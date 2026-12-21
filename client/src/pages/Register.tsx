@@ -1,3 +1,4 @@
+import { BASE_URL } from "../config"
 import { savePendingVerification } from "../utils/customerSession"
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -482,7 +483,7 @@ const Register = () => {
           <div className="mt-5">
 
             <a
-              href="http://localhost:8888/api/auth/google"
+              href={BASE_URL + "/auth/google?signup=1"}
               className="
                 w-full
                 h-12

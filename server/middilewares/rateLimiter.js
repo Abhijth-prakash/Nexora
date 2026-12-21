@@ -59,6 +59,9 @@ function createRateLimiters(settings = rateLimiting, createStore = () => undefin
     adminResetPassword: protect("admin-reset-password", settings.passwordRecovery),
     resendOtp: protect("resend-otp", settings.otpGeneration, emailIdentity),
     verifyOtp: protect("verify-otp", settings.otpVerification, emailIdentity),
+    linkGoogle: protect("link-google", settings.userLogin, accountIdentity),
+    requestEmailChange: protect("change-email", settings.otpGeneration, accountIdentity),
+    verifyEmailChange: protect("verify-email", settings.otpVerification, accountIdentity),
     sendCodOtp: protect("send-cod-otp", settings.otpGeneration, accountIdentity),
     verifyCodOtp: protect("verify-cod-otp", settings.otpVerification, accountIdentity),
   };

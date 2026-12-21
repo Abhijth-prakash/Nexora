@@ -140,14 +140,9 @@ test("production routes preserve login cookies and account OTP protections", asy
     _id: userId, email, name: "Test Customer", password: "unused", verified: true,
     getProfile() { return { _id: this._id, email: this.email }; },
   };
-  const pendingOtp = {
-    ...account, verified: false, otp: "012345", otpAttempts: 0,
-    otpExpiry: new Date(Date.now() + 60_000), async save() {},
-  };
+  const customer = await User.create({ ...account, password: "FixtureOnly123!" });
   const admin = { ...account, loginAttempts: 4, lockUntil: null, async save() {} };
   jest.spyOn(bcrypt, "compare").mockImplementation(async submitted => submitted === "valid");
-  jest.spyOn(User, "findOne").mockImplementation(async () => account);
-  jest.spyOn(User, "findByEmail").mockImplementation(async () => pendingOtp);
   jest.spyOn(Admin, "findOne").mockImplementation(async () => admin);
   jest.spyOn(Order, "findOne").mockImplementation(async () => ({
     paymentStatus: "pending", otp: "012345", otpAttempts: 5, otpExpiry: new Date(Date.now() + 60_000),
@@ -167,7 +162,7 @@ test("production routes preserve login cookies and account OTP protections", asy
   expect(login.status).toBe(200);
   expect(login.headers.get("set-cookie")).toMatch(/^userToken=.+;.*HttpOnly/);
   expect(login.headers.get("ratelimit-policy")).toMatch(/"api".*"user-login".*"user-login-account"/);
-  expect((await login.json()).data.user).toEqual(account.getProfile());
+  expect((await login.json()).data.user).toEqual(JSON.parse(JSON.stringify(customer.getProfile())));
 
   expect((await post(request, "/api/admin/login", { email, password: "wrong" })).status).toBe(401);
   expect(admin.loginAttempts).toBe(5);
@@ -175,13 +170,15 @@ test("production routes preserve login cookies and account OTP protections", asy
   const locked = await post(request, "/api/admin/login", { email, password: "valid" });
   expect((await locked.json()).error.message).toMatch(/account locked/i);
 
+  await User.updateOne({ email }, { verified: false, otp: require("../../utils/mail").otpHash("register:" + email, "012345"),
+    otpExpiry: new Date(Date.now() + 60000) });
   const wrongOtp = await post(request, "/api/auth/verify", { email, otp: "999999" });
   expect(wrongOtp.status).toBe(400);
-  expect(pendingOtp.otpAttempts).toBe(1);
+  expect((await User.findOne({ email }, "+otpAttempts")).otpAttempts).toBe(1);
   const verified = await post(request, "/api/auth/verify", { email, otp: "012345" });
   expect(verified.status).toBe(200);
-  expect(pendingOtp.verified).toBeTruthy();
-  expect(pendingOtp.otpAttempts).toBe(0);
+  expect((await User.findOne({ email }, "+otpAttempts")).verified).toBeTruthy();
+  expect((await User.findOne({ email }, "+otpAttempts")).otpAttempts).toBe(0);
 
   const codPath = "/api/users/order/cod/veirfyOtp";
   const codPayload = { orderId: userId, otp: "012345" };
@@ -205,3 +202,5 @@ test("general API quota covers contact and each production router", async () => 
     expect(response.headers.get("ratelimit-policy")).toContain('"api"');
   }
 });
+
+require("../setup/mongo").mongoFixture();

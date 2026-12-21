@@ -1,3 +1,5 @@
+const Admin = require("../../models/Admin");
+const { versionFilter } = require("../../utils/jwt");
 const Adminservice = require("../../services/Adminservice");
 const { loginValidate, EmailValidation, resetPassValidation } = require('../../utils/validation');
 const BaseController = require('../baseController');
@@ -25,7 +27,7 @@ class AdminController extends BaseController{
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: result.expiresIn * 1000,
     });
 
     BaseController.logAction("ADMIN_LOGIN", result.admin);
@@ -91,6 +93,8 @@ static Resetpassword = BaseController.asyncHandler(
 
 static Logout = BaseController.asyncHandler(
   async(req,res)=>{
+     await Admin.updateOne({ _id: req.AdminId, tokenVersion: versionFilter(req.admin.tokenVersion) },
+       { $inc: { tokenVersion: 1 } });
      res.clearCookie("adminToken", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

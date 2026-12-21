@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 function safe(value) {
-  expect(JSON.stringify(value)).not.toMatch(/"(password|otp\w*|resetToken\w*|googleId|nexusCancellationEpoch|loginAttempts|lockUntil|token)":/i);
+  expect(JSON.stringify(value)).not.toMatch(/"(password|otp\w*|tokenVersion|pendingEmail|googleReauth|resetToken\w*|googleId|nexusCancellationEpoch|loginAttempts|lockUntil|token)":/i);
 }
 
 test.each([undefined, "false", "1", "true"])("admin seed flag %s is explicit", flag => {
@@ -98,7 +98,7 @@ test("concurrent startup creates one hashed admin and repeat startup never rotat
 });
 
 test("user list, profile, nested order and payment reads omit authentication fields", async () => {
-  const user = await User.create({ name: "Private Buyer", email: "private@example.com", password,
+  const user = await User.create({ verified: true, name: "Private Buyer", email: "private@example.com", password,
     otp: "102938", otpExpiry: new Date(), resetToken: secret(), resetTokenExpiry: new Date(),
     googleId: secret(), nexusCancellationEpoch: secret() });
   const admin = await Admin.create({ name: "Manager", email: "manager@example.com", password });
@@ -131,9 +131,9 @@ test("user list, profile, nested order and payment reads omit authentication fie
 });
 
 test("Google sign-in and repeat sign-in return the same safe customer profile", async () => {
-  const profile = { id: secret(), displayName: "Google Buyer", emails: [{ value: "oauth@example.com" }] };
+  const profile = { id: secret(), displayName: "Google Buyer", emails: [{ verified: true, value: "oauth@example.com" }] };
   const verify = () => new Promise((resolve, reject) => passport._strategy("google")._verify(
-    "", "", profile, (error, user) => error ? reject(error) : resolve(user)));
+    { oauthIntent: { purpose: "signup" } }, "", "", profile, (error, user) => error ? reject(error) : resolve(user)));
   const first = await verify();
   const second = await verify();
   expect(second.id).toBe(first.id);
@@ -157,9 +157,10 @@ test("missing SMTP rejects registration, accepted resend verifies and logs in wi
   safe((await request(app).post("/api/auth/register").send(buyer).expect(201)).body);
   const identity = { email: buyer.email };
   await request(app).post("/api/auth/resendOtp").send(identity).expect(200);
-  const { otp } = await User.findOne(identity).select("+otp");
+  const { otp: digest } = await User.findOne(identity).select("+otp");
   expect(sendMail).toHaveBeenCalledTimes(2);
-  expect(sendMail.mock.calls[1][0].text.includes(otp)).toBe(true);
+  const otp = sendMail.mock.calls[1][0].text.match(/Your OTP is: (\d{6})/)[1];
+  expect(require("../../utils/mail").otpHash("register:" + buyer.email, otp) === digest).toBe(true);
   safe((await request(app).post("/api/auth/verify").send({ ...identity, otp }).expect(200)).body);
   safe((await request(app).post("/api/auth/login").send({ ...identity, password }).expect(200)).body);
   expect(JSON.stringify(logs).includes(otp)).toBe(false);
@@ -172,7 +173,7 @@ test.each(["admin", "customer"])("%s recovery preserves prior state on SMTP fail
     : ["/auth/forgetpassword", "/auth/resetpassword", "/auth/login"];
   const identity = { email: role + "@example.com" };
   const prior = secret();
-  const account = await Model.create({ ...identity, password, name: "Reset Fixture", resetToken: prior });
+  const account = await Model.create({ ...identity, ...(!admin && { verified: true }), password, name: "Reset Fixture", resetToken: prior });
   const sendMail = jest.fn().mockRejectedValueOnce(new Error(prior)).mockResolvedValue({ accepted: [identity.email] });
   jest.spyOn(nodemailer, "createTransport").mockReturnValue({ sendMail });
   const post = (path, data) => request(app).post("/api" + path).send(data);
@@ -209,6 +210,8 @@ test("rejected resend and COD mail preserve existing challenges and attempts", a
   await Payment.SendCodOtp(user.id, order.id);
   const delivered = await Order.findById(order.id).select("+otp +otpAttempts");
   expect(delivered.otpAttempts).toBe(0);
-  expect(sendMail.mock.calls[2][0].text.includes(delivered.otp)).toBe(true);
+  const code = sendMail.mock.calls[2][0].text.match(/below:\s*(\d{6})/)[1];
+  expect(require("../../utils/mail").otpHash("cod:" + order.id, code) === delivered.otp).toBe(true);
+  expect(JSON.stringify(logs).includes(code)).toBe(false);
   expect(JSON.stringify(logs).includes(delivered.otp)).toBe(false);
 });

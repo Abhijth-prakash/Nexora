@@ -132,3 +132,5 @@ test("sanitizes datastore failures", async () => {
   expect(response.body.error.code).toBe("INTERNAL_ERROR");
   expect(JSON.stringify(response.body)).not.toContain("private database error");
 });
+
+beforeAll(() => Promise.all([userId].map(require("../setup/customer"))));

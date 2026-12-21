@@ -35,7 +35,7 @@ test("wallet reads the signed-in account and logout clears the cookie and discon
     balance: id === firstId ? 400 : 35,
     transactions: id === firstId ? [{ reference: "first-private-transaction" }] : [],
   }));
-  const revoke = jest.spyOn(Authservice, "revokeNexusCancellation").mockResolvedValue();
+  const revoke = jest.spyOn(Authservice, "revokeNexusCancellation");
   app.locals.disconnectCustomerSession = jest.fn();
 
   const before = await request(app).get("/users/wallet").set("Cookie", `userToken=${token}`)
@@ -45,7 +45,8 @@ test("wallet reads the signed-in account and logout clears the cookie and discon
     .expect("Cache-Control", "private, no-store").expect(200);
   expect(logout.headers["set-cookie"][0]).toMatch(/^userToken=;/);
   expect(app.locals.disconnectCustomerSession).toHaveBeenCalledWith(token);
-  expect(revoke).toHaveBeenCalledWith(firstId);
+  expect(revoke).toHaveBeenCalledWith(firstId, 0);
+  await request(app).get("/users/wallet").set("Cookie", "userToken=" + token).expect(401);
   await request(app).get("/users/wallet").expect(401);
 
   const after = await request(app).get("/users/wallet").set("Cookie", `userToken=${generateUserToken({ id: secondId })}`).expect(200);
@@ -59,9 +60,7 @@ test("ending a socket session disconnects its authenticated clients and leaves t
   const WebSocket = require("ws");
   const User = require("../../models/User");
   const initializeSocket = require("../../config/socket");
-  jest.spyOn(User, "findById").mockImplementation(id => ({
-    select: () => ({ lean: async () => ({ _id: id, name: "Fixture customer", banned: false }) }),
-  }));
+
 
   const server = http.createServer();
   const io = initializeSocket(server);
@@ -81,7 +80,7 @@ test("ending a socket session disconnects its authenticated clients and leaves t
   }
 
   try {
-    const firstToken = generateUserToken({ id: firstId });
+    const firstToken = generateUserToken({ id: firstId, tokenVersion: (await User.findById(firstId, "+tokenVersion")).tokenVersion });
     const first = await connect(firstToken);
     const second = await connect(generateUserToken({ id: secondId }));
     const closed = once(first.client, "close");
@@ -89,8 +88,16 @@ test("ending a socket session disconnects its authenticated clients and leaves t
     await closed;
     expect(first.socket.connected).toBe(false);
     expect(second.socket.connected).toBe(true);
+    await User.updateOne({ _id: secondId }, { $inc: { tokenVersion: 1 } });
+    const revoked = once(second.client, "close");
+    second.client.send('42["message","test"]');
+    await revoked;
+    expect(second.socket.connected).toBe(false);
   } finally {
     clients.forEach(client => client.terminate());
     await io.close();
   }
 });
+
+require("../setup/mongo").mongoFixture();
+beforeAll(() => Promise.all([firstId, secondId].map(require("../setup/customer"))));

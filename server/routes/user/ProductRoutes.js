@@ -15,7 +15,7 @@ router.get('/category-tree', ProductsController.getCategoryTree)
 
 
 router.get('/products/review', ProductsController.getReviews)
-router.use(authenticate)
+router.use("/products", authenticate)
 router.post('/products/review',ProductsController.createReview)
 router.patch('/products/review/:reviewId', ProductsController.updateReview)
 router.get('/products/reviews/eligibility/:productId',ProductsController.checkEligible)

@@ -23,7 +23,7 @@ static async login(data) {
   try {
     const existAdmin = await Admin.findOne({
       email: data.email,
-    }, "+password +loginAttempts +lockUntil");
+    }, "+password +loginAttempts +lockUntil +tokenVersion");
 
     if (!existAdmin) {
       throw new AuthorizationError(
@@ -54,7 +54,7 @@ static async login(data) {
       await existAdmin.save();
 
     const token = generateAdminToken({
-      id: existAdmin._id,
+      id: existAdmin._id, tokenVersion: existAdmin.tokenVersion,
       email: existAdmin.email,
     });
 
@@ -65,7 +65,7 @@ static async login(data) {
     return {
       admin: existAdmin.getPublicProfile(),
       token,
-      expiresIn: "7d",
+      expiresIn: require("../config/config").JWT.ADMIN_TTL,
     };
   } catch (error) {
     logger.debug("Administrator authentication request failed");
@@ -132,7 +132,9 @@ static async passwordReset(data) {
     }
 
 
+    admin.$where = { resetToken: data.token, resetTokenExpiry: { $gt: new Date() } };
     admin.password = data.password;
+    admin.$inc("tokenVersion", 1);
 
 
     admin.resetToken = null;
