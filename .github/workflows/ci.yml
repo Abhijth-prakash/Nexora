@@ -64,6 +64,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run lint checks
+        run: npm run lint
+
       - name: Run client tests
         run: npm run test:ci
         env:
@@ -94,6 +97,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run lint checks
+        run: npm run lint
 
       - name: Run admin panel tests
         run: npm run test:ci
