@@ -24,16 +24,19 @@ const UserSchema = new mongoose.Schema(
     },
 
     password: {
+      select: false,
       type: String,
       minlength: [8, "Password must be at least 8 characters long"],
     },
 
     otp: {
+      select: false,
       type: String,
       default: null,
     },
 
     otpExpiry: {
+      select: false,
       type: Date,
       default: null,
     },
@@ -43,16 +46,18 @@ const UserSchema = new mongoose.Schema(
       default: false,
     },
     googleId: {
-    type: String,
-    unique: true,
-    sparse: true,
-  
-},
-    resetToken:{
+      select: false,
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    resetToken: {
+      select: false,
       type:String,
       default:null
     },
-      resetTokenExpiry: {
+    resetTokenExpiry: {
+      select: false,
       type: Date,
       default: null,
     },
@@ -65,6 +70,7 @@ const UserSchema = new mongoose.Schema(
   
   {
     timestamps: true,
+    toJSON: { transform: doc => doc.getProfile() },
   }
 );
 
@@ -101,23 +107,19 @@ UserSchema.methods.comparePassword = async function (candidatePassword) {
 // PUBLIC PROFILE
 
 UserSchema.methods.getProfile = function () {
-  const userObject = this.toObject();
-
-  delete userObject.password;
-  delete userObject.otp;
-  delete userObject.__v;
-  delete userObject.otpExpiry;
-
-  return userObject;
+  const { _id, name, email, verified, banned, createdAt, updatedAt } = this;
+  return { _id, name, email, verified, banned, createdAt, updatedAt,
+    ...(this.isSelected("googleId") && { googleLinked: Boolean(this.googleId) }),
+  };
 };
 
 
 // FIND USER BY EMAIL
 
-UserSchema.statics.findByEmail = function (email) {
+UserSchema.statics.findByEmail = function (email, projection) {
   return this.findOne({
     email: email.toLowerCase(),
-  });
+  }, projection);
 };
 
 

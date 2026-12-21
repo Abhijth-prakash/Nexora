@@ -177,8 +177,9 @@ test("a current-session 401 clears customer state and a failed logout stays sign
 })
 
 
-test("the profile bootstrap accepts a verified cookie session after a full document load", async () => {
-  const oauthCustomer = { ...customerB, googleId: "oauth-fixture" }
+test.each([{ googleId: "oauth-fixture" }, { googleLinked: true }])(
+  "the profile bootstrap accepts a verified cookie session after a full document load %#", async google => {
+  const oauthCustomer = { ...customerB, ...google }
   mockApi((method, url) => url === "/auth/user"
     ? { data: { user: oauthCustomer } }
     : unexpectedRequest(method, url))

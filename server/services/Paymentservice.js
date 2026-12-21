@@ -366,7 +366,7 @@ static async verifyPayment(user, data) {
     });
 
   } catch (error) {
-    logger.error("Failed to verify payment", error);
+    logger.error("Failed to verify payment", { code: ErrorUtils.normalize(error).code });
     throw error;
   }
 }
@@ -536,7 +536,7 @@ static async getPaymentStatus(userId, orderId) {
       cancelReason: order.cancelReason,
     };
   } catch (error) {
-    logger.error("Failed to get payment status", error);
+    logger.error("Failed to get payment status", { code: ErrorUtils.normalize(error).code });
     throw error;
   }
 }
@@ -579,26 +579,18 @@ static async SendCodOtp(userId, orderId) {
 
     await alternativeFilter(order);
     const otp = Mail.generateOTP();
-    const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+    await Mail.sendCodConfirmationOtpEmail(user.email, otp, user.name, orderId);
+    const saved = await Order.updateOne({
+      _id: orderId, user: userId, orderStatus: "payment_pending",
+      paymentStatus: { $in: ["pending", "failed"] },
+    }, { $set: { otp, otpExpiry: new Date(Date.now() + 5 * 60 * 1000),
+      otpAttempts: 0, otpVerified: false } });
+    if (!saved.matchedCount) throw new ConflictError("Order is no longer payable");
 
-  order.otp = otp;
-order.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
-order.otpAttempts = 0;
-order.otpVerified = false;
-    await order.save();
-
-    await Mail.sendCodConfirmationOtpEmail(
-      user.email,
-      otp,
-      user.name,
-      orderId
-    );
-
-    logger.info(`COD confirmation OTP sent to ${user.email}`);
-
+    logger.info("COD confirmation OTP sent");
     return user.email;
   } catch (error) {
-    logger.error("failed to send COD otp", error);
+    logger.error("Failed to send COD OTP");
     throw error;
   }
 }
@@ -614,7 +606,7 @@ static async verifyCodOtp(userId, data) {
     const order = await Order.findOne({
       _id: orderId,
       user: userId,
-    });
+    }, "+otp +otpExpiry +otpAttempts +otpVerified");
 
     if (!order) {
       throw new NotFoundError("Order not found");
@@ -698,6 +690,7 @@ static async verifyCodOtp(userId, data) {
         },
       },
       {
+        select: "+otpAttempts",
         new: true,
       }
     );
@@ -715,7 +708,7 @@ static async verifyCodOtp(userId, data) {
     const latestOrder = await Order.findOne({
       _id: orderId,
       user: userId,
-    });
+    }, "+otp +otpExpiry +otpAttempts +otpVerified");
 
     if (!latestOrder) {
       throw new NotFoundError("Order not found");
@@ -861,7 +854,7 @@ static async PayByWallet(user, data) {
     // 8. Return populated order
     return await Order.getCart({ _id: paidOrder._id, user });
   } catch (error) {
-    logger.error("failed to pay the amount by wallet", error);
+    logger.error("Wallet payment failed", { code: ErrorUtils.normalize(error).code });
     throw error;
   } finally {
     await session.endSession();

@@ -23,7 +23,7 @@ static async login(data) {
   try {
     const existAdmin = await Admin.findOne({
       email: data.email,
-    });
+    }, "+password +loginAttempts +lockUntil");
 
     if (!existAdmin) {
       throw new AuthorizationError(
@@ -58,7 +58,7 @@ static async login(data) {
       email: existAdmin.email,
     });
 
-    logger.info(`Admin logged in: ${data.email}`, {
+    logger.info("Admin logged in", {
       adminId: existAdmin._id,
     });
 
@@ -68,10 +68,7 @@ static async login(data) {
       expiresIn: "7d",
     };
   } catch (error) {
-    logger.error("Admin Login error:", {
-      email: data.email,
-      error: error.message,
-    });
+    logger.debug("Administrator authentication request failed");
 
     throw error;
   }
@@ -82,7 +79,7 @@ static async login(data) {
 static Forgetpass = async(Email)=>{
   try{
 
-    const admin = await Admin.findOne({email:Email})
+    const admin = await Admin.findOne({ email: Email }, "+lockUntil")
 
     if(!admin){
       throw  new AuthorizationError("email not registred")
@@ -94,30 +91,14 @@ static Forgetpass = async(Email)=>{
       );
     }
 
-    const token = Mail.generateResetToken()
-    
-        const resetTokenExpiry = new Date(
-      Date.now() + 10 * 60 * 1000
-    );
-
+    const token = Mail.generateResetToken();
+    await Mail.AdminPasswordResetEmail(admin.email, token, admin.name);
     admin.resetToken = token;
-    admin.resetTokenExpiry = resetTokenExpiry;
-
-    await admin.save()
-
-
-        await Mail.AdminPasswordResetEmail(
-          admin.email,
-          token,
-          admin.name
-        );
-    
-        return true;
-
+    admin.resetTokenExpiry = new Date(Date.now() + 10 * 60 * 1000);
+    await admin.save();
+    return true;
   }catch(error){
-     logger.error("Email not registerd error:", {
-      error: error.message,
-    });
+     logger.debug("Administrator authentication request failed");
 
     throw error;
 
@@ -131,7 +112,7 @@ static async passwordReset(data) {
     const admin = await Admin.findOne({
       resetToken: data.token,
       resetTokenExpiry: { $gt: new Date() },
-    });
+    }, "+password +resetToken +resetTokenExpiry");
 
 
     if (!admin) {
@@ -159,15 +140,11 @@ static async passwordReset(data) {
 
     await admin.save();
 
-    logger.info(
-      `Password reset successful for user: ${admin.email}`
-    );
+    logger.info("Administrator password reset completed");
 
     return true;
   } catch (error) {
-    logger.error("Failed to reset password", {
-      error: error.message,
-    });
+    logger.debug("Administrator authentication request failed");
 
     throw error;
   }

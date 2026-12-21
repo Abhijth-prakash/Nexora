@@ -377,7 +377,7 @@ const userSlice = createSlice({
         state.profileRequestId = null
         state.loading = false
         state.logged = true
-       state.google = !!action.payload.googleId
+       state.google = action.payload.googleLinked ?? !!action.payload.googleId
         state.user = action.payload
         state.isStale = false
       })

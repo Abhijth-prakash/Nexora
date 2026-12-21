@@ -195,3 +195,13 @@ test("production routes preserve login cookies and account OTP protections", asy
   expect(testResponse.status).toBe(204);
   expect(testResponse.headers.get("ratelimit")).toBe(null);
 });
+
+test("general API quota covers contact and each production router", async () => {
+  const app = express();
+  mountGeneralRateLimit(app);
+  const request = await listen(app);
+  for (const prefix of ["contact", "admin/products", "profile", "users/products", "auth"]) {
+    const response = await request("/api/" + prefix);
+    expect(response.headers.get("ratelimit-policy")).toContain('"api"');
+  }
+});
