@@ -61,6 +61,14 @@ test("authenticated product multipart upload reaches storage and persists its im
     expect(upload).toHaveBeenCalledTimes(2);
     const storefront = await require("../../services/UserproductService").getProductByid(product.id);
     expect(storefront.images).toEqual(["https://test.invalid/new.png"]);
+    const path = "/products/" + product.id;
+    await request(app).post(path + "/variant").set("Cookie", cookie)
+      .field({ color: "blue", price: "12", stock: "2" }).expect(201);
+    const updated = await Product.findById(product.id);
+    await request(app).delete(path + "/" + updated.variants[0].id).set("Cookie", cookie).expect(200);
+    expect((await Product.findById(product.id)).variants).toHaveLength(0);
+    await request(app).delete(path).set("Cookie", cookie).expect(200);
+    expect(await Product.exists({ _id: product.id })).toBeNull();
   } finally {
     upload.mockRestore();
   }

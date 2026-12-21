@@ -22,29 +22,35 @@ const AdminSchema = new mongoose.Schema(
       ],
     },
     password: {
+      select: false,
       type: String,
       required: [true, "Password is required"],
       minlength: [8, "Password must be at least 8 characters long"],
     },
-      loginAttempts: {
+    loginAttempts: {
+      select: false,
       type: Number,
       default: 0,
     },
     lockUntil: {
+      select: false,
       type: Date,
       default: null,
     },
     resetToken: {
+      select: false,
       type: String,
       default: null,
     },
     resetTokenExpiry: {
+      select: false,
       type: Date,
       default: null,
     },
   },
   {
     timestamps: true,
+    toJSON: { transform: doc => doc.getPublicProfile() },
   },
 );
 

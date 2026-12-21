@@ -7,7 +7,7 @@ const { commonPatterns } = require("../utils/validation");
 
 const RedisRateLimitStore = require("../src/redis/rateLimitStore");
 
-const productionApiPaths = ["/api/auth", "/api/profile", "/api/users", "/api/admin"];
+const productionApiPaths = ["/api/auth", "/api/profile", "/api/users", "/api/admin", "/api/contact"];
 
 function ipKey(req) {
   const ip = isIP(req.ip) ? req.ip : req.socket.remoteAddress;

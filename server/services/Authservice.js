@@ -40,7 +40,13 @@ class AuthService {
       });
       await user.save();
 
-      await Mail.sendOTP(user.email, otp, user.name);
+      try {
+        await Mail.sendOTP(user.email, otp, user.name);
+      } catch (error) {
+        // Only undo this registration, never a verified account or a newer resend.
+        await Users.deleteOne({ _id: user._id, verified: false, otp, otpExpiry, googleId: null });
+        throw error;
+      }
 
       logger.info("Customer registration OTP sent");
 
@@ -57,7 +63,7 @@ class AuthService {
 
   static async verifyOTP(email, otp) {
   try {
-    const user = await Users.findByEmail(email);
+    const user = await Users.findByEmail(email, "+otp +otpExpiry");
 
     if (!user) {
       throw new NotFoundError("User not found");
@@ -136,7 +142,7 @@ class AuthService {
 
 static async login(userData) {
   try {
-    const user = await Users.findOne({ email: userData.email });
+    const user = await Users.findOne({ email: userData.email }, "+password +googleId");
 
     if (!user) {
       throw new AuthenticationError("Invalid email or password");
@@ -176,7 +182,7 @@ static async login(userData) {
 
 static async UserProfile(id) {
   try {
-    const user = await Users.findById(id);
+    const user = await Users.findById(id, "+googleId");
 
     if (!user) {
       throw new NotFoundError("User not found");
@@ -188,7 +194,7 @@ static async UserProfile(id) {
     };
 
   } catch (error) {
-    logger.error("Something went wrong while getting user profile", error);
+    logger.error("Something went wrong while getting user profile");
     throw error;
   }
 }
@@ -207,24 +213,15 @@ static async Forgetpassword(email) {
       Date.now() + 10 * 60 * 1000
     );
 
+    await Mail.sendResetPasswordEmail(user.email, token, user.name);
     user.resetToken = token;
     user.resetTokenExpiry = resetTokenExpiry;
-
     await user.save();
-
-    await Mail.sendResetPasswordEmail(
-      user.email,
-      token,
-      user.name
-    );
 
     return true;
 
   } catch (error) {
-    logger.error(
-      "Failed to send reset password email",
-      error
-    );
+    logger.error("Failed to send reset password email");
 
     throw error;
   }
@@ -239,7 +236,7 @@ static async resetPassword(data){
      const user = await Users.findOne({
         resetToken: data.token,
         resetTokenExpiry: { $gt: new Date() },
-      });
+      }, "+password +resetToken +resetTokenExpiry");
 
         if (!user) {
         throw new NotFoundError("Invalid or expired token");
@@ -259,12 +256,12 @@ static async resetPassword(data){
       user.resetTokenExpiry = null;
       await user.save();
 
-      logger.info(`Password reset successful for user: ${user.email}`);
+      logger.info("Customer password reset completed");
       return true;
 
 
   }catch(error){
-    logger.error('failed to reset password',error)
+    logger.error('failed to reset password')
     throw error
   }
 }
@@ -286,18 +283,15 @@ static async resendOtp(email) {
     const otp = Mail.generateOTP();
     const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
 
-    User.otp = otp;
-    User.otpExpiry = otpExpiry;
-
-    await User.save();
-
     await Mail.sendOTP(User.email, otp, User.name);
+    const saved = await Users.updateOne({ _id: User._id, verified: false }, { $set: { otp, otpExpiry } });
+    if (!saved.matchedCount) throw new ConflictError("Account is no longer awaiting verification");
 
-    logger.info(`New OTP has been sent to ${User.email}`);
+    logger.info("Customer OTP resent");
 
     return true;
   } catch (error) {
-    logger.error("Unable to send new OTP", error);
+    logger.error("Unable to send new OTP");
     throw error;
   }
 }
@@ -307,8 +301,7 @@ static async resendOtp(email) {
 
 static async changePassword(data, id) {
   try {
-    console.log(id)
-    const user = await Users.findById(id)
+    const user = await Users.findById(id, "+password")
 
     if (!user) {
       throw new AuthenticationError("no user found")
@@ -343,7 +336,7 @@ static async changePassword(data, id) {
     return true
 
   } catch (error) {
-    logger.error("Unable to change password", error)
+    logger.error("Unable to change password")
     throw error
   }
 }
@@ -370,7 +363,7 @@ static async updateProfile(data, id) {
     return true
 
   } catch (error) {
-    logger.error("Unable to update profile", error)
+    logger.error("Unable to update profile")
     throw error
   }
 }

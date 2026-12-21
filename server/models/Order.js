@@ -138,21 +138,25 @@ const orderSchema = new mongoose.Schema(
     },
 
     otp: {
+      select: false,
       type: String,
       default: null,
     },
 
     otpExpiry: {
+      select: false,
       type: Date,
       default: null,
     },
 
     otpAttempts: {
+      select: false,
       type: Number,
       default: 0,
     },
 
     otpVerified: {
+      select: false,
       type: Boolean,
       default: false,
     },
@@ -213,6 +217,15 @@ const orderSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    toJSON: {
+      transform(_doc, data) {
+        delete data.otp;
+        delete data.otpExpiry;
+        delete data.otpAttempts;
+        delete data.otpVerified;
+        return data;
+      },
+    },
   },
 );
 
@@ -228,7 +241,7 @@ orderSchema.statics.placedFilter = () => ({
 // Get populated order
 orderSchema.statics.getCart = function (filter = {}) {
   return this.find(filter)
-    .populate("user")
+    .populate("user", "name email")
     .populate("items.product")
     .populate("address")
     .populate("coupon")

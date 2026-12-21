@@ -6,7 +6,7 @@ const unused = [
   "ELASTICSEARCH_USERNAME", "ELASTICSEARCH_PASSWORD", "ELASTICSEARCH_CA_PATH",
   "Cloudinary_cloud_name", "Cloudinary_api_key", "Cloudinary_api_secret",
   "EMAIL_host", "EMAIL_port", "EMAIL_user", "EMAIL_password", "EMAIL_secure",
-  "EMAIL_from", "ADMIN_EMAIL", "ADMIN_PASSWORD", "UncategorisedId",
+  "EMAIL_from", "ENABLE_ADMIN_SEED", "ADMIN_EMAIL", "ADMIN_PASSWORD", "UncategorisedId",
   "FRONTEND_URL", "ADMIN_APP_URL", "TRUST_PROXY_ADDRESSES", "PORT",
 ];
 for (const name of Object.keys(process.env)) {

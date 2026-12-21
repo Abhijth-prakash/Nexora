@@ -55,6 +55,7 @@ if (filter) {
 
     const users = await Users
       .find(query)
+      .select("name email verified banned createdAt updatedAt")
       .sort({ _id: 1 })
       .skip(skip)
       .limit(limit)

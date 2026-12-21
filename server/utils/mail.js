@@ -9,9 +9,9 @@ class Mail {
 
   static getTransporter() {
     if (
-      config.Nodemailer.EMAIL_host &&
-      config.Nodemailer.EMAIL_user &&
-      config.Nodemailer.EMAIL_password
+      config.Nodemailer.EMAIL_host?.trim() &&
+      config.Nodemailer.EMAIL_user?.trim() &&
+      config.Nodemailer.EMAIL_password?.trim()
     ) {
       return nodemailer.createTransport({
         host: config.Nodemailer.EMAIL_host,
@@ -29,24 +29,29 @@ class Mail {
     return null;
   }
 
-  static async sendConcernReply({ email, username, subject, message, concernType }) {
-    const transporter = this.getTransporter();
-    if (!transporter) throw ServiceUnavailableError.fromProvider("SMTP");
-
-    const content = concernReply({ username, message, concernType });
-    let receipt;
+  static async deliver(content) {
     try {
-      receipt = await transporter.sendMail({
-        from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user,
-        to: email,
-        replyTo: supportEmail,
-        subject,
-        ...content,
-      });
-    } catch (error) {
-      throw ServiceUnavailableError.fromProvider("SMTP", error);
+      const transporter = this.getTransporter();
+      const receipt = await transporter?.sendMail(content);
+      if (receipt?.accepted?.length) return;
+    } catch {
+      // Provider errors can include the envelope, credentials or full message.
+      logger.error("SMTP transport failed");
+      throw ServiceUnavailableError.fromProvider("SMTP");
     }
-    if (!receipt?.accepted?.length) throw ServiceUnavailableError.fromProvider("SMTP");
+    logger.error("SMTP unconfigured or message not accepted");
+    throw ServiceUnavailableError.fromProvider("SMTP");
+  }
+
+  static async sendConcernReply({ email, username, subject, message, concernType }) {
+    const content = concernReply({ username, message, concernType });
+    await this.deliver({
+      from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user,
+      to: email,
+      replyTo: supportEmail,
+      subject,
+      ...content,
+    });
   }
 
   static generateOTP() {
@@ -60,17 +65,14 @@ class Mail {
   }
 
   static async sendOTP(email, otp, name = "User") {
-    try {
-      const emailContent = {
-        from:
-          config.Nodemailer.EMAIL_from ||
-          config.Nodemailer.EMAIL_user,
+    const emailContent = {
+      from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user,
 
-        to: email,
+      to: email,
 
-        subject: "Verify Your Email - Nexora",
+      subject: "Verify Your Email - Nexora",
 
-        html: `
+      html: `
           <div style="
             font-family: Arial, sans-serif;
             max-width: 600px;
@@ -130,7 +132,7 @@ class Mail {
           </div>
         `,
 
-        text: `
+      text: `
 Welcome to Nexora, ${name}!
 
 Your OTP is: ${otp}
@@ -139,83 +141,26 @@ This OTP is valid for 10 minutes.
 
 If you didn't create an account, please ignore this email.
         `,
-      };
-
-      const transporter = this.getTransporter();
-
-      if (transporter) {
-
-        await transporter.sendMail(emailContent);
-
-        logger.info(
-          `OTP email sent to ${email}`
-        );
-
-      } else {
-
-        logger.info(
-          `[EMAIL SERVICE] OTP Email would be sent to ${email}:`,
-          {
-            otp,
-            subject: emailContent.subject,
-          }
-        );
-
-        console.log(
-          "\n=== EMAIL OTP (Development Mode) ==="
-        );
-
-        console.log(`To: ${email}`);
-        console.log(
-          `Subject: ${emailContent.subject}`
-        );
-        console.log(`OTP: ${otp}`);
-
-        console.log(
-          "=====================================\n"
-        );
-      }
-
-      return true;
-
-    } catch (error) {
-
-      logger.error(
-        "Error sending OTP email:",
-        error
-      );
-
-      throw new Error(
-        "Failed to send OTP email"
-      );
-    }
+    };
+    await this.deliver(emailContent);
   }
-
-  // ------------------------------------------
-  // RESET PASSWORD EMAIL
-  // ------------------------------------------
 
   static async sendResetPasswordEmail(
     email,
     resetToken,
-    name 
+    name
   ) {
-    try {
 
-      const resetUrl =
-        `${config.FRONTEND_URL}/auth/resetpass?token=${resetToken}`;
+    const resetUrl = `${config.FRONTEND_URL}/auth/resetpass?token=${resetToken}`;
 
-      const emailContent = {
+    const emailContent = {
+      from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user,
 
-        from:
-          config.Nodemailer.EMAIL_from ||
-          config.Nodemailer.EMAIL_user,
+      to: email,
 
-        to: email,
+      subject: "Reset Your Nexora Password",
 
-        subject: "Reset Your Nexora Password",
-
-        html: `
+      html: `
           <div style="
             font-family: Arial, sans-serif;
             max-width: 600px;
@@ -314,7 +259,7 @@ If you didn't create an account, please ignore this email.
           </div>
         `,
 
-        text: `
+      text: `
 Hi ${name},
 
 We received a request to reset the password
@@ -333,81 +278,26 @@ Your password will remain unchanged.
 © ${new Date().getFullYear()} Nexora.
 All rights reserved.
         `,
-      };
-
-      const transporter = this.getTransporter();
-
-      if (transporter) {
-
-        await transporter.sendMail(emailContent);
-
-        logger.info(
-          `Password reset email sent to ${email}`
-        );
-
-      } else {
-
-        logger.info(
-          `[EMAIL SERVICE] Password reset email would be sent to ${email}`,
-          {
-            resetUrl,
-            subject: emailContent.subject,
-          }
-        );
-
-        console.log(
-          "\n=== PASSWORD RESET EMAIL (Development Mode) ==="
-        );
-
-        console.log(`To: ${email}`);
-        console.log(
-          `Subject: ${emailContent.subject}`
-        );
-        console.log(
-          `Reset URL: ${resetUrl}`
-        );
-
-        console.log(
-          "===============================================\n"
-        );
-      }
-
-      return true;
-
-    } catch (error) {
-
-      logger.error(
-        "Error sending password reset email:",
-        error
-      );
-
-      throw new Error(
-        "Failed to send password reset email"
-      );
-    }
+    };
+    await this.deliver(emailContent);
   }
 
   static async AdminPasswordResetEmail(
     email,
     resetToken,
-    name 
+    name
   ) {
-    try {
 
-      const resetUrl =
-        `${config.ADMIN_URL}/resetpassword?token=${resetToken}`;
+    const resetUrl = `${config.ADMIN_URL}/resetpassword?token=${resetToken}`;
 
-      const emailContent = {
+    const emailContent = {
+      from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user,
 
-        from:
-          config.Nodemailer.EMAIL_from ||
-          config.Nodemailer.EMAIL_user,
+      to: email,
 
-        to: email,
+      subject: "Reset Your Nexora Password",
 
-        subject: "Reset Your Nexora Password",
-
-        html: `
+      html: `
           <div style="
             font-family: Arial, sans-serif;
             max-width: 600px;
@@ -506,7 +396,7 @@ All rights reserved.
           </div>
         `,
 
-        text: `
+      text: `
 Hi ${name},
 
 We received a request to reset the password
@@ -525,61 +415,9 @@ Your password will remain unchanged.
 © ${new Date().getFullYear()} Nexora.
 All rights reserved.
         `,
-      };
-
-      const transporter = this.getTransporter();
-
-      if (transporter) {
-
-        await transporter.sendMail(emailContent);
-
-        logger.info(
-          `Password reset email sent to ${email}`
-        );
-
-      } else {
-
-        logger.info(
-          `[EMAIL SERVICE] Password reset email would be sent to ${email}`,
-          {
-            resetUrl,
-            subject: emailContent.subject,
-          }
-        );
-
-        console.log(
-          "\n=== PASSWORD RESET EMAIL (Development Mode) ==="
-        );
-
-        console.log(`To: ${email}`);
-        console.log(
-          `Subject: ${emailContent.subject}`
-        );
-        console.log(
-          `Reset URL: ${resetUrl}`
-        );
-
-        console.log(
-          "===============================================\n"
-        );
-      }
-
-      return true;
-
-    } catch (error) {
-
-      logger.error(
-        "Error sending password reset email:",
-        error
-      );
-
-      throw new Error(
-        "Failed to send password reset email"
-      );
-    }
+    };
+    await this.deliver(emailContent);
   }
-
-
 
   static async sendCodConfirmationOtpEmail(
     email,
@@ -587,19 +425,15 @@ All rights reserved.
     name,
     orderId
   ) {
-    try {
 
-      const emailContent = {
+    const emailContent = {
+      from: config.Nodemailer.EMAIL_from || config.Nodemailer.EMAIL_user,
 
-        from:
-          config.Nodemailer.EMAIL_from ||
-          config.Nodemailer.EMAIL_user,
+      to: email,
 
-        to: email,
+      subject: "Confirm Your Nexora Cash on Delivery Order",
 
-        subject: "Confirm Your Nexora Cash on Delivery Order",
-
-        html: `
+      html: `
           <div style="
             font-family: Arial, sans-serif;
             max-width: 600px;
@@ -683,7 +517,7 @@ All rights reserved.
           </div>
         `,
 
-        text: `
+      text: `
 Hi ${name},
 
 Thanks for shopping with Nexora.
@@ -705,62 +539,9 @@ without this OTP.
 © ${new Date().getFullYear()} Nexora.
 All rights reserved.
         `,
-      };
-
-      const transporter = this.getTransporter();
-
-      if (transporter) {
-
-        await transporter.sendMail(emailContent);
-
-        logger.info(
-          `COD confirmation OTP email sent to ${email}`
-        );
-
-      } else {
-
-        logger.info(
-          `[EMAIL SERVICE] COD confirmation OTP email would be sent to ${email}`,
-          {
-            subject: emailContent.subject,
-          }
-        );
-
-        console.log(
-          "\n=== COD CONFIRMATION OTP EMAIL (Development Mode) ==="
-        );
-
-        console.log(`To: ${email}`);
-        console.log(
-          `Subject: ${emailContent.subject}`
-        );
-        console.log(`OTP: ${otp}`);
-
-        console.log(
-          "======================================================\n"
-        );
-      }
-
-      return true;
-
-    } catch (error) {
-
-      logger.error(
-        "Error sending COD confirmation OTP email:",
-        error
-      );
-
-      throw new Error(
-        "Failed to send COD confirmation OTP email"
-      );
-    }
+    };
+    await this.deliver(emailContent);
   }
-
-
-
-
-
 }
 
 module.exports = Mail;
-

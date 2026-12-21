@@ -306,7 +306,7 @@ test("COD sends the saved OTP to the account email and accepts it once", async (
   const account = await require("../../models/User").create({ _id: user, name: "Customer", email: "otp@example.com" });
   const send = jest.spyOn(require("../../utils/mail"), "sendCodConfirmationOtpEmail").mockResolvedValue(true);
   await PaymentService.SendCodOtp(user, orderId);
-  const { otp } = await Order.findById(orderId);
+  const { otp } = await Order.findById(orderId).select("+otp");
   expect(send).toHaveBeenCalledWith(account.email, expect.anything(), account.name, orderId);
   expect(String(send.mock.calls[0][1])).toBe(otp);
   await PaymentService.verifyCodOtp(user, { orderId, otp });

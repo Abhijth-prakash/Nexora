@@ -5,7 +5,8 @@ export type BaseUser = {
   verified: boolean
   createdAt: string
   updatedAt: string,
-  googleId: string
+  googleLinked?: boolean
+  googleId?: string
 }
 
 export type BaseAddress = {

@@ -818,7 +818,7 @@ static async getOrdersAdmin({ page, limit, search, status, payment }) {
       .populate("items.product")
       .populate("address")
       .populate("coupon")
-      .populate("user")
+      .populate("user", "name email")
       .populate('return')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
