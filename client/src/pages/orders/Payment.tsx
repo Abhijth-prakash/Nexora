@@ -142,6 +142,25 @@ const Payment = () => {
     };
   }, [orderId]);
 
+  useEffect(() => {
+    if (!orderId || !currentPayment?.reservationValid || !currentPayment.expiresAt) return;
+    const delay = Date.parse(currentPayment.expiresAt) - Date.now();
+    if (!Number.isFinite(delay)) return;
+    const timer = setTimeout(() => {
+      setPayment(previous => previous && { ...previous, reservationValid: false, retrySafe: false });
+      setFailure(null);
+      if (cod) {
+        setCod(false);
+        paymentBusy.current = false;
+      }
+      void dispatch(getCart());
+      void orderApi.getPaymentStatus(orderId).then(({ data }) => {
+        if (!data.reservationValid) setPayment(previous => previous?.order._id === orderId ? data : previous);
+      }).catch(() => setLoadError(true));
+    }, Math.max(0, delay));
+    return () => clearTimeout(timer);
+  }, [orderId, currentPayment?.reservationValid, currentPayment?.expiresAt, dispatch, cod]);
+
   const finishPayment = (order: Baseorder) => {
     setFailure(null);
     clearPaidOrderCoupon(order);
@@ -311,6 +330,7 @@ const Payment = () => {
 
   function editOrder() {
     if (paymentBusy.current) return;
+    if (!currentPayment?.reservationValid) void dispatch(getCart());
     if (readAddressDraft(location.state?.checkoutKey, userId)) {
       navigate(-1);
       return;
@@ -382,7 +402,10 @@ const Payment = () => {
           {currentPayment && !canPay && (
             <p role="status" className="mb-4 rounded bg-neutral-50 p-3 text-sm">
               {currentPayment.isPaid ? "Payment is already complete."
-                : !currentPayment.reservationValid ? "This order is no longer payable."
+                : currentPayment.orderStatus === "cancelled" && !/expired|in time/i.test(currentPayment.cancelReason ?? "")
+                  ? "This order was cancelled."
+                : currentPayment.orderStatus === "confirmed" ? "This order is already confirmed."
+                : !currentPayment.reservationValid ? "The stock reservation expired. Restart checkout to check availability."
                   : !phone ? "Update the delivery address phone number before paying."
                     : "Payment status is uncertain. Check your orders before paying again."}{" "}
               {(!currentPayment.reservationValid || !phone) && !currentPayment.isPaid
@@ -443,7 +466,7 @@ const Payment = () => {
       {failure && (
         <PaymentFailedModal type={failure.type} message={failure.message} retrying={razorpayLoading}
           canSwitch={canPay && !razorpayStarted}
-          onRetry={failure.retryAllowed ? handleRazorpay : undefined}
+          onRetry={failure.retryAllowed && canPay ? handleRazorpay : undefined}
           onClose={() => setFailure(null)} onViewOrders={() => navigate("/users/orders")} />
       )}
       {walletStatus !== "idle" && (

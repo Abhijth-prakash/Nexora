@@ -2,6 +2,7 @@
 jest.mock("dotenv", () => ({ config: () => ({ parsed: {} }) }));
 
 const unused = [
+  "RAZORPAY_TIMEOUT_MS", "RAZORPAY_RECONCILE_BATCH", "RAZORPAY_WEBHOOK_SECRET",
   "OTP_SECRET", "OTP_MAX_ATTEMPTS", "GOOGLE_CALLBACK_URL", "JWT_ADMIN_TTL_SECONDS",
   "MongoUrl", "REDIS_URL", "ELASTICSEARCH_URL", "ELASTICSEARCH_API_KEY",
   "ELASTICSEARCH_USERNAME", "ELASTICSEARCH_PASSWORD", "ELASTICSEARCH_CA_PATH",
@@ -20,6 +21,7 @@ Object.assign(process.env, {
   JWT_USER_SECRET: "nexora-jest-user-secret",
   JWT_ADMIN_SECRET: "nexora-jest-admin-secret",
   JWT_EXPIRES_IN: "7d",
+  RAZORPAY_WEBHOOK_SECRET: "fixture-hook-only",
   RazorPay_api_key: "rzp_test_invalid",
   RazorPay_api_secret: "test-only",
   clientID: "test-only",
@@ -42,7 +44,10 @@ jest.mock("cloudinary", () => ({
 }));
 
 jest.mock("../../config/razorpay", () => ({
+  api: { rq: { async post() { throw new Error("Mock refund requests in the test."); } } },
   payments: {
+    async fetchMultipleRefund() { throw new Error("Mock refund history in the test."); },
+    async fetchRefund() { throw new Error("Mock refund retrieval in the test."); },
     async fetch() { throw new Error("Mock Razorpay payment retrieval in the test."); },
   },
   orders: {

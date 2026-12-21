@@ -194,8 +194,11 @@ test.each(["admin", "customer"])("%s recovery preserves prior state on SMTP fail
 
 test("rejected resend and COD mail preserve existing challenges and attempts", async () => {
   const user = await User.create({ name: "Retry Buyer", email: "retry@example.com", otp: "234567" });
-  const order = await Order.create({ user: user.id, address: new Address()._id, items: [],
+  const items = [{ product: new Address()._id, quantity: 1, price: 100, finalAmount: 100 }];
+  const order = await Order.create({ user: user.id, address: new Address()._id, items,
     subtotal: 100, totalAmount: 100, otp: "345678", otpAttempts: 2 });
+  await require("../../models/StockReservation").create({ user: user.id, orderId: order.id, items,
+    totalAmount: 100, expiresAt: new Date(Date.now() + 60000) });
   const sendMail = jest.fn().mockResolvedValue({ accepted: [] });
   jest.spyOn(nodemailer, "createTransport").mockReturnValue({ sendMail });
   await request(app).post("/api/auth/resendOtp").send({ email: user.email }).expect(503);

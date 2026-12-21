@@ -42,6 +42,7 @@ initialize() {
   );
 
   mountGeneralRateLimit(this.app);
+  this.app.use(require("./routes/razorpayWebhook"));
   this.app.use(express.json());
 
   this.app.use(cookieParser());
@@ -58,6 +59,7 @@ initialize() {
     await mongodb.connect();
     await runSeeders();
     startReservationJob();
+    require("./utils/paymentReconciliation").startPaymentJob();
     startRedisIntegration(config.REDIS_URL, expireReservations);
     startCatalogSync();
 

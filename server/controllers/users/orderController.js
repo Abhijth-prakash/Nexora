@@ -97,9 +97,7 @@ static razorPaymentController = BaseController.asyncHandler(
       );
     }
 
-    BaseController.logAction(
-      `Razorpay order ready | Razorpay Order ID: ${result.razorpayOrderId} | Time: ${new Date().toISOString()}`
-    );
+    BaseController.logAction("Razorpay checkout ready");
 
     return this.sendSuccessResponse(
       res,
@@ -126,9 +124,7 @@ static verifyPayment = BaseController.asyncHandler(
     const data = BaseController.validateRequest(schemas.razorpayVerification, req.body);
     const result = await PaymentService.verifyPayment(user, data);
 
-BaseController.logAction(
-  `Payment verified successfully | Order ID: ${result._id} | Razorpay Order ID: ${data.razorpay_order_id} | Payment ID: ${data.razorpay_payment_id} | Time: ${new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}`
-);
+    BaseController.logAction("Payment verified successfully");
 
      return this.sendSuccessResponse(
       res,

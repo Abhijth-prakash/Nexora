@@ -2,6 +2,7 @@ const { once } = require("node:events");
 const mongoose = require("mongoose");
 const { ApiResponse } = require("../utils/response");
 const { ServiceUnavailableError } = require("../utils/errors");
+const { stopPaymentJob } = require("../utils/paymentReconciliation");
 const { stopReservationJob } = require("../utils/expireReservations");
 const { stopCatalogSync } = require("../src/elasticsearch/catalogSync");
 const logger = require("../utils/logger");
@@ -102,6 +103,7 @@ function registerGracefulShutdown({ app, server, io, startup }) {
       }),
       cleanup("Socket.IO", "Failed to close Socket.IO server.", report => io.drainForShutdown(report)),
       cleanup("reservation scheduler", "Failed to stop reservation expiry cron job.", stopReservationJob),
+      cleanup("payment scheduler", "Failed to drain payment reconciliation.", stopPaymentJob),
       cleanup("Redis background work", "Failed to stop Redis background work.", drainRedisBackground),
       cleanup("catalog sync", "Failed to stop Elasticsearch catalog synchronization.", stopCatalogSync),
     ];

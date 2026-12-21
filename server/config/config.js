@@ -22,6 +22,12 @@ if (production && (!otpSecret || Buffer.byteLength(otpSecret) < 32 ||
   throw new Error("Configure an independent OTP_SECRET of at least 32 bytes");
 }
 
+const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+if ((production && !webhookSecret?.trim()) || (webhookSecret &&
+    [process.env.RazorPay_api_secret, process.env.RazorPay_api_key].includes(webhookSecret))) {
+  throw new Error("Configure a separate RAZORPAY_WEBHOOK_SECRET");
+}
+
 module.exports = {
   otp: { secret: otpSecret, attempts: positiveInt("OTP_MAX_ATTEMPTS", 5, 20) },
   PORT: process.env.PORT,
@@ -87,6 +93,9 @@ module.exports = {
   },
 
   RazorPay:{
+    webhookSecret,
+    timeout: positiveInt("RAZORPAY_TIMEOUT_MS", 5000, 15000),
+    batch: positiveInt("RAZORPAY_RECONCILE_BATCH", 10, 50),
     api_key:process.env.RazorPay_api_key,
     api_secret:process.env.RazorPay_api_secret
   }

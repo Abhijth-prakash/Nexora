@@ -118,7 +118,7 @@ test("concurrent Razorpay starts share one provider order and a late failure can
   expect(started.some(result => result.status === "fulfilled")).toBe(true);
   expect(create).toHaveBeenCalledTimes(1);
   const saved = await Order.findById(generated.orderId);
-  await PaymentService.finalizeRazorpayPayment(saved, "payment-fixture");
+  await PaymentService.finalizeRazorpayPayment(saved, capture(saved));
   expect(await PaymentService.recordPaymentFailure(user, { orderId: saved._id, razorpayOrderId: "razorpay-fixture" }))
     .toMatchObject({ isPaid: true });
   expect((await Order.findById(saved._id)).paymentStatus).toBe("paid");
@@ -228,15 +228,16 @@ test.each(["cod", "wallet", "razorpay"])("%s confirms the redemption before canc
     startDate: new Date(0), expiryDate: new Date(Date.now() + 60000) });
   const { user, orderId, pay } = await walletCheckout(600);
   const otp = "123456";
-  const saved = await Order.findByIdAndUpdate(orderId, { coupon: coupon._id, discountAmount: 10,
+  await StockReservation.updateOne({ orderId }, { coupon: coupon._id });
+  const saved = await Order.findByIdAndUpdate(orderId, { ...(method === "razorpay" && { razorpayOrderId: "order_" + id() }), coupon: coupon._id, discountAmount: 10,
     otp: require("../../utils/mail").otpHash("cod:" + orderId, otp), otpExpiry: new Date(Date.now() + 60000) }, { returnDocument: "after" });
   if (method === "cod") await PaymentService.verifyCodOtp(user, { orderId, otp });
   if (method === "wallet") await pay();
-  if (method === "razorpay") await PaymentService.finalizeRazorpayPayment(saved, "fixture");
+  if (method === "razorpay") await PaymentService.finalizeRazorpayPayment(saved, capture(saved));
   expect(await CouponRedemption.findOne({ order: orderId })).toMatchObject({ discountAmount: 10 });
   expect((await Coupon.findById(coupon.id)).usedCount).toBe(1);
   await OrderService.cancelOrder(user, { orderId, cancelReason: "Changed mind" });
-  if (method === "razorpay") await expect(PaymentService.finalizeRazorpayPayment(saved, "fixture")).rejects.toThrow();
+  if (method === "razorpay") await expect(PaymentService.finalizeRazorpayPayment(saved, capture(saved))).rejects.toThrow();
   expect(await CouponRedemption.exists({ order: orderId })).toBeNull();
   expect((await Coupon.findById(coupon.id)).usedCount).toBe(0);
 });
@@ -278,7 +279,7 @@ test("concurrent checkouts leave one active draft and expiry releases failed dra
 test.each(["wallet", "cod", "retry"])("verified Razorpay failure permits %s only after resolution", async method => {
   const { user, orderId, pay } = await walletCheckout(600);
   const otp = "123456";
-  const provider = "order_test";
+  const provider = "order_" + id();
   await Order.updateOne({ _id: orderId }, { razorpayOrderId: provider, paymentMethod: "razorpay",
     otp: require("../../utils/mail").otpHash("cod:" + orderId, otp), otpExpiry: new Date(Date.now() + 60000) });
   const payments = jest.spyOn(razorpay.orders, "fetchPayments");
@@ -355,4 +356,62 @@ test("a changed reservation amount blocks wallet and COD without consuming the h
   expect((await Wallet.findOne({ user })).balance).toBe(600);
   expect((await Order.findById(orderId)).orderStatus).toBe("payment_pending");
   expect(await StockReservation.exists({ orderId })).toBeTruthy();
+});
+
+function capture(order) {
+  return { id: "pay_" + order.id, order_id: order.razorpayOrderId, status: "captured",
+    amount: Math.round(order.totalAmount * 100), currency: "INR" };
+}
+
+async function onlineCheckout() {
+  const checkout = await walletCheckout(600);
+  const provider = "order_" + id();
+  const order = await Order.findByIdAndUpdate(checkout.orderId, {
+    razorpayOrderId: provider, paymentMethod: "razorpay",
+  }, { returnDocument: "after" });
+  const payment = { id: "pay_" + id(), order_id: provider, status: "captured", amount: 54900, currency: "INR" };
+  return { ...checkout, order, payment };
+}
+
+test.each(["expired", "released", "wrong owner", "wrong quantity"])("Razorpay rejects a %s reservation", async reason => {
+  const { order, payment } = await onlineCheckout();
+  const changes = { expired: { expiresAt: new Date(0) }, released: { status: "released" },
+    "wrong owner": { user: id() }, "wrong quantity": { "items.0.quantity": 2 } };
+  await StockReservation.updateOne({ orderId: order.id }, changes[reason]);
+  await expect(PaymentService.finalizeRazorpayPayment(order, payment)).rejects.toThrow();
+  expect((await Order.findById(order.id)).paymentStatus).not.toBe("paid");
+});
+
+test("paid order still rejects invalid browser signature", async () => {
+  const { order, payment, user } = await onlineCheckout();
+  await PaymentService.finalizeRazorpayPayment(order, payment);
+  await expect(PaymentService.verifyPayment(user, { razorpay_order_id: payment.order_id,
+    razorpay_payment_id: payment.id, razorpay_signature: "0".repeat(64) })).rejects.toThrow(/signature/i);
+  expect((await Order.findById(order.id)).paymentStatus).toBe("paid");
+});
+
+test.each(["expired", "released"])("COD and wallet reject %s stock before confirmation", async status => {
+  const { user, orderId, pay } = await walletCheckout(600);
+  await StockReservation.updateOne({ orderId }, status === "expired" ? { expiresAt: new Date(0) } : { status });
+  const mail = require("../../utils/mail");
+  const otp = mail.generateOTP();
+  await Order.updateOne({ _id: orderId }, { otp: mail.otpHash("cod:" + orderId, otp),
+    otpExpiry: new Date(Date.now() + 60000) });
+  await expect(PaymentService.verifyCodOtp(user, { orderId, otp })).rejects.toThrow(/reservation/i);
+  await expect(pay()).rejects.toThrow(/reservation/i);
+  expect((await Wallet.findOne({ user })).balance).toBe(600);
+  expect((await Order.findById(orderId)).paymentStatus).toBe("pending");
+});
+
+test("concurrent COD confirmation consumes exactly one reservation and cannot be paid again by wallet", async () => {
+  const { user, orderId, pay } = await walletCheckout(600);
+  const mail = require("../../utils/mail");
+  const otp = mail.generateOTP();
+  await Order.updateOne({ _id: orderId }, { otp: mail.otpHash("cod:" + orderId, otp),
+    otpExpiry: new Date(Date.now() + 60000) });
+  const results = await Promise.allSettled([1, 2].map(() => PaymentService.verifyCodOtp(user, { orderId, otp })));
+  expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  await expect(pay()).rejects.toThrow();
+  expect((await Wallet.findOne({ user })).balance).toBe(600);
+  expect(await StockReservation.exists({ orderId })).toBeNull();
 });
