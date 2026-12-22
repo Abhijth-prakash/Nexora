@@ -136,7 +136,15 @@ jobs:
             exit 1
           fi
           work=$(mktemp -d)
-          trap 'rm -rf -- "$work"' EXIT
+          unset SSH_AGENT_PID SSH_AUTH_SOCK
+          cleanup() {
+            if [[ -n "${SSH_AGENT_PID:-}" ]]; then
+              ssh-agent -k >/dev/null 2>&1 || true
+            fi
+            rm -rf -- "$work"
+          }
+          trap cleanup EXIT
+          trap 'exit 1' HUP INT TERM
 
           # Trust only the exact key verified against the out-of-band pin.
           if ! ssh-keyscan -T 10 -t ed25519 "$EC2_HOST" > "$work/scan" 2>/dev/null || [[ ! -s "$work/scan" ]]; then
@@ -161,26 +169,74 @@ jobs:
 
           printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > "$work/key"
           unset EC2_SSH_KEY
+          if [[ -z "$EC2_SSH_PASSPHRASE" ]]; then
+            echo "::error::Deployment key passphrase is missing"
+            exit 1
+          fi
+          # Keep the passphrase out of child environments except for ssh-add.
+          export -n EC2_SSH_PASSPHRASE
+          if ! agent=$(ssh-agent -s 2>/dev/null); then
+            echo "::error::Could not start the deployment SSH agent"
+            exit 1
+          fi
+          eval "$agent" >/dev/null
           cat > "$work/askpass" <<'ASKPASS'
           #!/bin/sh
+          # Answer only once so an incorrect passphrase cannot cause a retry loop.
+          mkdir "${0%/*}/prompted" 2>/dev/null || exit 1
           printf '%s\n' "$EC2_SSH_PASSPHRASE"
           ASKPASS
           chmod 700 "$work/askpass"
-          export SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force DISPLAY=:0
-          LC_ALL=C ssh -E "$work/ssh.log" -T -i "$work/key" -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
-            -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ServerAliveInterval=15 \
-            -o ServerAliveCountMax=3 "$EC2_USER@$EC2_HOST" "bash -s -- $TESTED_SHA" \
-            < .github/scripts/deploy-backend.sh || {
-              status=$?
-              if [[ "$status" == 255 ]]; then
-                if grep -Eqi 'permission denied|load key|passphrase|signing failed' "$work/ssh.log"; then
-                  echo "::error::SSH authentication failed. Check the EC2 user, private key and passphrase."
-                elif grep -Eqi 'host key verification failed|host identification has changed' "$work/ssh.log"; then
-                  echo "::error::SSH rejected the host key during connection. Verify the EC2 fingerprint."
-                else
-                  echo "::error::SSH connection failed or was interrupted. Check network access to EC2 on port 22."
+          if ! LC_ALL=C SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force DISPLAY=:0 \
+            EC2_SSH_PASSPHRASE="$EC2_SSH_PASSPHRASE" ssh-add "$work/key" \
+            </dev/null > /dev/null 2>"$work/add.log"; then
+            if grep -Eqi 'invalid format|libcrypto|error loading key' "$work/add.log"; then
+              echo "::error::Invalid SSH private key format. Check multiline secret formatting."
+            elif [[ -d "$work/prompted" ]]; then
+              echo "::error::Could not unlock the deployment key. Check its passphrase."
+            else
+              echo "::error::ssh-add could not load the deployment key into the agent"
+            fi
+            exit 1
+          fi
+          unset EC2_SSH_PASSPHRASE
+          rm -f "$work/key" "$work/askpass"
+          if ! ssh-add -L > "$work/deploy.pub" 2>/dev/null ||
+             ! loaded=$(ssh-keygen -lf "$work/deploy.pub" -E sha256 2>/dev/null | awk '{print $2}'); then
+            echo "::error::Could not read the loaded SSH agent identity"
+            exit 1
+          fi
+          if [[ "$loaded" != 'SHA256:VCR1TM4vs6tE/5wVqvrWTWSFvXyTPQlk461+YyhqyTw' ]]; then
+            echo "::error::Loaded deployment key fingerprint does not match the approved key"
+            exit 1
+          fi
+
+          # Select the verified agent identity using its public key only.
+          remote() {
+            local status
+            : > "$work/ssh.log"
+            LC_ALL=C ssh -E "$work/ssh.log" -T -i "$work/deploy.pub" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
+              -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ServerAliveInterval=15 \
+              -o ServerAliveCountMax=3 "$EC2_USER@$EC2_HOST" "$1" || {
+                status=$?
+                if [[ "$status" == 255 ]]; then
+                  if grep -Eqi 'permission denied|authentication failed' "$work/ssh.log"; then
+                    echo "::error::Remote SSH authentication rejected. Check the EC2 user and authorized key." >&2
+                  elif grep -Eqi 'signing failed|agent refused' "$work/ssh.log"; then
+                    echo "::error::SSH agent could not sign the authentication request" >&2
+                  elif grep -Eqi 'host key verification failed|host identification has changed' "$work/ssh.log"; then
+                    echo "::error::SSH host verification failed. Check the EC2 fingerprint." >&2
+                  else
+                    echo "::error::SSH connection failed or closed. Check network access and EC2 SSH logs." >&2
+                  fi
                 fi
-              fi
-              exit "$status"
-            }
+                return "$status"
+              }
+          }
+
+          echo "Testing SSH authentication before deployment"
+          remote true </dev/null >/dev/null
+          echo "SSH authentication verified. Starting deployment."
+          remote "bash -s -- $TESTED_SHA" < .github/scripts/deploy-backend.sh
