@@ -100,3 +100,60 @@ jobs:
 
       - name: Deployment completed
         run: echo "${{ matrix.application }} deployed successfully"
+
+  deploy-backend:
+    name: Deploy backend
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout tested deployment script
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Deploy tested backend over verified SSH
+        env:
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_SSH_PASSPHRASE: ${{ secrets.EC2_SSH_PASSPHRASE }}
+          EC2_HOST_FINGERPRINT: ${{ secrets.EC2_HOST_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ && "$EC2_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$EC2_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$EC2_HOST_FINGERPRINT" =~ ^SHA256:[a-zA-Z0-9+/]{43}$ ]]
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+
+          # Trust only the exact key verified against the out-of-band pin.
+          ssh-keyscan -T 10 -t ed25519 "$EC2_HOST" > "$work/scan" 2>/dev/null
+          head -n 1 "$work/scan" > "$work/known_hosts"
+          actual=$(ssh-keygen -lf "$work/known_hosts" -E sha256 | awk '{print $2}')
+          if [[ "$actual" != "$EC2_HOST_FINGERPRINT" ]]; then
+            echo "::error::EC2 host fingerprint mismatch"
+            exit 1
+          fi
+
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > "$work/key"
+          unset EC2_SSH_KEY
+          cat > "$work/askpass" <<'ASKPASS'
+          #!/bin/sh
+          printf '%s\n' "$EC2_SSH_PASSPHRASE"
+          ASKPASS
+          chmod 700 "$work/askpass"
+          export SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force DISPLAY=:0
+          ssh -T -i "$work/key" -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ServerAliveInterval=15 \
+            -o ServerAliveCountMax=3 "$EC2_USER@$EC2_HOST" "bash -s -- $TESTED_SHA" \
+            < .github/scripts/deploy-backend.sh
