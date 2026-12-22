@@ -1,3 +1,4 @@
+import NexoraLogo from "./NexoraLogo"
 import { Wallet } from "lucide-react"
 import { useEffect } from "react"
 import { Link } from "react-router-dom"
@@ -118,7 +119,7 @@ const Footer = () => {
       <div className="mx-auto max-w-7xl pl-5 pr-[4.5rem] sm:pl-8 sm:pr-24 min-[1440px]:pr-8">
         <div className="grid grid-cols-[.85fr_1.15fr] gap-x-4 gap-y-7 py-9 sm:grid-cols-6 sm:gap-x-6 lg:grid-cols-[1.25fr_.8fr_1.1fr_.95fr_1.65fr] lg:py-12">
           <div className="col-span-2 sm:col-span-3 lg:col-span-1">
-            <span className="text-xl font-extrabold tracking-tight text-white">NEXORA</span>
+            <NexoraLogo light />
             <p className="mt-3 max-w-64">Modern products for modern lifestyles. Quality, style, and convenience in one place.</p>
             <SocialIcons />
           </div>

@@ -1,3 +1,4 @@
+import NexoraLogo from "../components/NexoraLogo"
 import { BASE_URL } from "../config"
 import { isLogoutPending, savePendingVerification } from "../utils/customerSession"
 import { logout } from "../redux/features/userSlice"
@@ -69,11 +70,8 @@ const datahandle = async (data: LoginData) => {
         />
 
         <div className="relative z-20">
-          <h1
-            className="text-2xl tracking-[0.28em] font-medium"
-            style={{ fontFamily: "'Fraunces', serif" }}
-          >
-            NEXORA
+          <h1 className="w-fit rounded-lg bg-[#14110F] p-2 -m-2">
+            <NexoraLogo light className="h-9" />
           </h1>
         </div>
 

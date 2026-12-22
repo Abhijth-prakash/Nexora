@@ -1,3 +1,4 @@
+import NexoraLogo from "../components/NexoraLogo"
 import { BASE_URL } from "../config"
 import { savePendingVerification } from "../utils/customerSession"
 import { useState } from 'react'
@@ -61,12 +62,7 @@ const Register = () => {
 
         {/* Logo */}
         <div className="relative z-10">
-          <h1
-            className="text-2xl tracking-[0.28em] font-medium"
-            style={{ fontFamily: "'Fraunces', serif" }}
-          >
-            NEXORA
-          </h1>
+          <h1><NexoraLogo light className="h-9" /></h1>
 
           <p className="mt-2 text-[10px] tracking-[0.35em] text-[#BDB5A8]">
             MODERN STYLE, EVERYDAY LUXURY
@@ -179,12 +175,7 @@ const Register = () => {
           {/* Heading */}
           <div className="mb-10">
 
-            <p
-              className="text-sm italic text-[#C1583C] mb-2"
-              style={{ fontFamily: "'Fraunces', serif" }}
-            >
-              Nexora
-            </p>
+            <NexoraLogo className="mb-2 h-6" />
 
             <h2
               className="text-4xl sm:text-5xl font-light text-[#14110F] leading-tight"

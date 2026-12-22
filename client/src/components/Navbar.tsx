@@ -1,3 +1,4 @@
+import NexoraLogo from "./NexoraLogo"
 import { catalogId } from "../utils/catalogFilters";
 import { itemQuantity } from "../utils/itemQuantity";
 
@@ -134,7 +135,7 @@ const Navbar = () => {
 
           {/* Logo */}
           <span data-catalog-logo className="col-start-1 row-start-1 text-2xl font-bold text-[#0a0a0a]">
-            Nexora
+            <NexoraLogo />
           </span>
 
           {/* Nav links */}
