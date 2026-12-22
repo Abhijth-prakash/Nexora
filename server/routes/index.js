@@ -1,3 +1,4 @@
+const health = require("../controllers/health");
 
 
 //user Routes
@@ -27,6 +28,7 @@ const returns = require('./admin/Return')
 
 
 const setupRoutes = (app) => {
+  app.get("/api/health", health);
   
   //user
   app.use("/api", contactRoutes);
