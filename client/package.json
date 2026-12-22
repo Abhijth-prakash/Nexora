@@ -56,5 +56,23 @@
     "oxlint": "^1.79.0",
     "typescript": "~6.0.2",
     "vite": "^8.2.6"
+  },
+  "overrides": {
+    "jest-environment-jsdom": {
+      "parse5": "8.1.1"
+    },
+    "@jest/reporters": {
+      "glob": "14.0.6"
+    },
+    "jest-config": {
+      "glob": "14.0.6"
+    },
+    "jest-runtime": {
+      "glob": "14.0.6"
+    },
+    "test-exclude": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.10"
+    }
   }
 }
