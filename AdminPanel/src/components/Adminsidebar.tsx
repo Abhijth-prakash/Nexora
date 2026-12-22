@@ -1,3 +1,4 @@
+import NexoraLogo from "./NexoraLogo"
 import { useEffect, useRef, useState } from "react"
 import { Image, Menu, MessageSquare, X } from "lucide-react"
 import { NavLink, useLocation, useMatch, useNavigate } from "react-router-dom"
@@ -48,20 +49,12 @@ const AdminSidebar = () => {
       )}
       {/* ADMIN PROFILE */}
       <div className="shrink-0 border-b border-gray-100 px-6 py-6">
-        <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#ff5a1f] text-lg font-bold text-white shadow-sm">
-            AD
-          </div>
+        <div className="flex flex-col items-start">
+          <NexoraLogo className="h-8" />
 
-          <div className="min-w-0">
-            <p className="truncate text-base font-semibold text-gray-900">
-              Admin
-            </p>
-
-            <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-600">
-              <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-              Administrator
-            </div>
+          <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+            Administrator
           </div>
         </div>
       </div>
@@ -435,7 +428,10 @@ const AdminSidebar = () => {
       <button type="button" aria-label="Open navigation" aria-haspopup="dialog"
         onClick={() => drawer.current?.showModal()}
         className="absolute left-2 top-2 z-30 rounded-lg border border-gray-200 bg-white p-2 text-gray-800 shadow-sm">
-        <Menu size={22} />
+        <span className="flex h-[22px] items-center gap-1">
+          <img src="/favicon.svg" alt="" width={18} height={18} />
+          <Menu size={16} />
+        </span>
       </button>
       <dialog ref={drawer} aria-label="Admin navigation"
         className="m-0 max-h-dvh bg-white p-0 backdrop:bg-black/40">
