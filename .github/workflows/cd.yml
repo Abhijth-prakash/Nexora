@@ -1,0 +1,102 @@
+
+name: Nexora CD
+
+on:
+  workflow_run:
+    workflows: ["Nexora CI"]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexora-production-deployment
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+
+jobs:
+  deploy-frontend:
+    name: Deploy ${{ matrix.application }}
+
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master'
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - application: Client
+            directory: client
+            bucket: nexora-client-frontend
+            distribution: E3IFMMQYTT406C
+
+          - application: AdminPanel
+            directory: AdminPanel
+            bucket: nexora-admin-frontend
+            distribution: E2F6WKRA30U80W
+
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm ci
+
+      - name: Build production application
+        working-directory: ${{ matrix.directory }}
+        env:
+          VITE_API_URL: /api
+        run: npm run build
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload application assets
+        run: |
+          aws s3 sync "${{ matrix.directory }}/dist/" \
+            "s3://${{ matrix.bucket }}/" \
+            --exclude "index.html"
+
+      - name: Upload entry point
+        run: |
+          aws s3 cp "${{ matrix.directory }}/dist/index.html" \
+            "s3://${{ matrix.bucket }}/index.html" \
+            --content-type "text/html" \
+            --cache-control "no-cache, no-store, must-revalidate"
+
+      - name: Invalidate CloudFront cache
+        run: |
+          INVALIDATION_ID=$(aws cloudfront create-invalidation \
+            --distribution-id "${{ matrix.distribution }}" \
+            --paths "/*" \
+            --query "Invalidation.Id" \
+            --output text)
+
+          aws cloudfront wait invalidation-completed \
+            --distribution-id "${{ matrix.distribution }}" \
+            --id "$INVALIDATION_ID"
+
+      - name: Deployment completed
+        run: echo "${{ matrix.application }} deployed successfully"
