@@ -131,18 +131,33 @@ jobs:
           umask 077
           [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ && "$EC2_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
           [[ "$EC2_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
-          [[ "$EC2_HOST_FINGERPRINT" =~ ^SHA256:[a-zA-Z0-9+/]{43}$ ]]
+          if [[ ! "$EC2_HOST_FINGERPRINT" =~ ^SHA256:[a-zA-Z0-9+/]{43}$ ]]; then
+            echo "::error::EC2_HOST_FINGERPRINT must contain only the SHA256 fingerprint"
+            exit 1
+          fi
           work=$(mktemp -d)
           trap 'rm -rf -- "$work"' EXIT
 
           # Trust only the exact key verified against the out-of-band pin.
-          ssh-keyscan -T 10 -t ed25519 "$EC2_HOST" > "$work/scan" 2>/dev/null
-          head -n 1 "$work/scan" > "$work/known_hosts"
-          actual=$(ssh-keygen -lf "$work/known_hosts" -E sha256 | awk '{print $2}')
-          if [[ "$actual" != "$EC2_HOST_FINGERPRINT" ]]; then
-            echo "::error::EC2 host fingerprint mismatch"
+          if ! ssh-keyscan -T 10 -t ed25519 "$EC2_HOST" > "$work/scan" 2>/dev/null || [[ ! -s "$work/scan" ]]; then
+            echo "::error::SSH host scan failed. Check DNS, port 22 reachability and ED25519 support."
             exit 1
           fi
+          awk -v host="$EC2_HOST" '
+            tolower($1) == tolower(host) && $2 == "ssh-ed25519" && NF >= 3 {
+              print $2, $3
+              exit
+            }
+          ' "$work/scan" > "$work/host.pub"
+          if [[ ! -s "$work/host.pub" ]] || ! actual=$(ssh-keygen -lf "$work/host.pub" -E sha256 2>/dev/null | awk '{print $2}'); then
+            echo "::error::Could not parse an ED25519 public key for the configured EC2 host"
+            exit 1
+          fi
+          if [[ "$actual" != "$EC2_HOST_FINGERPRINT" ]]; then
+            echo "::error::EC2 host fingerprint mismatch. Verify the pin through a trusted EC2 session."
+            exit 1
+          fi
+          printf '%s %s\n' "$EC2_HOST" "$(cat "$work/host.pub")" > "$work/known_hosts"
 
           printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > "$work/key"
           unset EC2_SSH_KEY
@@ -152,8 +167,20 @@ jobs:
           ASKPASS
           chmod 700 "$work/askpass"
           export SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force DISPLAY=:0
-          ssh -T -i "$work/key" -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
+          LC_ALL=C ssh -E "$work/ssh.log" -T -i "$work/key" -o IdentitiesOnly=yes -o PreferredAuthentications=publickey \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" \
             -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ServerAliveInterval=15 \
             -o ServerAliveCountMax=3 "$EC2_USER@$EC2_HOST" "bash -s -- $TESTED_SHA" \
-            < .github/scripts/deploy-backend.sh
+            < .github/scripts/deploy-backend.sh || {
+              status=$?
+              if [[ "$status" == 255 ]]; then
+                if grep -Eqi 'permission denied|load key|passphrase|signing failed' "$work/ssh.log"; then
+                  echo "::error::SSH authentication failed. Check the EC2 user, private key and passphrase."
+                elif grep -Eqi 'host key verification failed|host identification has changed' "$work/ssh.log"; then
+                  echo "::error::SSH rejected the host key during connection. Verify the EC2 fingerprint."
+                else
+                  echo "::error::SSH connection failed or was interrupted. Check network access to EC2 on port 22."
+                fi
+              fi
+              exit "$status"
+            }
