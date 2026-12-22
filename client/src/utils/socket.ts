@@ -1,7 +1,7 @@
 import { io } from "socket.io-client";
 import { BASE_URL } from "../config";
 
-const socket = io(new URL(BASE_URL).origin, {
+const socket = io(new URL(BASE_URL, window.location.origin).origin, {
     withCredentials: true,
     autoConnect: false
 });
