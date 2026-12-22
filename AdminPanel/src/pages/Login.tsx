@@ -1,3 +1,4 @@
+import NexoraLogo from "../components/NexoraLogo"
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { LoginSchema, type LoginData } from "../utils/validation";
@@ -36,14 +37,14 @@ const Login = () => {
     <div className="min-h-screen bg-[#f5f5f4] flex flex-col">
       {/* Top Security Bar */}
       <div className="w-full bg-black text-white text-[9px] tracking-[0.15em] text-center py-2">
-        NEXORO ADMIN PORTAL&nbsp; | &nbsp;SECURE STORE MANAGEMENT&nbsp; | &nbsp;
+        NEXORA ADMIN PORTAL&nbsp; | &nbsp;SECURE STORE MANAGEMENT&nbsp; | &nbsp;
         AUTHORIZED ACCESS ONLY
       </div>
 
       {/* Header */}
       <header className="h-16 bg-white border-b border-gray-100 flex items-center px-8 lg:px-16">
         <div className="text-xl font-bold tracking-tight text-gray-900">
-          Nexoro
+          <NexoraLogo />
           <span className="text-[9px] font-normal text-gray-400 ml-1">
             ADMIN
           </span>
@@ -58,7 +59,7 @@ const Login = () => {
 
             {/* Label */}
             <p className="text-[#ff634d] text-xs font-semibold tracking-wide mb-3">
-              NEXORO ADMIN
+              NEXORA ADMIN
             </p>
 
             {/* Heading */}
@@ -78,7 +79,7 @@ const Login = () => {
 
               <div className="h-10 bg-black flex items-center px-4 justify-between">
                 <span className="text-[9px] text-white font-medium">
-                  Nexoro Admin Dashboard
+                  Nexora Admin Dashboard
                 </span>
 
                 <span className="w-2 h-2 bg-[#ff634d] rounded-full" />
@@ -224,7 +225,7 @@ const Login = () => {
             </div>
 
             <p className="mt-12 text-[8px] text-gray-400">
-              © 2026 Nexoro. All rights reserved.
+              © 2026 Nexora. All rights reserved.
             </p>
 
           </div>
@@ -277,7 +278,7 @@ const Login = () => {
                   </h2>
 
                   <p className="text-xs text-gray-400 mt-1">
-                    Sign in to access your Nexoro dashboard
+                    Sign in to access your Nexora dashboard
                   </p>
 
                 </div>

@@ -1,3 +1,4 @@
+import NexoraLogo from "../components/NexoraLogo"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { passwordSchema, type passwordData } from "../utils/validation"
@@ -41,14 +42,14 @@ const ResetPassword = () => {
       {/* Security Bar */}
       <div className="flex h-8 shrink-0 items-center justify-center bg-black">
         <p className="text-[11px] font-medium tracking-[0.15em] text-white">
-          NEXORO ADMIN PORTAL &nbsp;|&nbsp; SECURE STORE MANAGEMENT &nbsp;|&nbsp; AUTHORIZED ACCESS ONLY
+          NEXORA ADMIN PORTAL &nbsp;|&nbsp; SECURE STORE MANAGEMENT &nbsp;|&nbsp; AUTHORIZED ACCESS ONLY
         </p>
       </div>
 
       {/* Header */}
       <div className="flex h-16 shrink-0 items-center border-b border-gray-100 px-10">
         <h1 className="text-xl font-bold tracking-tight text-gray-900">
-          Nexoro
+          <NexoraLogo />
           <span className="ml-2 align-middle text-[11px] font-medium text-gray-400">
             ADMIN
           </span>
@@ -290,7 +291,7 @@ const ResetPassword = () => {
 
             <p className="mt-10 text-center text-[11px] text-gray-400">
               Authorized administrators only &nbsp;•&nbsp; Secure connection
-              &nbsp;•&nbsp; © 2026 Nexoro
+              &nbsp;•&nbsp; © 2026 Nexora
             </p>
           </div>
         </div>

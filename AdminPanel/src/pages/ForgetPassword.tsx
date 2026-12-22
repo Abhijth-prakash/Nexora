@@ -1,3 +1,4 @@
+import NexoraLogo from "../components/NexoraLogo"
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { EmailSchema, type Email } from "../utils/validation";
@@ -32,14 +33,14 @@ const ForgetPassword = () => {
       {/* Security Bar */}
       <div className="flex h-8 shrink-0 items-center justify-center bg-black">
         <p className="text-[11px] font-medium tracking-[0.15em] text-white">
-          NEXORO ADMIN PORTAL &nbsp;|&nbsp; SECURE STORE MANAGEMENT &nbsp;|&nbsp; AUTHORIZED ACCESS ONLY
+          NEXORA ADMIN PORTAL &nbsp;|&nbsp; SECURE STORE MANAGEMENT &nbsp;|&nbsp; AUTHORIZED ACCESS ONLY
         </p>
       </div>
 
       {/* Header */}
       <div className="flex h-16 shrink-0 items-center border-b border-gray-100 px-10">
         <h1 className="text-xl font-bold tracking-tight text-gray-900">
-          Nexoro
+          <NexoraLogo />
           <span className="ml-2 align-middle text-[11px] font-medium text-gray-400">
             ADMIN
           </span>
@@ -87,7 +88,7 @@ const ForgetPassword = () => {
             </h2>
             <p className="mt-4 max-w-sm text-sm leading-6 text-gray-400">
               Every reset link is single-use and expires after 15 minutes.
-              Requests are logged and reviewed as part of Nexoro's access
+              Requests are logged and reviewed as part of Nexora's access
               controls.
             </p>
           </div>
@@ -170,7 +171,7 @@ const ForgetPassword = () => {
                   {...register("email")}
                   id="email"
                   type="email"
-                  placeholder="you@nexoro.com"
+                  placeholder="you@nexora.com"
                   className={`h-11 w-full rounded-md border ${
                     errors.email ? "border-red-400" : "border-gray-200"
                   } bg-white pl-10 pr-3 text-sm text-gray-700 outline-none transition-all placeholder:text-gray-300 focus:border-[#ff634d] focus:ring-2 focus:ring-[#ff634d]/15`}
@@ -214,7 +215,7 @@ const ForgetPassword = () => {
 
             <p className="mt-10 text-center text-[11px] text-gray-400">
               Authorized administrators only &nbsp;•&nbsp; Secure connection
-              &nbsp;•&nbsp; © 2026 Nexoro
+              &nbsp;•&nbsp; © 2026 Nexora
             </p>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import NexoraLogo from "../../components/NexoraLogo"
 
 import { toast } from "react-toastify"
 import { deleteVarient, getProductbyid } from "../../redux/features/ProductSlice"
@@ -46,9 +47,9 @@ const VarientDelete = ({ Close, id, variantId }: props) => {
         {/* Header */}
         <header className="flex items-center justify-between border-b border-[#E4E0DD] px-5 py-4 sm:px-6">
           <div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold tracking-tight text-[#111111]">
-                Nexora
+                <NexoraLogo />
               </h2>
               <span className="text-[10px] font-medium uppercase tracking-wider text-[#8A756B]">
                 Admin

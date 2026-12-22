@@ -27,7 +27,7 @@ test.each(paths)("denies direct navigation to %s before mounting the page", asyn
   expect(api.mock.calls[0][0].withCredentials).toBe(true)
 })
 
-test.each([["/", login], ["/forgetpassword", "you@nexoro.com"], ["/resetpassword", "Enter new password"]])(
+test.each([["/", login], ["/forgetpassword", "you@nexora.com"], ["/resetpassword", "Enter new password"]])(
   "%s is public", (path, placeholder) => {
     renderApp(<App />, { initialEntries: [path] })
     expect(screen.getByPlaceholderText(placeholder)).toBeVisible()

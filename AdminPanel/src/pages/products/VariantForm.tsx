@@ -1,3 +1,4 @@
+import NexoraLogo from "../../components/NexoraLogo"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -138,9 +139,9 @@ const VariantForm = ({ onClose, id, category }: props) => {
         {/* Fixed header */}
         <header className="flex shrink-0 items-center justify-between border-b border-[#E4E0DD] bg-white px-5 py-4 sm:px-8">
           <div>
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold tracking-tight text-[#111111]">
-                Nexora
+                <NexoraLogo />
               </h2>
 
               <span className="text-[10px] font-medium uppercase tracking-wider text-[#8A756B]">
