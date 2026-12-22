@@ -429,7 +429,7 @@ const AdminSidebar = () => {
         onClick={() => drawer.current?.showModal()}
         className="absolute left-2 top-2 z-30 rounded-lg border border-gray-200 bg-white p-2 text-gray-800 shadow-sm">
         <span className="flex h-[22px] items-center gap-1">
-          <img src="/favicon.svg" alt="" width={18} height={18} />
+          <img src="/nexora-favicon.svg" alt="" width={18} height={18} />
           <Menu size={16} />
         </span>
       </button>

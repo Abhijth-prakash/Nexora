@@ -1,3 +1,4 @@
+import NexoraLogo from "../components/NexoraLogo"
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -40,7 +41,7 @@ const Forgetpass = () => {
           <div className="flex flex-col items-center text-center">
 
             <h1 className="text-xl font-bold tracking-tight text-neutral-900">
-              Nexora
+              <NexoraLogo />
             </h1>
 
             <div className="mt-2 h-0.5 w-8 bg-orange-500 rounded-full" />

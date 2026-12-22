@@ -1,3 +1,4 @@
+import NexoraLogo from "../components/NexoraLogo"
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
@@ -49,7 +50,7 @@ const handleData = async (data: passwordData) => {
           <div className="flex flex-col items-center text-center">
 
             <h1 className="text-xl font-bold tracking-tight text-neutral-900">
-              Nexora
+              <NexoraLogo />
             </h1>
 
             <div className="mt-2 h-0.5 w-8 rounded-full bg-orange-500" />
