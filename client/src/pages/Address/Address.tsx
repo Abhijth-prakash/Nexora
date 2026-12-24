@@ -1,6 +1,6 @@
-import { ListSkeleton } from "../../loading/skeleton"
+import { AddressSkeleton } from "../../loading/skeleton/ProfileSkeleton"
 import { useAppDispatch, useAppSelector } from "../../redux/hooks"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ADDRESS_LIMIT, deleteAddress, getAddress } from "../../redux/features/addressSlice"
 import AddressForm from "./AddressForm"
 import type { BaseAddress } from "../../utils/baseTypes"
@@ -46,9 +46,13 @@ const Address = () => {
   const selectedAddress = deliveryAddressId(address, preferredAddress ?? draft?.checkout.addressId)
   const canContinue = Boolean(fetched && selectedAddress && !loading && !showForm && !showDelete)
 
+  const requestedKey = useRef<string | null>(null)
   useEffect(() => {
-    if (!fetched || checkoutKey) dispatch(getAddress())
-  }, [dispatch, checkoutKey])
+    const key = checkoutKey ?? "address-book"
+    if (requestedKey.current === key) return
+    requestedKey.current = key
+    if (!loading && (!fetched || checkoutKey)) void dispatch(getAddress())
+  }, [dispatch, checkoutKey, fetched, loading])
 
   useEffect(() => {
     if (!expiresAt) return
@@ -106,7 +110,14 @@ const Address = () => {
 
             <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-6 sm:p-7 lg:p-9">
 
-              {!showForm ? (
+              {!showForm && !fetched && !error && !address.length ? (
+                <div role="status" aria-label="Loading addresses" aria-busy="true">
+                  <div className="mb-6 h-24 border-b border-gray-100">
+                    <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">My Addresses</h1>
+                  </div>
+                  <AddressSkeleton />
+                </div>
+              ) : !showForm ? (
                 <>
                   {/* ================= HEADER ================= */}
 
@@ -357,9 +368,7 @@ const Address = () => {
 
                   {/* ================= EMPTY STATE ================= */}
 
-                  {!fetched && !error && address.length === 0 ? (
-                    <ListSkeleton label="Loading addresses" count={2} />
-                  ) : address.length === 0 ? (
+                  {error && !address.length ? null : address.length === 0 ? (
 
                     <div className="mt-6 flex flex-1 items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center">
 
@@ -614,8 +623,9 @@ const Address = () => {
               {/* ================= REDUX ERROR ================= */}
 
               {error && (
-                <p className="mt-6 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-center text-sm font-medium text-red-500">
+                <p role="alert" className="mt-6 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-center text-sm font-medium text-red-500">
                   {error}
+                  {!checkoutKey && !fetched && <button type="button" className="ml-2 underline" onClick={() => dispatch(getAddress())}>Try again</button>}
                 </p>
               )}
 

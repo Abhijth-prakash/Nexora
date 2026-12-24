@@ -5,14 +5,13 @@ import { toast } from "react-toastify"
 import ProfileSidebar from "../components/layouts/Profilesidebar"
 import ProductImage from "../components/ProductImage"
 import WishlistButton from "../components/WishlistButton"
-import { ProductCardsSkeleton } from "../loading/skeleton"
+import { WishlistSkeleton, wishlistGrid as grid } from "../loading/skeleton/ProfileSkeleton"
 import { addToCart, getCart } from "../redux/features/cartSlice"
 import { getWishlist } from "../redux/features/wishlistSlice"
 import { useAppDispatch, useAppSelector } from "../redux/hooks"
 import type { WishlistItem } from "../utils/apiTypes"
 
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" })
-const grid = "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
 const action = "mt-4 block w-full rounded-xl bg-[#111] px-4 py-3 text-center text-sm font-semibold text-white hover:bg-[#ff5a1f] disabled:cursor-not-allowed disabled:bg-gray-300"
 
 type Offer = Extract<WishlistItem, { available: true }>["offers"][number]
@@ -81,7 +80,7 @@ function SavedProduct({ item }: { item: WishlistItem }) {
 
 export default function Wishlist() {
   const dispatch = useAppDispatch()
-  const { items, loaded, loading, error } = useAppSelector(state => state.wishlistData)
+  const { items, loaded, error } = useAppSelector(state => state.wishlistData)
   useEffect(() => { void dispatch(getWishlist()) }, [dispatch])
 
   return (
@@ -101,7 +100,7 @@ export default function Wishlist() {
                 </div>
               </div>
 
-              {loading || (!loaded && !error) ? <ProductCardsSkeleton count={6} className={grid} />
+              {!loaded && !error ? <WishlistSkeleton />
                 : error ? <p role="alert" className="rounded-2xl border border-red-100 px-6 py-16 text-center text-sm text-red-700">{error} <button className="underline" onClick={() => dispatch(getWishlist())}>Try again</button></p>
                 : items.length ? <ul className={`grid gap-4 ${grid}`}>{items.map(item => <SavedProduct key={item._id} item={item} />)}</ul>
                 : <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 px-4 py-16 text-center">

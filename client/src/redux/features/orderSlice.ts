@@ -687,7 +687,9 @@ const orderSlice = createSlice({
         //get orders
         .addCase(getOrders.pending,(state,action)=>{
             state.orderListRequestId = action.meta.requestId
-            state.ordersListKey = null
+            // Only keep rows visible when refreshing the same successful page and search.
+            const key = JSON.stringify([action.meta.arg?.page ?? 1, action.meta.arg?.search ?? ""])
+            if (state.ordererrors || state.ordersListKey !== key) state.ordersListKey = null
             state.loading = true
             state.ordererrors = null
         })

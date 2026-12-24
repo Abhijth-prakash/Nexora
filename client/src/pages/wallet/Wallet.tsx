@@ -1,11 +1,9 @@
-import { Skeleton, ListSkeleton } from "../../loading/skeleton"
-import { useEffect, useState } from "react";
+import { WalletSkeleton } from "../../loading/skeleton/ProfileSkeleton"
+import { useEffect, useRef, useState } from "react";
 import { getWallet } from "../../redux/features/walletSlice";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import type { WalletTransaction } from "../../utils/baseTypes";
 import ProfileSidebar from "../../components/layouts/Profilesidebar";
-import { UserProfile } from "../../redux/features/userSlice";
-
 
 const LIMIT = 8;
 
@@ -39,21 +37,15 @@ const Wallet = () => {
   const { wallet, loading, error, isStale } = useAppSelector((s) => s.walletData);
   const [page, setPage] = useState(1);
 
-  // fetch when the page changes
+  // Revalidate financial data on entry, page changes and new invalidations.
+  // Keep the verified account's existing balance visible while it refreshes.
+  const previous = useRef<{ page: number; isStale: boolean } | null>(null);
   useEffect(() => {
-    dispatch(getWallet({ page, limit: LIMIT }));
-  }, [page, dispatch]);
-
-   useEffect(() => {
-        if (isStale) {
-          dispatch(UserProfile());
-        }
-      }, [dispatch, isStale]);
-
-  // refetch when something (e.g. a cancel) marks the wallet stale
-  useEffect(() => {
-    if (isStale && wallet) dispatch(getWallet({ page, limit: LIMIT }));
-  }, [isStale]); // eslint-disable-line react-hooks/exhaustive-deps
+    const last = previous.current;
+    previous.current = { page, isStale };
+    if (last?.page === page && (!isStale || last.isStale)) return;
+    void dispatch(getWallet({ page, limit: LIMIT }));
+  }, [dispatch, page, isStale]);
 
   const txns = wallet?.transactions ?? [];
   const pg = wallet?.pagination;
@@ -106,15 +98,17 @@ const Wallet = () => {
               {/* ERROR */}
 
               {error && (
-                <div className="mt-5 rounded-xl border border-red-100 bg-red-50 px-5 py-4">
+                <div role="alert" className="mt-5 rounded-xl border border-red-100 bg-red-50 px-5 py-4">
                   <p className="text-sm font-semibold text-red-700">
                     Something went wrong
                   </p>
 
                   <p className="mt-1 text-xs text-red-500">{error}</p>
+                  <button className="mt-2 underline" onClick={() => dispatch(getWallet({ page, limit: LIMIT }))}>Try again</button>
                 </div>
               )}
 
+              {!wallet ? (!error && <WalletSkeleton />) : <>
               {/* BALANCE CARD */}
 
               <div className="relative mt-5 flex flex-col gap-6 overflow-hidden rounded-2xl bg-neutral-950 p-7 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8">
@@ -126,7 +120,7 @@ const Wallet = () => {
                   </p>
 
                   <div className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">
-                    {loading && !wallet ? <span className="block" role="status" aria-busy="true" aria-label="Loading balance"><Skeleton className="h-8 w-32" /></span> : formatINR(wallet?.balance ?? 0)}
+                    {formatINR(wallet.balance)}
                   </div>
                 </div>
 
@@ -178,9 +172,7 @@ const Wallet = () => {
                     <span className="text-right">Amount</span>
                   </div>
 
-                  {loading && !wallet ? (
-                    <ListSkeleton label="Loading wallet transactions" count={3} />
-                  ) : txns.length === 0 ? (
+                  {txns.length === 0 ? (
                     <p className="border-t border-gray-100 py-14 text-center text-sm text-gray-400">
                       No transactions yet.
                     </p>
@@ -253,6 +245,7 @@ const Wallet = () => {
                   </div>
                 </div>
               )}
+              </>}
             </div>
           </main>
         </div>
