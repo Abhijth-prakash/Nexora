@@ -89,7 +89,7 @@ export default function Wishlist() {
         <div className="grid min-h-[calc(100vh-105px)] w-full grid-cols-1 gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
           <ProfileSidebar />
           <main className="w-full min-w-0 rounded-2xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-6 sm:p-7 lg:p-9">
+            <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-4 md:p-7 lg:p-9 max-md:[overflow-wrap:anywhere] max-md:[&_input]:text-base">
               <div className="mb-6 flex items-center justify-between gap-4 border-b border-gray-100 pb-6">
                 <div>
                   <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">My Wishlist</h1>

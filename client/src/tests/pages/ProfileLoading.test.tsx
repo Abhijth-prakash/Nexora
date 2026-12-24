@@ -1,3 +1,6 @@
+import * as viewport from "../../utils/useMobile"
+import Profile from "../../pages/Profile"
+import { UserProfile } from "../../redux/features/userSlice"
 import { StrictMode } from "react"
 import { act, screen } from "@testing-library/react"
 import { Route, Routes } from "react-router-dom"
@@ -66,4 +69,23 @@ test("wallet errors offer retry without showing an empty transaction history", a
   expect(await screen.findByRole("alert")).toHaveTextContent("Wallet unavailable")
   expect(screen.getByRole("button", { name: "Try again" })).toBeVisible()
   expect(screen.queryByText("No transactions yet.")).not.toBeInTheDocument()
+})
+
+test.each([true, false])("mobile profile waits for verification and respects Google-linked password controls (%s)", async googleLinked => {
+  jest.spyOn(viewport, "useMobile").mockReturnValue(true)
+  mockApi((method, url) => url === "/auth/user"
+    ? { data: { user: { _id: "shopper", name: "Shopper", email: "buyer@example.test", verified: true, googleLinked } } }
+    : unexpectedRequest(method, url))
+  const { store } = renderApp(<Routes>
+    <Route element={<CustomerRoutes />}>
+      <Route path="/myprofile" element={<Profile />} />
+    </Route>
+  </Routes>, { initialEntries: ["/myprofile"] })
+  expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true")
+  expect(screen.queryByText("buyer@example.test")).toBeNull()
+  await act(async () => { await store.dispatch(UserProfile()) })
+  expect(screen.getByText("buyer@example.test")).toBeVisible()
+  expect(screen.queryByRole("complementary")).toBeNull()
+  expect(screen.getByRole("link", { name: "My Wishlist" })).toHaveAttribute("href", "/users/wishlist")
+  expect(Boolean(screen.queryByRole("link", { name: "Change Password" }))).toBe(!googleLinked)
 })

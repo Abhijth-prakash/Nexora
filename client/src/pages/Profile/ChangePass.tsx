@@ -45,7 +45,7 @@ const ChangePass = () => {
   }
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen max-md:[&_input]:text-base max-md:[&_button]:min-h-11 max-md:[overflow-wrap:anywhere] bg-white">
 
       <div className="grid min-h-[calc(100vh-72px)] grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
 
@@ -96,7 +96,7 @@ const ChangePass = () => {
         </div>
 
         {/* RIGHT — form */}
-        <div className="flex items-center justify-center px-6 py-14 sm:px-10">
+        <div className="flex items-center justify-center px-4 py-6 md:px-10 md:py-14">
           <div className="w-full max-w-[420px]">
 
             <div className="mb-9 lg:hidden">

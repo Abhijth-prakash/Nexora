@@ -172,17 +172,8 @@ const HomeBanner = () => {
           <div
             key={banner._id}
             aria-hidden={index !== currentIndex}
-            className="w-full shrink-0 max-md:relative max-md:overflow-hidden max-md:bg-neutral-100"
+            className="w-full shrink-0"
           >
-            {/* Fill the taller phone frame without cropping the promotional artwork. */}
-            <img
-              aria-hidden="true"
-              alt=""
-              src={banner.image.url}
-              loading="lazy"
-              draggable={false}
-              className="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-50 blur-xl md:hidden"
-            />
             <img
               src={banner.image.url}
               alt={banner.title}
@@ -197,7 +188,7 @@ const HomeBanner = () => {
                   [banner.image.url]: true,
                 }))
               }
-              className="w-full select-none object-contain max-md:relative max-md:h-[clamp(220px,62vw,280px)] md:aspect-[3/1]"
+              className="aspect-[3/1] w-full select-none object-contain"
             />
           </div>
         ))}

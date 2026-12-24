@@ -254,7 +254,7 @@ const Returns = () => {
           <ProfileSidebar />
 
           <main className="min-w-0 w-full rounded-2xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-6 sm:p-7 lg:p-9">
+            <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-4 md:p-7 lg:p-9 max-md:[overflow-wrap:anywhere] max-md:[&_input]:text-base">
               {/* HEADER */}
               <div className="flex flex-col justify-between gap-5 border-b border-gray-100 pb-6 sm:flex-row sm:items-center">
                 <div>

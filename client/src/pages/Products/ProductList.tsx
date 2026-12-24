@@ -1,3 +1,6 @@
+import { SlidersHorizontal } from "lucide-react"
+import { useMobile } from "../../utils/useMobile"
+import MobileFilterSheet from "../../components/MobileFilterSheet"
 import WishlistButton from "../../components/WishlistButton"
 import ProductImage from "../../components/ProductImage";
 import { ProductCardsSkeleton } from "../../loading/skeleton"
@@ -29,7 +32,16 @@ const ProductList = () => {
     const hasResults = productsKey === key
     const products = hasResults ? storedProducts : []
     const failure = productsFailure?.key === key ? productsFailure.message : null
-    const scopeKey = `${filters.slug}:${subCategory}`
+    const mobile = useMobile()
+    const [sheetKey, setSheetKey] = useState<string>()
+    const sheetOpen = sheetKey === location.key
+    // Pending choices belong to this history entry. Only Apply changes the catalogue URL.
+    const [selection, setSelection] = useState<{ key: string; slug: string; subCategory: string; brand: string[] }>()
+    const pending = mobile && selection?.key === location.key ? selection : {
+        key: location.key, slug: filters.slug, subCategory, brand,
+    }
+    const scopeKey = `${pending.slug}:${pending.subCategory}`
+    const activeCount = Number(!!filters.slug) + Number(!!subCategory) + brand.length + Number(!!(minprice || maxprice || filters.freeOnly))
     const [facets, setFacets] = useState<{ scope: string; data: CatalogFacets }>()
     const [facetError, setFacetError] = useState<string>()
     const [facetRetry, setFacetRetry] = useState(0)
@@ -37,11 +49,12 @@ const ProductList = () => {
     const floor = currentFacets?.minPrice ?? 0
     const ceiling = currentFacets?.maxPrice ?? floor
     const clamp = (value: number) => Math.min(ceiling, Math.max(floor, value))
-    const [priceDraft, setPriceDraft] = useState<{ key: string; minPrice: number; maxPrice: number }>()
-    const draft = priceDraft?.key === location.key ? priceDraft : null
+    const [priceDraft, setPriceDraft] = useState<{ key: string; minPrice?: number; maxPrice?: number }>()
+    const priceKey = mobile ? `mobile-${location.key}` : location.key
+    const draft = priceDraft?.key === priceKey ? priceDraft : null
     const priceRange = {
-        minPrice: clamp(draft?.minPrice ?? minprice),
-        maxPrice: clamp(draft?.maxPrice ?? (filters.freeOnly ? 0 : maxprice || ceiling)),
+        minPrice: clamp(draft ? draft.minPrice ?? floor : minprice),
+        maxPrice: clamp(draft ? draft.maxPrice ?? ceiling : filters.freeOnly ? 0 : maxprice || ceiling),
     }
 
     useEffect(() => {
@@ -51,13 +64,13 @@ const ProductList = () => {
     useEffect(() => {
         let active = true
         setFacetError(undefined)
-        void ProductApi.getCatalogFacets(filters.slug, subCategory).then(data => {
+        void ProductApi.getCatalogFacets(pending.slug, pending.subCategory).then(data => {
             if (active) setFacets({ scope: scopeKey, data })
         }, () => {
             if (active) setFacetError(scopeKey)
         })
         return () => { active = false }
-    }, [filters.slug, subCategory, scopeKey, facetRetry])
+    }, [pending.slug, pending.subCategory, scopeKey, facetRetry])
 
     const navigateFilters = (path: string, changes: Record<string, string>) => {
         const params = new URLSearchParams(searchParams)
@@ -85,6 +98,16 @@ const ProductList = () => {
         updateFilters({ minprice: "", maxprice: "" })
     }
 
+    const applySheet = () => {
+        const changes = { category: "", subCategory: pending.subCategory, brand: pending.brand.join(","), page: "" }
+        const price: Record<string, string> = draft ? {
+            minprice: draft.minPrice?.toString() ?? "",
+            maxprice: draft.maxPrice?.toString() ?? "",
+        } : {}
+        setSheetKey(undefined)
+        navigateFilters(pending.slug ? `/category/products/${pending.slug}` : "/products", { ...changes, ...price })
+    }
+
     const currentCategory = categoryTree.find(category => category._id === filters.slug)
     const title = currentCategory?.subCategories.find(item => item._id === subCategory)?.name
         ?? currentCategory?.name ?? 'Products'
@@ -93,15 +116,15 @@ const ProductList = () => {
     const isLastPage = products.length < filters.limit || page >= MAX_CATALOG_PAGE
 
     const productList = products.map(item => (
-        <li key={item._id} className="relative">
+        <li key={item._id} className="relative max-md:min-w-0">
             <div className="absolute right-3 top-3 z-10">
               <WishlistButton productId={item._id} variantId={item.catalogVariantId} name={item.name} />
             </div>
             <Link
                 to={`/product/${item._id}${item.catalogVariantId ? `?variant=${item.catalogVariantId}` : ""}`}
-                className="group relative block overflow-hidden rounded-lg border border-gray-200 bg-white transition-shadow duration-300 hover:shadow-md"
+                className="group relative block overflow-hidden max-md:h-full rounded-lg border border-gray-200 bg-white transition-shadow duration-300 hover:shadow-md"
             >
-                <div className="m-2 flex h-56 items-center justify-center overflow-hidden rounded-md bg-gray-100">
+                <div className="m-2 flex max-md:aspect-square md:h-56 items-center justify-center overflow-hidden rounded-md bg-gray-100">
                     <ProductImage
                         src={item.images?.[0]}
                         alt={item.name}
@@ -109,7 +132,7 @@ const ProductList = () => {
                     />
                 </div>
 
-                <div className="space-y-1 px-3 pb-3 pt-1">
+                <div className="space-y-1 px-3 pb-3 pt-1 max-md:px-2 max-md:[overflow-wrap:anywhere]">
                     <h3 className="truncate text-xs font-semibold text-gray-900">
                         {item.name}
                     </h3>
@@ -118,7 +141,7 @@ const ProductList = () => {
                         ₹{item.catalogPrice ?? item.price}
                     </p>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 max-md:[&>span]:flex-wrap">
                         <ProductRating rating={item.rating} count={item.numReviews} />
                     </div>
                 </div>
@@ -126,10 +149,63 @@ const ProductList = () => {
         </li>
     ))
 
+    const filterControls = <>
+        <CategorySidebar category={pending.slug} subCategory={pending.subCategory}
+            onSelect={mobile ? (slug, subCategory = "") => {
+                setSelection({ ...pending, slug, subCategory })
+            } : selectCategory} />
+
+        <div className="space-y-5 rounded-lg border border-gray-200 bg-white p-4">
+            {!mobile && <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-gray-900">Filters</h2>
+                <Link to="/products" className="text-xs text-gray-600 hover:text-red-700">Clear all</Link>
+            </div>}
+
+            {currentFacets?.maxPrice != null && <PriceRangeFilter
+                floor={floor}
+                ceiling={ceiling}
+                minPrice={priceRange.minPrice}
+                maxPrice={priceRange.maxPrice}
+                onChange={range => setPriceDraft({
+                    key: priceKey,
+                    // Unbounded ends follow the available range when switching categories.
+                    minPrice: range.minPrice > floor ? range.minPrice : undefined,
+                    maxPrice: range.maxPrice < ceiling ? range.maxPrice : undefined,
+                })}
+            />}
+            {facetError === scopeKey && <button type="button" onClick={() => setFacetRetry(value => value + 1)}>Retry loading filters</button>}
+
+            {!mobile && <div className="flex gap-2">
+                <button
+                    type="button"
+                    disabled={currentFacets?.maxPrice == null}
+                    onClick={() => updateFilters({
+                        minprice: priceRange.minPrice > floor ? String(priceRange.minPrice) : "",
+                        maxprice: priceRange.maxPrice < ceiling ? String(priceRange.maxPrice) : "",
+                    })}
+                    className="flex-1 rounded-md bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700"
+                >
+                    Apply
+                </button>
+
+                <button
+                    type="button"
+                    onClick={resetPrice}
+                    className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100"
+                >
+                    Reset
+                </button>
+            </div>}
+
+            <BrandFilter brands={[...new Set([...(currentFacets?.brands ?? []), ...pending.brand])]} selected={pending.brand}
+                onChange={next => mobile ? setSelection({ ...pending, brand: next }) : updateFilters({ brand: next.join(",") })} />
+        </div>
+    </>
+
     return (
         <div className="w-full px-4 py-6 sm:px-6 lg:px-16">
             {/* Breadcrumb */}
-            <p className="mb-2 text-xs text-gray-500">
+            <p className="mb-2 text-xs text-gray-500 max-md:[overflow-wrap:anywhere]">
                 <Link to="/" className="hover:text-red-600">
                     Home
                 </Link>
@@ -138,13 +214,13 @@ const ProductList = () => {
             </p>
 
             {/* Heading and sort */}
-            <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-end md:justify-between max-md:gap-2 max-md:mb-3">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
+                    <h1 className="text-2xl font-bold text-gray-900 max-md:[overflow-wrap:anywhere]">
                         {title}
                     </h1>
 
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-gray-500 max-md:hidden">
                         {isEmpty
                             ? 'No results'
                             : `Showing ${products.length} results on page ${page}`}
@@ -152,7 +228,18 @@ const ProductList = () => {
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <label htmlFor="sort" className="text-xs text-gray-500">
+                    {mobile && <>
+                        <button type="button" aria-haspopup="dialog" aria-expanded={sheetOpen}
+                            onClick={() => setSheetKey(location.key)}
+                            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-gray-200 px-2.5 text-sm font-semibold">
+                            <SlidersHorizontal size={16} aria-hidden /> Filter
+                            {activeCount > 0 && <span className="rounded-full bg-orange-50 px-1.5 text-xs text-orange-800">{activeCount}</span>}
+                        </button>
+                        <span className="ml-auto shrink-0 text-xs text-gray-600" aria-live="polite">
+                            {isLoadingFirst ? "Loading…" : failure ? "" : `${products.length} ${products.length === 1 ? "result" : "results"}`}
+                        </span>
+                    </>}
+                    <label htmlFor="sort" className="text-xs text-gray-500 max-md:sr-only">
                         Sort by:
                     </label>
 
@@ -160,11 +247,11 @@ const ProductList = () => {
                         id="sort"
                         value={sort}
                         onChange={e => updateFilters({ sort: e.target.value })}
-                        className="rounded-md border border-gray-300 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-red-500"
+                        className="max-md:h-11 max-md:min-w-0 max-md:w-28 max-md:px-1 max-md:text-base rounded-md border border-gray-300 bg-white px-3 py-2 text-xs text-gray-800 outline-none focus:border-red-500"
                     >
-                        <option value="">Default</option>
-                        <option value="low">Price: Low to High</option>
-                        <option value="high">Price: High to Low</option>
+                        <option value="">{mobile ? "Sort by" : "Default"}</option>
+                        <option value="low">{mobile ? "Low first" : "Price: Low to High"}</option>
+                        <option value="high">{mobile ? "High first" : "Price: High to Low"}</option>
                         <option value="new">Newest</option>
                     </select>
                 </div>
@@ -173,55 +260,22 @@ const ProductList = () => {
             {/* Main layout */}
             <div className="flex w-full flex-col gap-6 md:flex-row">
                 {/* Sidebar */}
-                <aside className="w-full shrink-0 space-y-4 md:w-64 xl:w-72">
-                    <CategorySidebar category={filters.slug} subCategory={subCategory} onSelect={selectCategory} />
-
-                    <div className="space-y-5 rounded-lg border border-gray-200 bg-white p-4">
-                        <div className="flex items-center justify-between gap-2">
-                            <h2 className="text-sm font-semibold text-gray-900">Filters</h2>
-                            <Link to="/products" className="text-xs text-gray-600 hover:text-red-700">Clear all</Link>
-                        </div>
-
-                        {currentFacets?.maxPrice != null && <PriceRangeFilter
-                            floor={floor}
-                            ceiling={ceiling}
-                            minPrice={priceRange.minPrice}
-                            maxPrice={priceRange.maxPrice}
-                            onChange={range => setPriceDraft({ key: location.key, ...range })}
-                        />}
-                        {facetError === scopeKey && <button type="button" onClick={() => setFacetRetry(value => value + 1)}>Retry loading filters</button>}
-
-                        <div className="flex gap-2">
-                            <button
-                                type="button"
-                                disabled={currentFacets?.maxPrice == null}
-                                onClick={() => updateFilters({
-                                    minprice: priceRange.minPrice > floor ? String(priceRange.minPrice) : "",
-                                    maxprice: priceRange.maxPrice < ceiling ? String(priceRange.maxPrice) : "",
-                                })}
-                                className="flex-1 rounded-md bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700"
-                            >
-                                Apply
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={resetPrice}
-                                className="flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100"
-                            >
-                                Reset
-                            </button>
-                        </div>
-
-                        <BrandFilter brands={[...new Set([...(currentFacets?.brands ?? []), ...brand])]} selected={brand}
-                            onChange={next => updateFilters({ brand: next.join(",") })} />
-                    </div>
-                </aside>
+                {mobile ? sheetOpen && (
+                    <MobileFilterSheet onClose={() => setSheetKey(undefined)} onApply={applySheet}
+                        onClear={() => {
+                            setPriceDraft({ key: priceKey })
+                            setSelection({ key: location.key, slug: "", subCategory: "", brand: [] })
+                        }}>
+                        {filterControls}
+                    </MobileFilterSheet>
+                ) : <aside className="w-full shrink-0 space-y-4 md:w-64 xl:w-72">
+                    {filterControls}
+                </aside>}
 
                 {/* Products */}
                 <main className="min-w-0 flex-1">
                     {isLoadingFirst ? (
-                        <ProductCardsSkeleton count={8} imageClassName="h-56 w-full" className="grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" />
+                        <ProductCardsSkeleton count={8} imageClassName="max-md:aspect-square md:h-56 w-full" className="grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" />
                     ) : failure && !hasResults ? (
                         <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
                             <p role="alert" className="text-sm text-red-700">{failure}</p>
@@ -279,12 +333,12 @@ const ProductList = () => {
                         </div>
                     ) : (
                         <>
-                            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                            <ul className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
                                 {productList}
                             </ul>
 
                             {/* Pagination */}
-                            <div className="mt-8 flex items-center justify-center gap-3 text-xs">
+                            <div className="mt-8 flex items-center justify-center gap-3 text-xs max-md:[&_button]:min-h-11">
                                 <button
                                     type="button"
                                     onClick={() => changePage(page - 1)}

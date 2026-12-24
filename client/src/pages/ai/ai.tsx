@@ -2,7 +2,8 @@ import { getCheckoutCoupon } from "../../utils/checkoutAddressDraft";
 import { ListSkeleton } from "../../loading/skeleton"
 import React, { useEffect, useState, useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Send, Plus, MessageSquare, Search, Bot, Pencil, Trash2, X, ShoppingBag, Package, ShoppingCart, Wallet } from 'lucide-react';
+import { trackVisibleViewport, useMobile } from "../../utils/useMobile";
+import { Minus, Send, Plus, MessageSquare, Search, Bot, Pencil, Trash2, X, ShoppingBag, Package, ShoppingCart, Wallet } from 'lucide-react';
 
 import socket from '../../utils/socket';
 import MarkdownMessage from '../../components/ai/MarkdownMessage';
@@ -27,6 +28,11 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const mobile = useMobile();
+  const [minimized, setMinimized] = useState(false);
+  useEffect(() => {
+    if (mobile && dialogRef.current) return trackVisibleViewport(dialogRef.current);
+  }, [mobile]);
   const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   // Socket callbacks must preserve the current route's selection and checkout state.
@@ -413,16 +419,22 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
       aria-modal="false"
       onCancel={e => { e.preventDefault(); closeChat(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); closeChat(); } }}
-      className="fixed bottom-3 right-3 left-auto top-auto z-[100] m-0 h-[min(600px,calc(100dvh_-_1.5rem))] max-h-none w-[calc(100%_-_1.5rem)] max-w-[420px] overflow-hidden rounded-2xl border border-[#e8dedb] bg-[#f7f6f5] p-0 text-gray-900 shadow-2xl sm:bottom-6 sm:right-6 sm:h-[min(600px,calc(100dvh_-_3rem))]"
+      className={`fixed left-auto top-auto z-[100] m-0 max-h-none overflow-hidden rounded-2xl border border-[#e8dedb] bg-[#f7f6f5] p-0 text-gray-900 shadow-2xl md:bottom-6 md:right-6 md:h-[min(600px,calc(100dvh_-_3rem))] md:w-[calc(100%_-_1.5rem)] md:max-w-[420px] max-md:bottom-[calc(var(--keyboard,0px)+max(12px,env(safe-area-inset-bottom)))] max-md:right-[max(4vw,env(safe-area-inset-right))] max-md:max-w-[calc(100vw-8vw-env(safe-area-inset-left)-env(safe-area-inset-right))] ${
+        minimized ? "max-md:h-auto max-md:w-auto" : "max-md:w-[92vw] max-md:h-[min(65dvh,calc(var(--visible-height,100dvh)-2rem-env(safe-area-inset-bottom)))]"
+      }`}
     >
-      <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+      {mobile && minimized && <button type="button" onClick={() => setMinimized(false)} aria-label="Restore Nexus AI"
+        className="flex min-h-12 items-center gap-2 bg-white px-4 text-sm font-semibold">
+        <Bot size={20} className="text-[#ff5a1f]" /> Nexus AI
+      </button>}
+      <div className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden ${minimized ? 'max-md:hidden' : ''}`}>
         <header className="shrink-0 border-b border-[#e8dedb] bg-white shadow-sm">
-          <div className="flex w-full items-center gap-2 px-3 py-3">
-            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white">
+          <div className="flex w-full items-center gap-2 px-3 py-3 max-md:gap-0 max-md:p-1.5 max-md:[&>button]:grid max-md:[&>button]:size-11 max-md:[&>button]:place-items-center">
+            <div className="relative flex h-11 w-11 shrink-0 max-md:hidden items-center justify-center rounded-full bg-[#ff624d] text-white">
               <Bot size={25} strokeWidth={1.8} />
               <span className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white ${isConnected && !authLoading ? 'bg-green-500' : 'bg-gray-400'}`} />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 max-md:pl-1.5">
               <h1 id="nexus-chat-title" className="text-base font-bold leading-5 text-gray-900">Nexus AI</h1>
               <p className="mt-0.5 truncate text-xs text-gray-500">{authLoading ? 'Connecting…' : isConnected ? 'Nexora shopping assistant' : 'Offline'}</p>
             </div>
@@ -432,6 +444,8 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
             <button type="button" onClick={startNewChat} disabled={blocked || !isConnected} aria-label="New chat" title="New chat" className="shrink-0 rounded-full border border-[#f3c9c1] bg-[#fff0ed] p-2 text-[#b83b2c] hover:bg-[#ffe0d9] disabled:opacity-40">
               <Plus size={17} />
             </button>
+            {mobile && <button type="button" aria-label="Minimize Nexus AI" onClick={() => setMinimized(true)}
+              className="shrink-0 rounded-full text-gray-600"><Minus size={18} /></button>}
             <button type="button" onClick={closeChat} aria-label="Close Nexus AI" title="Close Nexus AI" className="shrink-0 rounded-full p-2 text-gray-500 transition hover:bg-[#fff0ed] hover:text-[#c23c2b] focus-visible:outline-2 focus-visible:outline-[#ff624d]">
               <X size={21} />
             </button>
@@ -440,10 +454,10 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
 
         <div className="relative flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-[#f7f6f5]">
           {showHistory && (
-            <section aria-label="Saved conversations" className="absolute inset-x-0 top-0 z-20 flex max-h-[75%] flex-col border-b border-gray-200 bg-white p-4 shadow-lg sm:inset-x-auto sm:right-3 sm:top-3 sm:w-80 sm:max-w-[calc(100%_-_1.5rem)] sm:rounded-xl sm:border">
+            <section aria-label="Saved conversations" className="absolute inset-x-0 top-0 z-20 flex max-h-[75%] max-md:max-h-full max-md:overflow-y-auto flex-col border-b border-gray-200 bg-white p-4 shadow-lg sm:inset-x-auto sm:right-3 sm:top-3 sm:w-80 sm:max-w-[calc(100%_-_1.5rem)] sm:rounded-xl sm:border">
               <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold">Your chats</h2><button type="button" onClick={() => setShowHistory(false)} aria-label="Close chat history" className="rounded-lg p-2 hover:bg-gray-100"><X size={18} /></button></div>
               {userId ? <>
-                <div className="mb-3 flex items-center gap-2 rounded-lg border border-gray-200 px-3"><Search size={15} className="text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} aria-label="Search chats" placeholder="Search chats" className="min-w-0 flex-1 py-2 text-sm outline-none" /></div>
+                <div className="mb-3 flex items-center gap-2 rounded-lg border border-gray-200 px-3"><Search size={15} className="text-gray-400" /><input value={search} onChange={e => setSearch(e.target.value)} aria-label="Search chats" placeholder="Search chats" className="min-w-0 flex-1 py-2 text-base md:text-sm outline-none" /></div>
                 <div className="min-h-0 overflow-y-auto">
                   {conversations.filter(item => item.title.toLowerCase().includes(search.toLowerCase())).map(item => (
                     <div key={item._id} className={`flex items-center rounded-lg ${activeConversationId === item._id ? 'bg-[#fff0ed]' : 'hover:bg-gray-50'}`}>
@@ -457,7 +471,7 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
               </> : <p className="text-sm text-gray-500">Sign in to save and reopen your conversations.</p>}
             </section>
           )}
-          <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-5 sm:px-4" role="log" aria-label="Conversation">
+          <div className="min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-5 sm:px-4 max-md:py-3" role="log" aria-label="Conversation">
             {chatError && <p role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">{chatError}</p>}
             {messages.length === 0 && (isLoading || authLoading) ? (
               <ListSkeleton label="Loading chat messages" count={3} />
@@ -518,12 +532,12 @@ const Ai: React.FC<AiProps> = ({ onClose }) => {
             )}
             <div ref={messagesEndRef} />
           </div>
-          <footer className="shrink-0 border-t border-[#e8dedb] bg-white px-3 pt-3 pb-[max(8px,env(safe-area-inset-bottom))]">
+          <footer className="shrink-0 border-t border-[#e8dedb] bg-white px-3 pt-3 pb-[max(8px,env(safe-area-inset-bottom))] max-md:p-2">
             <form onSubmit={e => { e.preventDefault(); handleSend(); }} className="flex items-end gap-2">
-              <textarea aria-label="Message Nexus AI" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); } }} rows={1} maxLength={2000} disabled={blocked} placeholder={authLoading ? 'Connecting…' : !isConnected ? 'Send to reconnect…' : 'Type a message…'} className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-[#f7f6f5] px-4 py-3 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#ff624d] disabled:opacity-50 sm:text-sm" />
+              <textarea aria-label="Message Nexus AI" value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); handleSend(); } }} rows={1} maxLength={2000} disabled={blocked} placeholder={authLoading ? 'Connecting…' : !isConnected ? 'Send to reconnect…' : 'Type a message…'} className="min-h-12 min-w-0 flex-1 resize-none rounded-3xl border border-gray-200 bg-[#f7f6f5] px-4 py-3 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-500 focus:border-[#ff624d] disabled:opacity-50 md:text-sm" />
               <button type="submit" aria-label="Send message" disabled={blocked || !message.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#ff624d] text-white shadow-sm transition hover:bg-[#ed5744] disabled:opacity-40"><Send size={20} /></button>
             </form>
-            <p className="mt-2 text-center text-[10px] text-gray-500">Nexus AI · Verify important details.</p>
+            <p className="mt-2 max-md:mt-1 text-center text-[10px] text-gray-500">Nexus AI · Verify important details.</p>
           </footer>
         </div>
       </div>

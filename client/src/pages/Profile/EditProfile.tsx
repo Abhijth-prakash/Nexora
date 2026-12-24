@@ -52,7 +52,7 @@ const EditProfile = () => {
             }
     }
   return (
-    <div className="min-h-screen bg-[#f4f4f5]">
+    <div className="min-h-screen max-md:[&_input]:text-base max-md:[&_button]:min-h-11 max-md:[overflow-wrap:anywhere] bg-[#f4f4f5]">
 
         <div className="mx-auto w-full max-w-xl px-4 py-8 sm:py-12">
             {/* Hero header */}
@@ -78,7 +78,7 @@ const EditProfile = () => {
             {/* Form card */}
             {isStale && !user ? <DetailSkeleton label="Loading profile form" layout="form" /> : <form
                 onSubmit={handleSubmit(dataHandle)}
-                className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8"
+                className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm md:p-8"
             >
                 <div className="flex flex-col gap-5">
                     {/* Name */}
