@@ -1,3 +1,4 @@
+import * as viewport from "../../utils/useMobile"
 import { AxiosError } from "axios"
 import { CustomerRoutes } from "../../components/ProtectedRoutes"
 import { UserProfile } from "../../redux/features/userSlice"
@@ -130,4 +131,26 @@ test("an unverified login can resume verification without signing in", async () 
   await user.click(screen.getByRole("button", { name: "Sign In" }))
   expect(await screen.findByText("Resend OTP")).toBeVisible()
   expect(store.getState().userData.logged).toBe(false)
+})
+
+test("mobile login keeps one form, accessible errors, password visibility and authentication links", async () => {
+  jest.spyOn(viewport, "useMobile").mockReturnValue(true)
+  renderApp(<Login />, { initialEntries: ["/auth/login"] })
+  const user = userEvent.setup()
+  expect(screen.queryByAltText("Nexora model")).toBeNull()
+  expect(screen.getByRole("heading", { name: "Welcome back" })).toBeVisible()
+  const emailField = screen.getByLabelText("Email Address")
+  const passwordField = screen.getByLabelText("Password")
+  await user.click(screen.getByRole("button", { name: "Sign In" }))
+  expect(emailField).toHaveAccessibleDescription("Please provide a valid email address")
+  expect(passwordField).toHaveAccessibleDescription("Password is required")
+  await user.type(passwordField, password)
+  await user.click(screen.getByRole("button", { name: "Show password" }))
+  expect(passwordField).toHaveAttribute("type", "text")
+  expect(passwordField).toHaveValue(password)
+  await user.click(screen.getByRole("button", { name: "Hide password" }))
+  expect(passwordField).toHaveAttribute("type", "password")
+  expect(screen.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "https://api.nexora.test/auth/google")
+  expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/auth/forgetpass")
+  expect(screen.getByRole("link", { name: /Create an account/ })).toHaveAttribute("href", "/auth/register")
 })
