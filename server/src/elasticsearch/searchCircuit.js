@@ -3,7 +3,7 @@ const { ServiceUnavailableError } = require("../../utils/errors");
 
 const COOLDOWN_MS = 5000;
 
-function createSearchCircuit(findCandidates) {
+function createSearchCircuit(findCandidates, provider = "Elasticsearch") {
   let retryAt;
   let probing = false;
 
@@ -17,13 +17,13 @@ function createSearchCircuit(findCandidates) {
       const hits = await findCandidates(q, filters);
       if (recovering) {
         retryAt = undefined;
-        logger.info("Elasticsearch catalog search recovered");
+        logger.info(`${provider} catalog search recovered`, { provider });
       }
       return hits;
     } catch (error) {
-      if (!(error instanceof ServiceUnavailableError) || error.provider !== "Elasticsearch") throw error;
+      if (!(error instanceof ServiceUnavailableError) || error.provider !== provider) throw error;
       if (retryAt === undefined) {
-        logger.warn("MongoDB catalog fallback activated", { provider: "Elasticsearch", reason: error.reason });
+        logger.warn("MongoDB catalog fallback activated", { provider, reason: error.reason });
       }
       retryAt = Date.now() + COOLDOWN_MS;
       return null;

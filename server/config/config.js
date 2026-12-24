@@ -28,7 +28,21 @@ if ((production && !webhookSecret?.trim()) || (webhookSecret &&
   throw new Error("Configure a separate RAZORPAY_WEBHOOK_SECRET");
 }
 
+const searchProvider = process.env.CATALOG_SEARCH_PROVIDER || "elasticsearch";
+if (!["elasticsearch", "atlas"].includes(searchProvider)) {
+  throw new Error("Invalid CATALOG_SEARCH_PROVIDER");
+}
+
 module.exports = {
+  searchProvider,
+  atlasSearch: {
+    timeoutMS: positiveInt("ATLAS_SEARCH_TIMEOUT_MS", 500, 10000),
+    indexes: {
+      product: "nexora_products_search",
+      category: "nexora_categories_search",
+      subcategory: "nexora_subcategories_search",
+    },
+  },
   otp: { secret: otpSecret, attempts: positiveInt("OTP_MAX_ATTEMPTS", 5, 20) },
   PORT: process.env.PORT,
   elasticsearch: {

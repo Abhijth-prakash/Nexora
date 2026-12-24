@@ -1,6 +1,7 @@
 const Product = require("../models/Product");
 const { Category, Subcategory } = require("../models/Category");
-const provider = require("../src/elasticsearch/search");
+const elasticsearch = require("../src/elasticsearch/search");
+const atlas = require("../src/atlasSearch/search");
 const config = require("../config/config");
 const mongoose = require("mongoose");
 const MongoCatalogSearchService = require("./MongoCatalogSearchService");
@@ -8,7 +9,9 @@ const { createSearchCircuit } = require("../src/elasticsearch/searchCircuit");
 const { ServiceUnavailableError } = require("../utils/errors");
 const { MAX_CANDIDATES, MONGO_SEARCH_TIMEOUT } = require("../utils/catalogSearchLimits");
 
-const primary = createSearchCircuit((q, filters) => provider.findCandidates(q, filters));
+const primary = config.searchProvider === "atlas"
+  ? createSearchCircuit((q, filters) => atlas.findCandidates(q, filters), "Atlas Search")
+  : createSearchCircuit((q, filters) => elasticsearch.findCandidates(q, filters));
 
 function mongoUnavailable(error) {
   return error instanceof mongoose.mongo.MongoNetworkError ||
