@@ -17,7 +17,7 @@ import { getVisibleBanners } from "../redux/features/bannerSlice";
 
 const AUTO_SLIDE_INTERVAL = 4000;
 
-const arrowStyle = "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-800 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-orange-500 max-md:[&>svg]:size-5 md:absolute md:top-1/2 md:z-10 md:size-12 md:-translate-y-1/2 md:border md:border-white/60 md:bg-white/90 md:shadow-md md:backdrop-blur-sm md:hover:scale-105 md:hover:bg-white";
+const arrowStyle = "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-800 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-orange-500 max-md:[&>svg]:size-4 md:absolute md:top-1/2 md:z-10 md:size-12 md:-translate-y-1/2 md:border md:border-white/60 md:bg-white/90 md:shadow-md md:backdrop-blur-sm md:hover:scale-105 md:hover:bg-white";
 
 const HomeBanner = () => {
   const dispatch = useAppDispatch();
@@ -172,8 +172,17 @@ const HomeBanner = () => {
           <div
             key={banner._id}
             aria-hidden={index !== currentIndex}
-            className="w-full shrink-0"
+            className="w-full shrink-0 max-md:relative max-md:overflow-hidden max-md:bg-neutral-100"
           >
+            {/* Fill the taller phone frame without cropping the promotional artwork. */}
+            <img
+              aria-hidden="true"
+              alt=""
+              src={banner.image.url}
+              loading="lazy"
+              draggable={false}
+              className="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-50 blur-xl md:hidden"
+            />
             <img
               src={banner.image.url}
               alt={banner.title}
@@ -188,7 +197,7 @@ const HomeBanner = () => {
                   [banner.image.url]: true,
                 }))
               }
-              className="aspect-[3/1] w-full select-none object-contain"
+              className="w-full select-none object-contain max-md:relative max-md:h-[clamp(220px,62vw,280px)] md:aspect-[3/1]"
             />
           </div>
         ))}
@@ -196,7 +205,7 @@ const HomeBanner = () => {
 
       {/* Navigation Controls */}
       {totalBanners > 1 && (
-        <div className="flex items-center justify-center gap-1 px-2 md:contents">
+        <div className="flex items-center justify-center px-2 md:contents">
           {/* Previous */}
           <button
             type="button"
@@ -237,11 +246,11 @@ const HomeBanner = () => {
                     : undefined
                 }
                 onClick={() => setActiveIndex(index)}
-                className="flex size-11 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 md:size-auto"
+                className="flex h-11 w-7 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500 md:size-auto"
               >
                 <span className={`h-1.5 rounded-full transition-all duration-300 md:h-2 ${
                   currentIndex === index
-                    ? "w-4 bg-[#ff624d] md:w-7"
+                    ? "w-3 bg-[#ff624d] md:w-7"
                     : "w-1.5 bg-gray-400 md:w-2 md:bg-white/70 md:hover:bg-white"
                 }`} />
               </button>
@@ -259,7 +268,7 @@ const HomeBanner = () => {
             onClick={() =>
               setIsPaused((previous) => !previous)
             }
-            className="order-4 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-800 transition hover:bg-gray-100 md:absolute md:bottom-5 md:right-6 md:z-10 md:size-8 md:bg-black/25 md:text-white md:backdrop-blur-sm md:hover:bg-black/50"
+            className="order-4 flex size-11 max-md:[&>svg]:size-3 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-800 transition hover:bg-gray-100 md:absolute md:bottom-5 md:right-6 md:z-10 md:size-8 md:bg-black/25 md:text-white md:backdrop-blur-sm md:hover:bg-black/50"
           >
             {isPaused ? (
               <Play size={14} />
