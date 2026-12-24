@@ -27,7 +27,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   `border-b-2 pb-1 transition-colors hover:text-[#0a0a0a] ${isActive
     ? "border-[#0a0a0a] font-semibold text-[#0a0a0a]"
     : "border-transparent text-[#4a4a4a]"}`
-const mobileNav = "block rounded-lg px-3 py-2.5 hover:bg-orange-50 aria-[current=page]:bg-orange-50 aria-[current=page]:font-semibold"
+const mobileNav = "flex min-h-11 items-center rounded-lg px-3 py-2.5 hover:bg-orange-50 aria-[current=page]:bg-orange-50 aria-[current=page]:font-semibold"
 
 const Navbar = () => {
   const dispatch = useAppDispatch()
@@ -126,7 +126,7 @@ const Navbar = () => {
       }}>
         <div
           data-catalog-navbar
-          className={`mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center px-6 py-4 md:grid-cols-[auto_1fr_1fr_auto] md:gap-x-3.5 motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-[180ms] motion-safe:lg:ease-out ${
+          className={`mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center px-3 py-2 min-[360px]:px-4 md:px-6 md:py-4 md:grid-cols-[auto_1fr_1fr_auto] md:gap-x-3.5 motion-safe:lg:transition-[grid-template-columns] motion-safe:lg:duration-[180ms] motion-safe:lg:ease-out ${
             searchOpen
               ? "lg:grid-cols-[minmax(8rem,1fr)_auto_clamp(12rem,calc(40vw_-_12rem),22rem)_auto_minmax(8rem,1fr)]"
               : "lg:grid-cols-[minmax(8rem,1fr)_auto_0rem_auto_minmax(8rem,1fr)]"
@@ -134,8 +134,8 @@ const Navbar = () => {
         >
 
           {/* Logo */}
-          <span data-catalog-logo className="col-start-1 row-start-1 text-2xl font-bold text-[#0a0a0a]">
-            <NexoraLogo />
+          <span data-catalog-logo className="col-start-1 row-start-1 min-w-0 max-md:pr-1 text-2xl font-bold text-[#0a0a0a]">
+            <NexoraLogo className="h-auto max-h-6 md:h-7 md:max-h-none" />
           </span>
 
           {/* Nav links */}
@@ -146,7 +146,7 @@ const Navbar = () => {
 
             </div>
             <div id={searchId} role="search" aria-label="Catalog" hidden={!searchOpen}
-              className="col-span-full row-start-2 min-w-0 pt-3 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:pt-0"
+              className="col-span-full row-start-2 min-w-0 pt-2 max-lg:[&_input]:text-base max-lg:[&_form_button]:size-11 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:pt-0"
               onKeyDown={event => {
                 if (event.key === "Escape" && !event.nativeEvent.isComposing) {
                   event.preventDefault()
@@ -165,12 +165,12 @@ const Navbar = () => {
           </nav>
 
           {/* Icons */}
-          <div data-catalog-actions className="col-start-2 row-start-1 flex items-center gap-2 justify-self-end sm:gap-4 md:col-start-4 lg:col-start-5">
+          <div data-catalog-actions className="col-start-2 row-start-1 flex items-center justify-self-end lg:gap-4 md:col-start-4 lg:col-start-5">
 
             <button ref={mobileButton} type="button" aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={mobileOpen} aria-controls={mobileId}
-              onClick={() => setMobileOpen(open => !open)}
-              className="flex cursor-pointer items-center text-[#0a0a0a] hover:text-[#ff5a1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] md:hidden">
+              onClick={() => { closeSearch(); setMobileOpen(open => !open) }}
+              className="flex size-11 cursor-pointer items-center justify-center text-[#0a0a0a] hover:text-[#ff5a1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] md:hidden">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
 
@@ -181,7 +181,7 @@ const Navbar = () => {
               aria-expanded={searchOpen}
               aria-controls={searchId}
               onClick={() => searchOpen ? closeSearch(true) : setSearchOpen(true)}
-              className="cursor-pointer text-[#0a0a0a] hover:text-[#ff5a1f] transition-colors"
+              className="max-lg:grid max-lg:size-11 max-lg:place-items-center cursor-pointer text-[#0a0a0a] hover:text-[#ff5a1f] transition-colors"
             >
               {searchOpen ? <X size={20} strokeWidth={1.75} /> : <Search size={20} strokeWidth={1.75} />}
             </button>
@@ -199,20 +199,23 @@ const Navbar = () => {
               <button ref={accountTrigger} type="button"
                 aria-label="Account"
                 aria-expanded={accountOpen}
-                onClick={() => setAccountOpen(open => !open)}
-                className="flex cursor-pointer items-center text-[#0a0a0a] transition-colors group-hover:text-[#ff5a1f] group-focus-within:text-[#ff5a1f]"
+                onClick={() => {
+                  if (window.innerWidth < 1024) closeSearch()
+                  setAccountOpen(open => !open)
+                }}
+                className="flex max-lg:size-11 justify-center cursor-pointer items-center text-[#0a0a0a] transition-colors group-hover:text-[#ff5a1f] group-focus-within:text-[#ff5a1f]"
               >
                 <User size={20} strokeWidth={1.75} />
               </button>
 
-              <div hidden={!accountOpen} className="absolute right-[-12px] top-full z-50 pt-3">
+              <div hidden={!accountOpen} className="absolute -right-8 sm:right-[-12px] top-full z-50 pt-3">
                 <div
                   aria-label="Account links"
-                  className="relative w-60 rounded-2xl border border-[#ececec] bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.25)]"
+                  className="relative w-60 max-lg:max-h-[calc(100dvh-7rem)] max-lg:overflow-y-auto max-lg:overscroll-contain rounded-2xl border border-[#ececec] bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.25)]"
                 >
 
                   {/* Arrow */}
-                  <span className="absolute -top-[7px] right-[18px] h-3 w-3 rotate-45 border-l border-t border-[#ececec] bg-white" />
+                  <span className="absolute -top-[7px] right-[48px] sm:right-[18px] h-3 w-3 rotate-45 border-l border-t border-[#ececec] bg-white" />
 
                   {logged ? (
                     <>
@@ -222,7 +225,7 @@ const Navbar = () => {
                           <User size={18} strokeWidth={2} />
                         </span>
 
-                        <div className="leading-tight">
+                        <div className="min-w-0 break-words leading-tight">
                           <p className="text-sm font-semibold text-[#0a0a0a]">
                             Welcome back
                           </p>
@@ -309,7 +312,7 @@ const Navbar = () => {
               </div>
             </div>
 
-            <Link to="/users/wishlist" aria-label="Wishlist" className="rounded-full p-1 hover:text-red-500">
+            <Link to="/users/wishlist" aria-label="Wishlist" className="max-lg:grid max-lg:size-11 max-lg:place-items-center rounded-full p-1 hover:text-red-500">
               <Heart size={20} strokeWidth={1.75} />
             </Link>
 
@@ -329,7 +332,7 @@ const Navbar = () => {
           </div>
         </div>
         <nav ref={mobilePanel} id={mobileId} aria-label="Mobile navigation" hidden={!mobileOpen}
-          className="absolute inset-x-0 top-full z-50 max-h-[70dvh] overflow-y-auto border-b border-slate-200 bg-white px-3 py-2 text-sm shadow-lg md:hidden">
+          className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain border-b border-slate-200 bg-white px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-sm shadow-lg md:hidden">
           {mobileOpen && (
             <>
               <NavLink end to="/" className={mobileNav} onClick={() => closeMobile(true)}>Home</NavLink>

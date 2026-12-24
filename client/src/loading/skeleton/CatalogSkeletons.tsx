@@ -19,7 +19,7 @@ export function ProductCardsSkeleton({ count = 6, className = "grid-cols-2 sm:gr
 }
 
 export function BannerSkeleton() {
-  return <section aria-busy="true" aria-label="Loading banners" className="w-full bg-white">
+  return <section aria-busy="true" aria-label="Loading banners" className="w-full bg-white pb-11 md:pb-0">
     <Skeleton className="aspect-[3/1] w-full" radius={0} />
   </section>
 }

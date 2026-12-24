@@ -76,7 +76,7 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
           if (expanded && (mobile || pinned)) close()
           else { setPinned(true); open() }
         }}
-        className={`flex cursor-pointer items-center gap-1.5 rounded-sm text-left text-[#4a4a4a] data-[active=true]:font-semibold data-[active=true]:text-[#0a0a0a] transition-colors hover:text-[#b84a24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] ${mobile ? "w-full justify-between px-3 py-2.5" : "border-b-2 border-transparent pb-1"}`}
+        className={`flex cursor-pointer items-center gap-1.5 rounded-sm text-left text-[#4a4a4a] data-[active=true]:font-semibold data-[active=true]:text-[#0a0a0a] transition-colors hover:text-[#b84a24] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] ${mobile ? "w-full min-h-11 justify-between px-3 py-2.5" : "border-b-2 border-transparent pb-1"}`}
       >
         Categories
         <ChevronDown aria-hidden="true" size={14} className={`motion-safe:transition-transform ${expanded ? "rotate-180" : ""}`} />
@@ -86,7 +86,7 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
           ? (expanded ? "ml-3 border-l border-slate-200 pl-2" : "hidden")
           : `absolute right-0 top-full z-50 w-60 pt-2 motion-safe:transition-[opacity,translate,visibility] motion-safe:duration-150 ${expanded ? "visible translate-y-0 opacity-100" : "invisible pointer-events-none -translate-y-1 opacity-0"}`}
       >
-        <div className={mobile ? "max-h-64 overflow-y-auto" : "max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"}>
+        <div className={mobile ? "" : "max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"}>
           {expanded && (categoryTreeStatus === "idle" || categoryTreeStatus === "loading") && (
             <div role="status" aria-label="Loading categories" className="space-y-2 p-3">
               <Skeleton variant="text" className="w-28" />
@@ -113,7 +113,7 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
                     if (!mobile) trigger.current?.focus()
                     onSelect?.()
                   }}
-                  className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-orange-50 hover:text-[#a94420] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ff5a1f] aria-[current=page]:bg-orange-50 aria-[current=page]:font-semibold aria-[current=page]:text-[#a94420]"
+                  className="flex max-md:min-h-11 items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-700 hover:bg-orange-50 hover:text-[#a94420] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ff5a1f] aria-[current=page]:bg-orange-50 aria-[current=page]:font-semibold aria-[current=page]:text-[#a94420]"
                 >
                   <span className="min-w-0 whitespace-normal break-words">{category.name}</span>
                   <ChevronRight aria-hidden="true" size={14} className="shrink-0" />
@@ -126,7 +126,7 @@ export default function NavbarCategories({ mobile = false, onSelect }: {
                       to={{ pathname: `/category/products/${category._id}`, search: childParams.toString() }}
                       aria-current={category._id === activeCategory && sub._id === activeSubcategory ? "page" : undefined}
                       onClick={() => { close(); if (!mobile) trigger.current?.focus(); onSelect?.() }}
-                      className="block rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-orange-50 aria-[current=page]:font-semibold"
+                      className="block max-md:flex max-md:min-h-11 max-md:items-center break-words rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-orange-50 aria-[current=page]:font-semibold"
                     >{sub.name}</Link></li>
                   })}
                 </ul>}
