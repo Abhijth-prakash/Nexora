@@ -86,7 +86,7 @@ function CouponCard({ coupon, expiry, now, index }: {
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-700/45 bg-white/35 p-1.5 pl-2.5">
             <code aria-label={`Coupon code ${coupon.code}`} className="min-w-0 select-all font-mono text-sm font-bold tracking-wide [overflow-wrap:anywhere]">{coupon.code}</code>
             <button type="button" onClick={() => void copyCode()} disabled={copied}
-              className="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-2.5 text-xs font-semibold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950">
+              className="ml-auto inline-flex min-h-11 md:min-h-9 shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-2.5 text-xs font-semibold text-white hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950">
               {copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}
               {copied ? "Copied!" : "Copy Code"}
             </button>
@@ -99,7 +99,7 @@ function CouponCard({ coupon, expiry, now, index }: {
                 <p className="mt-0.5 text-[0.6875rem] leading-snug">Ends <time dateTime={coupon.expiryDate ?? undefined}>{expiryLabel.format(expiry)}</time></p>
               </div>
             )}
-            <Link to="/products" className="inline-flex min-h-6 shrink-0 items-center gap-1 rounded-sm text-xs font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950">
+            <Link to="/products" className="inline-flex min-h-11 md:min-h-6 shrink-0 items-center gap-1 rounded-sm text-xs font-bold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950">
               Shop Now <ArrowUpRight aria-hidden="true" size={13} />
             </Link>
           </div>
@@ -144,7 +144,7 @@ export default function HomeCoupons() {
   if (visible?.length === 0) return null
 
   return (
-    <section aria-labelledby="home-coupons-title" className="w-full bg-white px-6 pb-12 lg:px-16">
+    <section aria-labelledby="home-coupons-title" className="w-full bg-white px-4 pb-8 md:px-6 md:pb-12 lg:px-16">
       <div className="mb-5">
         <h2 id="home-coupons-title" className="text-2xl font-bold tracking-tight text-slate-950">Exclusive Offers</h2>
         <p className="mt-1 text-sm text-slate-600">Extra savings on your favourite products.</p>
