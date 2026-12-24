@@ -148,7 +148,7 @@ const Cancelled = () => {
           <ProfileSidebar />
 
           <main className="min-w-0 w-full rounded-2xl border border-gray-200 bg-white shadow-sm">
-            <div className="flex min-h-[calc(100vh-105px)] flex-col p-5 sm:p-7 lg:p-8">
+            <div className="flex min-h-[calc(100vh-105px)] flex-col p-4 md:p-7 lg:p-8 max-md:[overflow-wrap:anywhere] max-md:[&_input]:text-base">
 
               {/* HEADER */}
               <div className="flex flex-col justify-between gap-4 border-b border-gray-100 pb-5 sm:flex-row sm:items-center">

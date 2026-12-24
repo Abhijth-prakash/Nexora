@@ -1,5 +1,6 @@
 
-import { Heart } from "lucide-react";
+import { useMobile } from "../../utils/useMobile";
+import { ArrowLeft, BadgeCheck, ChevronRight, Heart, KeyRound, LogOut, MapPin, Package, PackageX, RotateCcw, UserRound, Wallet } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { toast } from "react-toastify";
@@ -27,11 +28,28 @@ const menuLink = ({ isActive }: { isActive: boolean }) =>
 
 const menuIcon = "flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 group-aria-[current=page]:bg-[#ff5a1f] group-aria-[current=page]:text-white";
 
-const ProfileSidebar = () => {
+const shoppingLinks = [
+  { label: "My Orders", to: "/users/orders", icon: Package },
+  { label: "My Wishlist", to: "/users/wishlist", icon: Heart },
+  { label: "My Wallet", to: "/users/Wallet", icon: Wallet },
+  { label: "Returns", to: "/users/orders/returns", icon: RotateCcw },
+  { label: "Cancellations", to: "/users/orders/cancelled", icon: PackageX },
+];
+
+const accountLinks = [
+  { label: "Manage Account", to: "/profile/editProfile", icon: UserRound },
+  { label: "Address Book", to: "/profile/address", icon: MapPin },
+];
+const passwordLink = { label: "Change Password", to: "/profile/changePassword", icon: KeyRound };
+
+type Verification = { onVerify: () => void; disabled: boolean };
+
+const ProfileSidebar = ({ verification }: { verification?: Verification }) => {
+  const mobile = useMobile();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
 
-  const { user } = useAppSelector((state) => state.userData);
+  const { user, google, error } = useAppSelector((state) => state.userData);
 
   const logoutHandle = async () => {
     try {
@@ -42,6 +60,50 @@ const ProfileSidebar = () => {
       navigate("/auth/login", { replace: true });
     }
   };
+
+  if (mobile && !verification) {
+    return <Link to="/myprofile" className="flex h-11 items-center gap-2 text-sm font-semibold text-gray-700">
+      <ArrowLeft size={18} aria-hidden /> My Profile
+    </Link>;
+  }
+
+  if (mobile && verification) {
+    const settings = !google && user?.verified ? [...accountLinks, passwordLink] : accountLinks;
+    return <main className="min-w-0 space-y-4">
+      <header className="flex items-center gap-3 rounded-2xl border border-orange-100 bg-gradient-to-br from-white to-[#fff1eb] p-4">
+        <div className="grid size-14 shrink-0 place-items-center rounded-full bg-[#ff5a1f] text-lg font-bold text-white">
+          {getInitials(user?.name)}
+        </div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h1 className="text-lg font-bold tracking-tight">{user?.name || "My Profile"}</h1>
+          <p className="text-sm text-gray-600">{user?.email}</p>
+          {user?.verified && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-emerald-700">
+            <BadgeCheck aria-hidden size={15} /> Verified account
+          </p>}
+        </div>
+      </header>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {!user?.verified && <button type="button" disabled={verification.disabled} onClick={verification.onVerify}
+        className="min-h-11 w-full rounded-xl bg-orange-100 text-sm font-semibold text-orange-900 disabled:opacity-60">
+        Verify your account
+      </button>}
+      {[shoppingLinks, settings].map((links, index) => (
+        <nav key={links[0].to} aria-label={index ? "Account settings" : "Shopping"}
+          className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+          {links.map(({ label, to, icon: Icon }) => (
+            <Link key={to} to={to} className="flex min-h-14 items-center gap-3 px-4 text-sm font-semibold text-gray-800 active:bg-orange-50">
+              <span className="grid size-8 place-items-center rounded-xl bg-[#fff1eb] text-[#df4510]"><Icon aria-hidden size={18} /></span>
+              {label}
+              <ChevronRight aria-hidden size={17} className="ml-auto text-gray-400" />
+            </Link>
+          ))}
+        </nav>
+      ))}
+      <button type="button" onClick={logoutHandle} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-red-700">
+        <LogOut aria-hidden size={17} /> Logout
+      </button>
+    </main>;
+  }
 
   return (
     <aside className="flex h-full min-h-[calc(100vh-105px)] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:sticky lg:top-5">

@@ -108,7 +108,7 @@ const Address = () => {
 
           <main className="min-w-0 w-full rounded-2xl border border-gray-200 bg-white shadow-sm">
 
-            <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-6 sm:p-7 lg:p-9">
+            <div className="flex h-full min-h-[calc(100vh-105px)] flex-col p-4 md:p-7 lg:p-9 max-md:[overflow-wrap:anywhere] max-md:[&_input]:text-base max-md:[&_textarea]:text-base">
 
               {!showForm && !fetched && !error && !address.length ? (
                 <div role="status" aria-label="Loading addresses" aria-busy="true">
@@ -443,7 +443,7 @@ const Address = () => {
 
                         <div
                           key={item._id}
-                          className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-6 transition duration-300 hover:border-gray-300 hover:shadow-lg"
+                          className="group relative overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 md:p-6 transition duration-300 hover:border-gray-300 hover:shadow-lg"
                         >
 
                           {/* Orange accent */}

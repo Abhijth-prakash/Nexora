@@ -1,3 +1,4 @@
+import { useMobile } from "../utils/useMobile";
 import { Skeleton } from "../loading/skeleton"
 import { useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
@@ -22,6 +23,7 @@ const getInitials = (name?: string) => {
 const Profile = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const mobile = useMobile();
 
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [time, setTime] = useState(0);
@@ -68,6 +70,12 @@ const Profile = () => {
       setIsSendingOtp(false);
     }
   };
+
+  if (mobile) {
+    return <div className="min-h-[calc(100dvh-5rem)] bg-[#f6f6f6] px-4 pt-4 pb-20">
+      <ProfileSidebar verification={{ onVerify: handleVerification, disabled: time > 0 || isSendingOtp }} />
+    </div>;
+  }
 
   return (
     <div className="min-h-screen bg-[#f6f6f6] text-[#111111]">

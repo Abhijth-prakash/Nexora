@@ -1,3 +1,4 @@
+import * as viewport from "../../utils/useMobile"
 import { Route, Routes, useLocation } from "react-router-dom"
 import MainLayout from "../../components/layouts/MainLayout"
 import { act, fireEvent, screen } from "@testing-library/react"
@@ -30,6 +31,7 @@ const fake = socket as unknown as {
   connected: boolean
   active: boolean
   connect: jest.Mock
+  disconnect: jest.Mock
   auth: { guest: boolean }
   emit: jest.Mock
   receive: (event: string, ...args: unknown[]) => void
@@ -166,3 +168,17 @@ test.each(["/users/payment", "/users/payment/success", "/users/chatbot"])(
     expect(fake.connect).not.toHaveBeenCalled()
   }
 )
+
+test("minimizing on mobile preserves the draft and the socket session", async () => {
+  jest.spyOn(viewport, "useMobile").mockReturnValue(true)
+  await openChat(false)
+  const input = screen.getByRole("textbox", { name: "Message Nexus AI" })
+  fireEvent.change(input, { target: { value: "Saved shopping question" } })
+  const connects = fake.connect.mock.calls.length
+  const disconnects = fake.disconnect.mock.calls.length
+  fireEvent.click(screen.getByRole("button", { name: "Minimize Nexus AI" }))
+  fireEvent.click(screen.getByRole("button", { name: "Restore Nexus AI" }))
+  expect(screen.getByRole("textbox", { name: "Message Nexus AI" })).toHaveValue("Saved shopping question")
+  expect(fake.connect).toHaveBeenCalledTimes(connects)
+  expect(fake.disconnect).toHaveBeenCalledTimes(disconnects)
+})
