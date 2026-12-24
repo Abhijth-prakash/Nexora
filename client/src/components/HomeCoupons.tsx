@@ -1,7 +1,8 @@
 import { ArrowUpRight, Check, Copy } from "lucide-react"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "react-toastify"
+import { useAppSelector } from "../redux/hooks"
 import { Skeleton } from "../loading/skeleton"
 import { CouponPromotionApi } from "../utils/api"
 import type { PromotionalCoupon } from "../utils/apiTypes"
@@ -16,12 +17,6 @@ const themes = [
 ]
 const cardMask = "mask-[radial-gradient(circle_at_left_center,transparent_8px,black_9px),radial-gradient(circle_at_right_center,transparent_8px,black_9px)] mask-intersect"
 const grid = "grid auto-rows-fr gap-5 sm:grid-cols-2 lg:gap-6"
-let pending: ReturnType<typeof CouponPromotionApi.list> | undefined
-
-function fetchPromotions() {
-  pending ??= CouponPromotionApi.list().finally(() => { pending = undefined })
-  return pending
-}
 
 function countdown(milliseconds: number) {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000))
@@ -83,6 +78,7 @@ function CouponCard({ coupon, expiry, now, index }: {
           {terms && <p className="mt-1 break-words text-xs leading-relaxed text-slate-700">{terms}</p>}
         </div>
         <div className="mt-auto flex flex-col gap-2.5">
+          {coupon.alreadyRedeemed && <p className="text-sm font-bold">Already redeemed</p>}
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-700/45 bg-white/35 p-1.5 pl-2.5">
             <code aria-label={`Coupon code ${coupon.code}`} className="min-w-0 select-all font-mono text-sm font-bold tracking-wide [overflow-wrap:anywhere]">{coupon.code}</code>
             <button type="button" onClick={() => void copyCode()} disabled={copied}
@@ -110,20 +106,37 @@ function CouponCard({ coupon, expiry, now, index }: {
 }
 
 export default function HomeCoupons() {
+  const { logged, sessionVersion } = useAppSelector(state => state.userData)
+  return <PromotionList key={logged ? sessionVersion : "guest"} logged={logged} />
+}
+
+function PromotionList({ logged }: { logged: boolean }) {
+  const pending = useRef<ReturnType<typeof CouponPromotionApi.list> | null>(null)
   const [coupons, setCoupons] = useState<PromotionalCoupon[]>()
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
     let current = true
-    void fetchPromotions().then(data => {
-      if (!current) return
-      setNow(Date.now())
-      setCoupons(data)
-    }, () => {
-      if (current) setCoupons([])
-    })
-    return () => { current = false }
-  }, [])
+    function refresh() {
+      if (document.hidden) return
+      pending.current ??= CouponPromotionApi.list().finally(() => { pending.current = null })
+      void pending.current.then(data => {
+        if (!current) return
+        setNow(Date.now())
+        setCoupons(logged ? data : data.map(offer => ({ ...offer, alreadyRedeemed: false })))
+      }, () => {
+        if (current) setCoupons([])
+      })
+    }
+    refresh()
+    window.addEventListener("focus", refresh)
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      current = false
+      window.removeEventListener("focus", refresh)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [logged])
 
   const visible = coupons?.map((coupon, index) => ({
     coupon, index, expiry: coupon.expiryDate ? Date.parse(coupon.expiryDate) : null,
