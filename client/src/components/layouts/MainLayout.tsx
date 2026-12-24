@@ -28,8 +28,8 @@ function MainLayout() {
         <Navbar />
       </header>
       <Outlet />
-      <Footer />
       {!hideChatbot && <NexusAI />}
+      <Footer />
     </>
   );
 }

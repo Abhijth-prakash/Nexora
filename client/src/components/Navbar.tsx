@@ -165,12 +165,12 @@ const Navbar = () => {
           </nav>
 
           {/* Icons */}
-          <div data-catalog-actions className="col-start-2 row-start-1 flex items-center justify-self-end lg:gap-4 md:col-start-4 lg:col-start-5">
+          <div data-catalog-actions className="col-start-2 row-start-1 flex items-center justify-self-end max-md:gap-1 lg:gap-4 md:col-start-4 lg:col-start-5">
 
             <button ref={mobileButton} type="button" aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={mobileOpen} aria-controls={mobileId}
               onClick={() => { closeSearch(); setMobileOpen(open => !open) }}
-              className="flex size-11 cursor-pointer items-center justify-center text-[#0a0a0a] hover:text-[#ff5a1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f] md:hidden">
+              className="hidden size-11 cursor-pointer items-center justify-center text-[#0a0a0a] hover:text-[#ff5a1f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff5a1f]">
               {mobileOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
 
@@ -208,14 +208,14 @@ const Navbar = () => {
                 <User size={20} strokeWidth={1.75} />
               </button>
 
-              <div hidden={!accountOpen} className="absolute -right-8 sm:right-[-12px] top-full z-50 pt-3">
+              <div hidden={!accountOpen} className="absolute right-[-12px] top-full z-50 pt-3">
                 <div
                   aria-label="Account links"
                   className="relative w-60 max-lg:max-h-[calc(100dvh-7rem)] max-lg:overflow-y-auto max-lg:overscroll-contain rounded-2xl border border-[#ececec] bg-white p-1.5 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.25)]"
                 >
 
                   {/* Arrow */}
-                  <span className="absolute -top-[7px] right-[48px] sm:right-[18px] h-3 w-3 rotate-45 border-l border-t border-[#ececec] bg-white" />
+                  <span className="absolute -top-[7px] right-[28px] md:right-[18px] h-3 w-3 rotate-45 border-l border-t border-[#ececec] bg-white" />
 
                   {logged ? (
                     <>
@@ -312,7 +312,7 @@ const Navbar = () => {
               </div>
             </div>
 
-            <Link to="/users/wishlist" aria-label="Wishlist" className="max-lg:grid max-lg:size-11 max-lg:place-items-center rounded-full p-1 hover:text-red-500">
+            <Link to="/users/wishlist" aria-label="Wishlist" className="max-md:hidden md:max-lg:grid max-lg:size-11 max-lg:place-items-center rounded-full p-1 hover:text-red-500">
               <Heart size={20} strokeWidth={1.75} />
             </Link>
 

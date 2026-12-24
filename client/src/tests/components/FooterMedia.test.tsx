@@ -25,6 +25,23 @@ test("footer links only to existing pages, including the current catalog categor
   expect(screen.getByText(new RegExp(String(new Date().getFullYear())))).toBeVisible()
 })
 
+test("footer disclosures toggle independently and retain the links they control", () => {
+  mockApi((method, url) => url === "/users/category-tree" ? { data: [] } : unexpectedRequest(method, url))
+  renderApp(<Footer />)
+  const shop = screen.getByRole("button", { name: "Shop" })
+  const help = screen.getByRole("button", { name: "Help & Support" })
+  expect(shop).toHaveAttribute("aria-expanded", "false")
+  fireEvent.click(shop)
+  fireEvent.click(help)
+  expect(shop).toHaveAttribute("aria-expanded", "true")
+  expect(document.getElementById(shop.getAttribute("aria-controls")!)).toContainElement(
+    screen.getByRole("link", { name: "All Products" })
+  )
+  fireEvent.click(shop)
+  expect(shop).toHaveAttribute("aria-expanded", "false")
+  expect(help).toHaveAttribute("aria-expanded", "true")
+})
+
 test("image fallback handles missing and failed sources and recovers for another variant", () => {
   const view = renderApp(<ProductImage alt="Runner" />)
   expect(screen.getByRole("img", { name: "Image unavailable for Runner" })).toBeVisible()
