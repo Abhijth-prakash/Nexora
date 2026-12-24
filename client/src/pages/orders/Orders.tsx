@@ -201,7 +201,7 @@ const Orders = () => {
               </label>
 
               {/* LOADING */}
-              {(!ready || loading) && !list.length && <ListSkeleton label="Loading orders" image />}
+              {!ready && <ListSkeleton label="Loading orders" image />}
 
               {ready && !loading && ordererrors && (
                 <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-red-100 bg-white px-6 py-16 text-center">
@@ -228,7 +228,7 @@ const Orders = () => {
               )}
 
               {/* EMPTY STATE */}
-              {ready && !loading && !ordererrors && list.length === 0 && (
+              {ready && !ordererrors && list.length === 0 && (
                 <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-24 text-center">
                   <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-[#fff1eb]">
                     <ShoppingBag size={34} className="text-[#ff5a1f]" />

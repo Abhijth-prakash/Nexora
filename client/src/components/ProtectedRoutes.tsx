@@ -1,3 +1,4 @@
+import { ProfileSkeleton } from "../loading/skeleton/ProfileSkeleton";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../redux/hooks";
 
@@ -29,7 +30,13 @@ export const PaymentRoutes = () => {
 export const CustomerRoutes = () => {
   const { pathname } = useLocation();
   const { logged, isStale, loggingOut, sessionVersion } = useAppSelector(state => state.userData);
-  if (loggingOut || (!logged && isStale)) return <p role="status">Checking your session…</p>;
+  if (loggingOut || (!logged && isStale)) {
+    const path = pathname.toLowerCase().replace(/\/+$/, "");
+    if (/^\/(myprofile|profile\/|users\/(wallet|wishlist|orders))/.test(path)) {
+      return <ProfileSkeleton path={path} />;
+    }
+    return <p role="status">Checking your session…</p>;
+  }
   if (!logged) return <Navigate to="/auth/login" state={pathname === "/users/orders" ? { afterLogin: pathname } : undefined} replace />;
   return <Outlet key={sessionVersion} />;
 };
