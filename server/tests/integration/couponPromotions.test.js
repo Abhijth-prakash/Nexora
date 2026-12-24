@@ -152,3 +152,30 @@ test("repeated payment confirmation records the original discount once", async (
   expect(records[0].discountAmount).toBe(17.75);
   expect((await Coupon.findById(coupon.id)).usedCount).toBe(1);
 });
+
+test("personal limits mark promotions without filtering them or changing checkout eligibility", async () => {
+  const { CouponRedemption } = require("../../models/Coupon");
+  const service = require("../../services/CouponService");
+  const user = new mongoose.Types.ObjectId();
+  await require("../setup/customer")(user);
+  const token = require("../../utils/jwt").generateUserToken({ id: String(user) });
+  const customer = () => guest().set("Cookie", "userToken=" + token).expect(200);
+  const coupon = await Coupon.create({ ...attributes, code: "TWICE", isPromoted: true,
+    startDate: future(-60000), expiryDate: future(60000), usageLimit: 10, perUserLimit: 2, usedCount: 1 });
+  const redeem = () => CouponRedemption.create({ coupon: coupon._id, user,
+    order: new mongoose.Types.ObjectId(), discountAmount: 10 });
+  await redeem();
+  const [offer] = (await guest()).body.data;
+  expect((await customer()).body.data).toEqual([{ ...offer, alreadyRedeemed: false }]);
+  expect(await service.getCouponsForUser(user)).toHaveLength(1);
+  const second = await redeem();
+  await Coupon.updateOne({ _id: coupon._id }, { $inc: { usedCount: 1 } });
+  const response = await customer();
+  expect(response.headers["cache-control"]).toBe("private, no-store");
+  expect(response.body.data).toEqual([{ ...offer, alreadyRedeemed: true }]);
+  expect(await service.getCouponsForUser(user)).toHaveLength(0);
+  expect((await guest().set("Cookie", "userToken=invalid").expect(200)).body.data).toEqual([offer]);
+  expect((await guest().query({ userId: String(user) })).body.data).toEqual([offer]);
+  await service.releaseCancelledOrder({ _id: second.order, user, coupon: coupon._id, orderStatus: "cancelled" });
+  expect((await customer()).body.data).toEqual([{ ...offer, alreadyRedeemed: false }]);
+});

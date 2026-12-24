@@ -18,6 +18,23 @@ function availableCoupons(now) {
     };
 }
 
+async function reachedPersonalLimit(user, coupons) {
+    if (!user || !coupons.length) return () => false;
+    const redemptions = await CouponRedemption.aggregate([
+      {
+        $match: {
+          user: new mongoose.Types.ObjectId(user),
+          coupon: { $in: coupons.map(c => c._id) },
+        },
+      },
+      { $group: { _id: "$coupon", count: { $sum: 1 } } },
+    ]);
+
+    const counts = new Map(redemptions.map(r => [String(r._id), r.count]));
+
+    return coupon => (counts.get(String(coupon._id)) ?? 0) >= coupon.perUserLimit;
+}
+
 class CouponService {
     static async releaseCancelledOrder(order, session) {
         if (order.orderStatus !== "cancelled" || !order.coupon) return false;
@@ -345,16 +362,21 @@ class CouponService {
 
 
 
-    static async getPromotions() {
+    static async getPromotions(user) {
         const coupons = await Coupon.find({ ...availableCoupons(new Date()), isPromoted: true })
             .sort({ expiryDate: 1, _id: 1 }).limit(2)
-            .select("code description discountType discountValue maxDiscount minOrderAmount expiryDate applicableCategories -_id")
+            .select("code description discountType discountValue maxDiscount minOrderAmount expiryDate applicableCategories perUserLimit")
             .lean();
 
-        return coupons.map(({ applicableCategories, ...coupon }) => ({
-            ...coupon,
-            categoryRestricted: Boolean(applicableCategories?.length),
-        }));
+        const reachedLimit = await reachedPersonalLimit(user, coupons);
+        return coupons.map(coupon => {
+            const { _id, perUserLimit, applicableCategories, ...offer } = coupon;
+            return {
+                ...offer,
+                categoryRestricted: Boolean(applicableCategories?.length),
+                ...(user && { alreadyRedeemed: reachedLimit(coupon) }),
+            };
+        });
     }
 
     //get coupons for user
@@ -363,20 +385,10 @@ static async getCouponsForUser(user) {
   try {
     const coupons = await Coupon.find(availableCoupons(new Date()));
 
-    const redemptions = await CouponRedemption.aggregate([
-      {
-        $match: {
-          user: new mongoose.Types.ObjectId(user),
-          coupon: { $in: coupons.map(c => c._id) },
-        },
-      },
-      { $group: { _id: "$coupon", count: { $sum: 1 } } },
-    ]);
-
-    const counts = new Map(redemptions.map(r => [String(r._id), r.count]));
+    const reachedLimit = await reachedPersonalLimit(user, coupons);
 
     logger.info("Coupons fetched for user");
-    return coupons.filter(c => (counts.get(String(c._id)) ?? 0) < c.perUserLimit);
+    return coupons.filter(c => !reachedLimit(c));
   } catch (error) {
     logger.error("Failed to get coupons for user", error);
     throw error;

@@ -1,8 +1,9 @@
 import { StrictMode } from "react"
-import { act, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Route, Routes } from "react-router-dom"
 import HomeCoupons from "../../components/HomeCoupons"
+import { UserProfile, logout } from "../../redux/features/userSlice"
 import { mockApi, unexpectedRequest } from "../mocks/api"
 import { renderApp } from "../render"
 
@@ -99,3 +100,31 @@ test.each([{ data: [] }, new Error("Fixture unavailable")])(
     expect(screen.getByRole("heading", { name: "Storefront" })).toBeVisible()
   },
 )
+
+test("keeps redeemed offers visible and clears personal status on logout", async () => {
+  mockApi((method, url) => {
+    if (url === "/auth/user") return { data: { user: { _id: "customer" } } }
+    if (url === endpoint) return { data: [{ ...offer, alreadyRedeemed: true }] }
+    return unexpectedRequest(method, url)
+  })
+  const { store } = renderApp(<HomeCoupons />)
+  await act(async () => { await store.dispatch(UserProfile()) })
+  expect(await screen.findByText("Already redeemed")).toBeVisible()
+  expect(screen.getByText(offer.code)).toBeVisible()
+  await act(async () => { store.dispatch(logout.fulfilled(null, "logout")) })
+  expect(await screen.findByText(offer.code)).toBeVisible()
+  expect(screen.queryByText("Already redeemed")).not.toBeInTheDocument()
+})
+
+test("refreshes admin promotion changes on return even after an empty response", async () => {
+  let promoted = true
+  mockApi(() => ({ data: promoted ? [offer] : [] }))
+  renderApp(<HomeCoupons />)
+  expect(await screen.findByText(offer.code)).toBeVisible()
+  promoted = false
+  fireEvent.focus(window)
+  await waitFor(() => expect(screen.queryByText(offer.code)).not.toBeInTheDocument())
+  promoted = true
+  fireEvent.focus(window)
+  expect(await screen.findByText(offer.code)).toBeVisible()
+})

@@ -211,6 +211,7 @@ export type CatalogSuggestion =
   | { kind: "subcategory"; categoryId: string; subCategoryId: string; name: string; detail: string }
 
 export interface PromotionalCoupon {
+  alreadyRedeemed?: boolean
   code: string
   description?: string
   discountType: "percentage" | "fixed"
